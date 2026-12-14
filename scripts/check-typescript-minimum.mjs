@@ -70,7 +70,7 @@ try {
 		stdio: ["ignore", "ignore", "inherit"],
 	});
 
-	// npm 12 changed the output of npm pack --json, so read the name from dir
+	// npm pack --json prints another shape in npm 12 than in npm 11
 	const tarball = readdirSync(dir).find((file) => file.endsWith(".tgz"));
 
 	writeFileSync(
