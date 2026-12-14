@@ -68,8 +68,8 @@ const calculateNewDelta = (
 
 /**
  * Whether the coordinates of `event` can be far from the fingers: the browser
- * took the pointer over, or the page missed its release. The deltas ignore
- * such an event.
+ * took the pointer over, or a move released it, maybe long after a release
+ * that the page missed. The deltas ignore such an event.
  */
 const isOutOfSync = (event: PointerEvent) =>
 	event.type === "pointercancel" ||

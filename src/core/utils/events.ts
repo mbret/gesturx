@@ -16,9 +16,12 @@ export function matchPointer(pointer: PointerEvent) {
 }
 
 /**
- * Whether the browser's `event` releases its pointer. A mouse or pen move with
- * no button pressed releases it too, because the page didn't receive the
- * `pointerup`.
+ * Whether the browser's `event` releases its pointer. A mouse or pen move
+ * without the primary button releases it too. The browser sends that move for
+ * the release while another button stays pressed. It is also the first move
+ * after a `pointerup` that the page didn't receive.
+ *
+ * @see https://w3c.github.io/pointerevents/#chorded-button-interactions
  */
 const releasesPointer = (event: PointerEvent) =>
 	event.type === "pointerup" ||
@@ -26,7 +29,7 @@ const releasesPointer = (event: PointerEvent) =>
 	event.type === "contextmenu" ||
 	(event.type === "pointermove" &&
 		(event.pointerType === "mouse" || event.pointerType === "pen") &&
-		event.buttons === 0);
+		(event.buttons & 1) === 0);
 
 /**
  * The releases that `followPointer` found, as `afterEventReceived` changed
