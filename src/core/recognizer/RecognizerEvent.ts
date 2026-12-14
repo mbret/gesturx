@@ -34,12 +34,11 @@ export interface RecognizerEvent {
 	overallVelocityY: number;
 	startTime: number;
 	/**
-	 * Angle delta (in degrees) between pointers between this event
-	 * and the previous one.
+	 * The angle that the fingers turned around their center since the
+	 * previous event, in degrees. A finger near the center counts little.
 	 *
 	 * @important
-	 * - Will only register a delta if the previous event and current event
-	 *   have the same amount of fingers
+	 * - It is 0 when the number of fingers changed.
 	 */
 	deltaPointersAngle: number;
 	/**
