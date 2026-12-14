@@ -47,7 +47,7 @@ export const takeWhenOutsideThreshold =
 					takeWhile((event) => !isPointerOffEvent(event), true),
 					filter(
 						(event) =>
-							calculateAxisDistance(initialPointerEvent, event) >= tolerance,
+							calculateAxisDistance(initialPointerEvent, event) > tolerance,
 					),
 				),
 			),

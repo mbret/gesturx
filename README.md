@@ -139,18 +139,18 @@ Only the primary button starts a gesture: a finger, a pen tip or a left click. A
 
 A recognizer follows a pointer pressed in its container until its release, also outside the container. It listens to the `pointerdown`, `pointermove`, `pointerup` and `pointercancel` of that pointer on the document, in the capture phase, before any element does. An element that stops their propagation doesn't hide them. To hide a press from a recognizer, stop the propagation of its `pointerdown` in an element of the container.
 
-The distance thresholds below are measured on each axis: a finger passes a 15 px threshold when it moves 15 px on the x axis or on the y axis.
+The distances below are measured on each axis. A finger passes a 15 px threshold when it moves 15 px on the x axis or on the y axis. A tap stays within a 10 px tolerance while the finger moves 10 px or less on each axis.
 
 ### Tap
 
 `TapRecognizer` emits `tap` when fingers press and release quickly. `taps` counts the presses.
 
-| Option              | Default                                             | Meaning                                                                        |
-| ------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `maxTaps`           | `1`                                                 | The most taps in one gesture. A gesture with more taps is ignored.             |
-| `multiTapThreshold` | `300` ms with `maxTaps` of 2 or more, `0` otherwise | The time to wait after a release for one more press.                           |
-| `maximumPressTime`  | `150` ms                                            | A press held longer cancels the gesture.                                       |
-| `tolerance`         | `10` px                                             | A press that moves farther than this from the first press cancels the gesture. |
+| Option              | Default                                             | Meaning                                                                                                       |
+| ------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `maxTaps`           | `1`                                                 | The most taps in one gesture. A gesture with more taps is ignored.                                            |
+| `multiTapThreshold` | `300` ms with `maxTaps` of 2 or more, `0` otherwise | The time to wait after a release for one more press.                                                          |
+| `maximumPressTime`  | `150` ms                                            | A press held longer cancels the gesture.                                                                      |
+| `tolerance`         | `10` px                                             | A press that moves farther than this from the first press cancels the gesture. At `0`, a press must not move. |
 
 Two fingers down at the same time cancel the gesture too. With `maxTaps` of 2 or more, every `tap` comes `multiTapThreshold` after the last release, a double tap too.
 
