@@ -36,4 +36,5 @@ semantic-release publishes from `main`. The commit type sets the release:
 
 Choose the better code and API design over backward compatibility. A breaking change is welcome whenever it makes the library better. Users upgrade by following the release notes.
 
-- Write the migration steps in the `BREAKING CHANGE:` footer. semantic-release copies it, and every line after it, into the GitHub release notes as Markdown. Put code in backticks.
+- Write the migration steps in the `BREAKING CHANGE:` footer. semantic-release copies the footer into the GitHub release notes as Markdown. Put code in backticks.
+- Start no line of the footer with a word and a colon, such as `Before:`. The copy stops at the first such line, so it also drops the `Co-Authored-By:` trailers. Write the steps as prose or as `- ` list items.
