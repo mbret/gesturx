@@ -37,20 +37,6 @@ export function calculateRadianAngleBetweenPoints(
 	return angleInRadians;
 }
 
-export function calculateDegreeAngleBetweenPoints(
-	pointerA: Point,
-	pointerB: Point,
-): number {
-	// Calculate the angle in radians
-	const angleInRadians = calculateRadianAngleBetweenPoints(pointerA, pointerB);
-
-	// Convert the angle to degrees (optional)
-	const angleInDegrees = angleInRadians * (180 / Math.PI);
-
-	// Return the angle in degrees
-	return angleInDegrees;
-}
-
 export function calculateCentroid(points: Point[]) {
 	const sum = points.reduce(
 		(acc, point) => {

@@ -8,7 +8,6 @@ import {
 	withLatestFrom,
 } from "rxjs";
 import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
-import { calculateDegreeAngleBetweenPoints } from "../utils/geometry.ts";
 import { isRecognizedAsSwipe } from "./operators.ts";
 import type {
 	SwipeEvent,
@@ -35,7 +34,7 @@ export class SwipeRecognizer
 				return this.panStart$.pipe(
 					withLatestFrom(this.failWithActive$),
 					filter(([, failWithActive]) => !failWithActive),
-					switchMap(([startEvent]) => {
+					switchMap(() => {
 						const { escapeVelocity = 0.9 } =
 							this.configSubject.getValue().options ?? {};
 
@@ -43,16 +42,13 @@ export class SwipeRecognizer
 							// numInputs is 1, so only a container update, null included, ends the pan with a finger still pressed
 							filter((event) => !event.pointers.length),
 							isRecognizedAsSwipe(escapeVelocity),
-							map((event) => {
-								return {
-									type: "swipe" as const,
-									angle: calculateDegreeAngleBetweenPoints(
-										startEvent.event,
-										event.event,
-									),
-									...event,
-								};
-							}),
+							map((event) => ({
+								...event,
+								type: "swipe" as const,
+								angle:
+									(Math.atan2(event.velocityY, event.velocityX) * 180) /
+									Math.PI,
+							})),
 							takeUntil(
 								this.failWithActive$.pipe(filter((isActive) => isActive)),
 							),

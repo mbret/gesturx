@@ -5,7 +5,8 @@ import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 export interface SwipeEvent extends RecognizerEvent {
 	type: "swipe";
 	/**
-	 * Angle between first pointer and last one in degree
+	 * The direction of `velocityX` and `velocityY`, the speed when the finger
+	 * lifts, in degrees. It is 0 if the finger has no speed.
 	 *
 	 *             (-90)
 	 * (+/-180) <-   |   -> (+/-0)
