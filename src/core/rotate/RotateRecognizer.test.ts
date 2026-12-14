@@ -2,8 +2,11 @@ import { BehaviorSubject } from "rxjs";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	createContainer,
+	dragAtTimes,
 	eventsFor,
+	flickAfterSlowDrag,
 	sendPointer,
+	stopAfterFastDrag,
 	waitFor,
 } from "../../tests/utils.ts";
 import { RotateRecognizer } from "./RotateRecognizer.ts";
@@ -128,6 +131,40 @@ describe("RotateRecognizer", () => {
 		expect(events).toEqual([]);
 	});
 
+	describe("with the speed of the fingers", () => {
+		it("gives the speed of a flick after a slow drag at the rotateEnd", async () => {
+			const recognizer = new RotateRecognizer({ container });
+
+			const events = await eventsFor(recognizer.events$, () =>
+				dragAtTimes(container, flickAfterSlowDrag, [1, 2]),
+			);
+			const end = events[events.length - 1];
+
+			expect(end).toMatchObject({ type: "rotateEnd", velocityY: 0 });
+			// over the last 100 ms: from x 100 to x 320, as the oldest sample has only the first finger at x 120
+			expect(end?.velocityX).toBeCloseTo(2.2);
+			// from x 16, where the rotation started at 80 ms
+			expect(end?.overallVelocityX).toBeCloseTo(304 / 440);
+		});
+
+		it("gives no speed at the rotateEnd when the fingers stop before they lift", async () => {
+			const recognizer = new RotateRecognizer({ container });
+
+			const events = await eventsFor(recognizer.events$, () =>
+				dragAtTimes(container, stopAfterFastDrag, [1, 2]),
+			);
+			const end = events[events.length - 1];
+
+			expect(end).toMatchObject({
+				type: "rotateEnd",
+				velocityX: 0,
+				velocityY: 0,
+			});
+			// from x 40, where the rotation started at 20 ms
+			expect(end?.overallVelocityX).toBeCloseTo(360 / 280);
+		});
+	});
+
 	describe("with failWith", () => {
 		it("does not start while it is active", async () => {
 			const running$ = new BehaviorSubject(false);
@@ -186,7 +223,12 @@ describe("RotateRecognizer", () => {
 				"rotateEnd",
 			]);
 			// on the angle it reached, then nothing more
-			expect(events[3]).toMatchObject({ deltaAngle: 0 });
+			// the fingers didn't lift, so it gives no speed
+			expect(events[3]).toMatchObject({
+				deltaAngle: 0,
+				velocityX: 0,
+				velocityY: 0,
+			});
 			expect(events[3]?.angle).toBeCloseTo(30);
 		});
 	});

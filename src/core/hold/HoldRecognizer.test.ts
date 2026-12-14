@@ -2,8 +2,11 @@ import { BehaviorSubject } from "rxjs";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	createContainer,
+	dragAtTimes,
 	eventsFor,
+	flickAfterSlowDrag,
 	sendPointer,
+	stopAfterFastDrag,
 	waitFor,
 } from "../../tests/utils.ts";
 import { HoldRecognizer } from "./HoldRecognizer.ts";
@@ -86,6 +89,40 @@ describe("HoldRecognizer", () => {
 				{ type: "holdStart", pointers: [{}, {}] },
 				{ type: "holdEnd", pointers: [{}] },
 			]);
+		});
+	});
+
+	describe("with the speed of the finger", () => {
+		it("gives the speed of a flick after a slow drag at the holdEnd", async () => {
+			const recognizer = new HoldRecognizer({ container });
+
+			const events = await eventsFor(recognizer.events$, () =>
+				dragAtTimes(container, flickAfterSlowDrag),
+			);
+			const end = events[events.length - 1];
+
+			expect(end).toMatchObject({ type: "holdEnd", velocityY: 0 });
+			// over the last 100 ms, from x 120 to x 320
+			expect(end?.velocityX).toBeCloseTo(2);
+			// from x 0, where the hold started at the press
+			expect(end?.overallVelocityX).toBeCloseTo(320 / 520);
+		});
+
+		it("gives no speed at the holdEnd when the finger stops before it lifts", async () => {
+			const recognizer = new HoldRecognizer({ container });
+
+			const events = await eventsFor(recognizer.events$, () =>
+				dragAtTimes(container, stopAfterFastDrag),
+			);
+			const end = events[events.length - 1];
+
+			expect(end).toMatchObject({
+				type: "holdEnd",
+				velocityX: 0,
+				velocityY: 0,
+			});
+			// from x 0, where the hold started at the press
+			expect(end?.overallVelocityX).toBeCloseTo(400 / 300);
 		});
 	});
 

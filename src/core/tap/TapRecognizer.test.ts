@@ -618,6 +618,35 @@ describe("TapRecognizer with a press still down when the taps would end", () => 
 });
 
 describe("TapRecognizer with a multi-tap", () => {
+	it("gives no speed, as a tap is one event", async () => {
+		const container = createContainer();
+		const recognizer = new TapRecognizer({
+			container,
+			options: { maxTaps: 2, multiTapThreshold: 50 },
+		});
+
+		const events = await eventsFor(recognizer.events$, async () => {
+			sendPointer(container, "pointerdown", { x: 0, y: 0 });
+			await waitFor(5);
+			sendPointer(container, "pointerup", { x: 0, y: 0 });
+			await waitFor(10);
+			sendPointer(container, "pointerdown", { x: 6, y: 0 });
+			await waitFor(5);
+			sendPointer(container, "pointerup", { x: 6, y: 0 });
+			await waitFor(150);
+		});
+
+		expect(events).toMatchObject([
+			{
+				taps: 2,
+				velocityX: 0,
+				velocityY: 0,
+				overallVelocityX: 0,
+				overallVelocityY: 0,
+			},
+		]);
+	});
+
 	it("reports the finger once, where it last pressed", async () => {
 		const container = createContainer();
 		const recognizer = new TapRecognizer({

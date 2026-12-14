@@ -13,15 +13,25 @@ export interface RecognizerEvent {
 	deltaX: number;
 	deltaY: number;
 	/**
-	 * @important
-	 * Can be negative, 0, positive
+	 * The recent speed of the center on the x axis, in px/ms: the change of
+	 * `deltaX` since the oldest event of the last 100 ms, divided by the time
+	 * since that event. It can be negative. If no event comes for more than
+	 * 40 ms, the fingers stopped: the speed counts only the events after that
+	 * pause, and it is 0 at the first event after it. At an end event, it
+	 * gives the speed when the fingers lift, for momentum. It is 0 at an event
+	 * that a `pointercancel` or a missed release causes, and at an end event
+	 * that `failWith` causes.
 	 */
 	velocityX: number;
-	/**
-	 * @important
-	 * Can be negative, 0, positive
-	 */
+	/** The same as `velocityX`, on the y axis. */
 	velocityY: number;
+	/**
+	 * The average speed of the center on the x axis since the start event, in
+	 * px/ms: `deltaX` divided by `delay`. It can be negative.
+	 */
+	overallVelocityX: number;
+	/** The same as `overallVelocityX`, on the y axis. */
+	overallVelocityY: number;
 	startTime: number;
 	/**
 	 * Angle delta (in degrees) between pointers between this event

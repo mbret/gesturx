@@ -1,10 +1,14 @@
 import { BehaviorSubject } from "rxjs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createContainer,
+	dragAtTimes,
 	eventsFor,
+	flickAfterSlowDrag,
 	type Point,
+	sendMouse,
 	sendPointer,
+	stopAfterFastDrag,
 	waitFor,
 } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
@@ -145,6 +149,113 @@ describe("PanRecognizer", () => {
 		]);
 	});
 
+	describe("with the speed of the finger", () => {
+		it("gives the speed of a flick after a slow drag at the panEnd", async () => {
+			const recognizer = new PanRecognizer({ container });
+
+			const events = await eventsFor(recognizer.events$, () =>
+				dragAtTimes(container, flickAfterSlowDrag),
+			);
+			const end = events[events.length - 1];
+
+			expect(end).toMatchObject({ type: "panEnd", velocityY: 0 });
+			// over the last 100 ms, from x 120 to x 320
+			expect(end?.velocityX).toBeCloseTo(2);
+			// from x 16, where the pan started at 80 ms
+			expect(end?.overallVelocityX).toBeCloseTo(304 / 440);
+		});
+
+		it("gives no speed at the panEnd when the finger stops before it lifts", async () => {
+			const recognizer = new PanRecognizer({ container });
+
+			const events = await eventsFor(recognizer.events$, () =>
+				dragAtTimes(container, stopAfterFastDrag),
+			);
+			const end = events[events.length - 1];
+
+			expect(end).toMatchObject({
+				type: "panEnd",
+				velocityX: 0,
+				velocityY: 0,
+			});
+			// from x 40, where the pan started at 20 ms
+			expect(end?.overallVelocityX).toBeCloseTo(360 / 280);
+		});
+
+		it("gives the speed of the finger at each panMove", async () => {
+			const recognizer = new PanRecognizer({ container });
+
+			const events = await eventsFor(recognizer.events$, () =>
+				dragAtTimes(container, stopAfterFastDrag),
+			);
+
+			expect(
+				events
+					.filter(({ type }) => type === "panMove")
+					.map(({ velocityX }) => velocityX),
+			).toEqual([2, 2, 2, 2, 2, 2, 2, 2, 2]);
+		});
+
+		it.each([
+			["a pointercancel", "pointercancel" as const, 1],
+			["a move with no button pressed", "pointermove" as const, 0],
+		])(
+			"gives no speed at a panEnd that %s causes",
+			async (_, type, buttons) => {
+				const recognizer = new PanRecognizer({ container });
+
+				const events = await eventsFor(recognizer.events$, async () => {
+					// the speed comes from Date.now()
+					vi.useFakeTimers({ toFake: ["Date"] });
+
+					try {
+						sendMouse(container, "pointerdown", { x: 0, y: 0 });
+
+						for (const x of [40, 80, 120]) {
+							vi.advanceTimersByTime(20);
+							sendMouse(container, "pointermove", { x, y: 0 });
+							// the pan starts on a timer
+							await waitFor(1);
+						}
+
+						vi.advanceTimersByTime(10);
+						sendMouse(container, type, { x: 120, y: 0 }, { buttons });
+					} finally {
+						vi.useRealTimers();
+					}
+				});
+
+				expect(events.map(({ velocityX }) => velocityX)).toEqual([0, 2, 2, 0]);
+			},
+		);
+
+		it("measures the speed from the end of a pause of more than 40 ms", async () => {
+			const recognizer = new PanRecognizer({ container });
+
+			const events = await eventsFor(recognizer.events$, () =>
+				dragAtTimes(container, {
+					moves: [
+						[20, 40],
+						[80, 60],
+						[100, 100],
+						[120, 140],
+					],
+					liftTime: 120,
+				}),
+			);
+
+			// from x 60 at 80 ms, not from x 40 before the pause
+			expect(events).toMatchObject([
+				{ type: "panStart" },
+				// the first move after the pause has no speed
+				{ type: "panMove", velocityX: 0 },
+				{ type: "panMove", velocityX: 2 },
+				{ type: "panMove", velocityX: 2 },
+				{ type: "panEnd", velocityX: 2 },
+			]);
+		});
+	});
+
 	describe("with numInputs", () => {
 		const twoFingerDrag = async () => {
 			sendPointer(container, "pointerdown", { x: 0, y: 0 }, 1);
@@ -274,8 +385,8 @@ describe("PanRecognizer", () => {
 			expect(events).toMatchObject([
 				{ type: "panStart" },
 				{ type: "panMove", deltaX: 10 },
-				// repeats the latest event, then nothing more
-				{ type: "panEnd", deltaX: 10 },
+				// repeats the latest event, with no speed, then nothing more
+				{ type: "panEnd", deltaX: 10, velocityX: 0, velocityY: 0 },
 			]);
 		});
 

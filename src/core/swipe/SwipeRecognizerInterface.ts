@@ -12,14 +12,6 @@ export interface SwipeEvent extends RecognizerEvent {
 	 *             (+90)
 	 */
 	angle: number;
-	/**
-	 * The speed of the finger when it lifts, in px/ms: over its last 100 ms,
-	 * or 0 if it stopped for more than 40 ms before it lifted. It can be
-	 * negative.
-	 */
-	velocityX: number;
-	/** The same as `velocityX`, on the y axis. */
-	velocityY: number;
 }
 
 export interface SwipeRecognizerOptions {

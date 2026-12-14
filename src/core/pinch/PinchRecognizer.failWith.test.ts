@@ -123,6 +123,9 @@ describe("PinchRecognizer with failWith", () => {
 				distance: 50,
 				deltaDistance: 0,
 				deltaDistanceScale: 1,
+				// the fingers didn't lift
+				velocityX: 0,
+				velocityY: 0,
 			},
 		]);
 

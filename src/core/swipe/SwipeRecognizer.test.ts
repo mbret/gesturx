@@ -340,6 +340,20 @@ describe("SwipeRecognizer with the speed at the release", () => {
 		expect(swipe?.velocityY).toBe(0);
 	});
 
+	it("measures the speed from the end of a pause of more than 40 ms", async () => {
+		// a fast move, a pause of 48 ms, then a move of 2 px just before the release
+		const swipes = await swipesFor(
+			[
+				[16, 150],
+				[32, 300],
+				[80, 302],
+			],
+			[81, 302],
+		);
+
+		expect(swipes).toEqual([]);
+	});
+
 	it("doesn't swipe at a slow drag", async () => {
 		expect(await swipesFor(slowDrag, [416, 83])).toEqual([]);
 	});
