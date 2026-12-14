@@ -8,7 +8,7 @@ import {
 } from "rxjs";
 import { filterPointerOff } from "../recognizer/operators.ts";
 import { isPointerOffEvent, matchPointer } from "../utils/events.ts";
-import { isWithinPosThreshold } from "../utils/utils.ts";
+import { calculateAxisDistance } from "../utils/geometry.ts";
 
 export const takeWhenPressedTooLong =
 	({
@@ -45,8 +45,9 @@ export const takeWhenOutsideThreshold =
 				pointerEvent$.pipe(
 					matchPointer(pointerDown),
 					takeWhile((event) => !isPointerOffEvent(event), true),
-					filter((event) =>
-						isWithinPosThreshold(initialPointerEvent, event, tolerance),
+					filter(
+						(event) =>
+							calculateAxisDistance(initialPointerEvent, event) >= tolerance,
 					),
 				),
 			),

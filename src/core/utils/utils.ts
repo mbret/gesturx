@@ -1,5 +1,4 @@
 import { filter, type Observable } from "rxjs";
-import { calculateCentroid } from "./geometry.ts";
 
 export function isDefined<T>(
 	arg: T | null | undefined,
@@ -25,21 +24,6 @@ export const hasAtLeastOneItem = <T>(events: T[]): events is [T, ...T[]] =>
 export const filterNotEmpty = <T>(
 	stream: Observable<T[]>,
 ): Observable<[T, ...T[]]> => stream.pipe(filter(hasAtLeastOneItem));
-
-export function isWithinPosThreshold(
-	startEvent: PointerEvent,
-	endEvent: PointerEvent,
-	posThreshold: number,
-) {
-	const start = calculateCentroid([startEvent]);
-	const end = calculateCentroid([endEvent]);
-
-	// Determines if the movement qualifies as a drag
-	return (
-		Math.abs(end.x - start.x) >= posThreshold ||
-		Math.abs(end.y - start.y) >= posThreshold
-	);
-}
 
 /**
  * Avoid division by zero
