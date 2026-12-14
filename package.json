@@ -27,6 +27,7 @@
 		"check": "npx @biomejs/biome check .",
 		"check:readme": "node scripts/check-readme.mjs",
 		"check:package": "node -e \"require('node:fs').accessSync(require('./package.json').types)\" && attw --pack . --profile esm-only",
+		"check:typescript-minimum": "node scripts/check-typescript-minimum.mjs",
 		"test": "vitest",
 		"coverage": "vitest run --coverage",
 		"prepare": "husky"

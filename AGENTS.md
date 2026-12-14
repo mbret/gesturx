@@ -13,6 +13,7 @@ Run these before you push:
 - `npm run build`: the demo build.
 - `npm run build:lib`: the published build. It needs Node 24 or later. `.nvmrc` sets Node 26.
 - `npm run check:package`: the types of the packed package, after `npm run build:lib`.
+- `npm run check:typescript-minimum`: the types of the packed package with the oldest TypeScript that `README.md` supports, after `npm run build:lib`. It reads that version from `README.md` and installs it from the npm registry.
 
 ## Documentation
 
