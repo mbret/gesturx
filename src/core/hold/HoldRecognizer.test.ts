@@ -1,5 +1,5 @@
 import { BehaviorSubject } from "rxjs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createContainer,
 	dragAtTimes,
@@ -39,7 +39,62 @@ describe("HoldRecognizer", () => {
 		expect(events.map(({ type }) => type)).toEqual(["holdStart", "holdEnd"]);
 	});
 
+	it("starts in the press, before any timer runs", () => {
+		const recognizer = new HoldRecognizer({ container });
+		const types: string[] = [];
+		const subscription = recognizer.events$.subscribe(({ type }) =>
+			types.push(type),
+		);
+
+		sendPointer(container, "pointerdown", { x: 100, y: 0 });
+
+		expect(types).toEqual(["holdStart"]);
+
+		sendPointer(container, "pointerup", { x: 100, y: 0 });
+
+		expect(types).toEqual(["holdStart", "holdEnd"]);
+
+		subscription.unsubscribe();
+	});
+
 	describe("with a delay", () => {
+		/**
+		 * The types of the events of a press released after `duration`, while
+		 * the timers can't run, as in Chromium after a touch press.
+		 */
+		const holdWithoutTimers = (delay: number, duration: number) => {
+			const recognizer = new HoldRecognizer({
+				container,
+				options: { delay },
+			});
+			const types: string[] = [];
+			const subscription = recognizer.events$.subscribe(({ type }) =>
+				types.push(type),
+			);
+
+			// the clock of event.timeStamp only, so that no timer runs in this synchronous test
+			vi.useFakeTimers({ toFake: ["performance"] });
+
+			try {
+				sendPointer(container, "pointerdown", { x: 100, y: 0 });
+				vi.advanceTimersByTime(duration);
+				sendPointer(container, "pointerup", { x: 100, y: 0 });
+			} finally {
+				vi.useRealTimers();
+				subscription.unsubscribe();
+			}
+
+			return types;
+		};
+
+		it("starts at a release after it, if its timer didn't run", () => {
+			expect(holdWithoutTimers(50, 50)).toEqual(["holdStart", "holdEnd"]);
+		});
+
+		it("does not start at a release before it, if its timer didn't run", () => {
+			expect(holdWithoutTimers(50, 49)).toEqual([]);
+		});
+
 		it("does not start if released before it", async () => {
 			const recognizer = new HoldRecognizer({
 				container,

@@ -75,9 +75,13 @@ const isOutOfSync = (event: PointerEvent) =>
 	event.type === "pointercancel" ||
 	(event.type === "pointermove" && isPointerOffEvent(event));
 
+/**
+ * The recognizer events of a gesture, from its pointer events. Each event
+ * keeps the other fields of its input, as its `type`.
+ */
 export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 	stream: Observable<T>,
-): Observable<RecognizerEvent> => {
+) => {
 	const getCenterFromData = (data: T) =>
 		calculateCentroid(
 			!data.latestActivePointers.length
@@ -86,7 +90,7 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 		);
 
 	return stream.pipe(
-		scan<T, RecognizerEventState, undefined>((acc, curr) => {
+		scan<T, T & RecognizerEventState, undefined>((acc, curr) => {
 			const newCenter = getCenterFromData(curr);
 			const prevCenter = acc?.center ?? newCenter;
 			const prevDeltaX = acc?.deltaX ?? 0;
@@ -146,6 +150,7 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 				event,
 				deltaPointersAngle,
 				samples,
+				...input
 			} = data;
 			const events = latestActivePointers ?? [];
 
@@ -161,6 +166,7 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 				calculateAverageDistance(latestActivePointers);
 
 			return {
+				...input,
 				deltaX,
 				deltaY,
 				velocityX,

@@ -161,8 +161,8 @@ export const stopAfterFastDrag: TimedDrag = {
 /**
  * Presses the fingers `ids` at x 0, one under the other, moves them together
  * through `moves`, and lifts them at `liftTime`. The time comes from a fake
- * `Date` that only the steps move. Each step waits a task, because a
- * recognizer can start on a timer.
+ * `Date` that only the steps move. Each step comes in a task of its own, as
+ * in a browser.
  */
 export const dragAtTimes = async (
 	container: HTMLElement,

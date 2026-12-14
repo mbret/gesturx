@@ -6,29 +6,18 @@ import {
 	exhaustMap,
 	filter,
 	finalize,
-	first,
 	map,
-	merge,
-	mergeMap,
 	type Observable,
 	of,
 	Subject,
 	share,
-	skip,
 	startWith,
 	switchMap,
-	takeUntil,
-	timer,
-	withLatestFrom,
 } from "rxjs";
-import {
-	isPointerOffEvent,
-	matchPointer,
-	trackPointers,
-} from "../utils/events.ts";
-import { calculateAxisDistance } from "../utils/geometry.ts";
+import { isPointerOffEvent, trackPointers } from "../utils/events.ts";
 import { shareLatest } from "../utils/operators.ts";
 import { omitUnset } from "../utils/utils.ts";
+import { followPan } from "./followPan.ts";
 import { filterPointerOff } from "./operators.ts";
 import type { RecognizerEvent } from "./RecognizerEvent.ts";
 import { scanToRecognizerEvent } from "./scanToRecognizerEvent.ts";
@@ -231,91 +220,14 @@ export abstract class Recognizer<
 							pointers.length >=
 							panSettingsOf(this.configSubject.getValue().panConfig).numInputs,
 					),
-					exhaustMap(({ pointers: initialPointerEvents }) => {
-						const { numInputs, posThreshold, delay } = panSettingsOf(
-							this.configSubject.getValue().panConfig,
-						);
-
-						const panReleased$ = merge(
-							trackPointers$.pipe(
-								filter(({ pointers }) => pointers.length < numInputs),
-							),
-							this.containerChanging.pipe(
-								withLatestFrom(trackPointers$),
-								map(([, latest]) => latest),
-							),
-						).pipe(first(), share());
-
-						const delay$ = timer(delay);
-
-						const pointerDownPassingThreshold$ = merge(
-							...initialPointerEvents.map((pointerEvent) => of(pointerEvent)),
-							this.pointerDown$,
-						).pipe(
-							mergeMap((pointerDown) =>
-								merge(this.pointerMove$, of(pointerDown)).pipe(
-									matchPointer(pointerDown),
-									filter(
-										(pointerEvent) =>
-											calculateAxisDistance(pointerDown, pointerEvent) >=
-											posThreshold,
-									),
-								),
-							),
-							first(),
-						);
-
-						const panStart$ = pointerDownPassingThreshold$.pipe(
-							switchMap(() => delay$),
-							withLatestFrom(trackPointers$),
-							map(([, { event, pointers }]) => ({
-								type: "start" as const,
-								event,
-								latestActivePointers: pointers,
-							})),
-							shareLatest(),
-							takeUntil(panReleased$),
-						);
-
-						const panUpdate$ = panStart$.pipe(
-							mergeMap(() =>
-								trackPointers$.pipe(
-									skip(1),
-									map(({ event, pointers }) => ({
-										type: "move" as const,
-										event,
-										latestActivePointers: pointers,
-									})),
-								),
-							),
-							takeUntil(panReleased$),
-						);
-
-						const panEnd$ = panStart$.pipe(
-							mergeMap(() =>
-								panReleased$.pipe(
-									map(({ event, pointers }) => ({
-										type: "end" as const,
-										event,
-										latestActivePointers: pointers,
-									})),
-								),
-							),
-						);
-
-						const rawEvent$ = merge(panStart$, panUpdate$, panEnd$).pipe(
-							shareLatest(),
-						);
-
-						return rawEvent$.pipe(
-							scanToRecognizerEvent,
-							withLatestFrom(rawEvent$),
-							map(([recognizerEvent, { type }]) => ({
-								...recognizerEvent,
-								type,
-							})),
-						);
-					}),
+					// trackPointers$ replays the update that gave the gesture its fingers
+					exhaustMap(() =>
+						followPan(
+							trackPointers$,
+							this.containerChanging,
+							panSettingsOf(this.configSubject.getValue().panConfig),
+						).pipe(scanToRecognizerEvent),
+					),
 				);
 			}),
 			shareDelivered(),

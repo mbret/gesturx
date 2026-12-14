@@ -434,6 +434,12 @@ A `Recognizable` accepts a custom recognizer like the others. For a complete exa
 
 ## Notes
 
+### Start of a gesture
+
+With a `delay` of 0, a gesture starts in the pointer event that passes its threshold. So a hold starts in its `pointerdown`.
+
+With a `delay`, a timer starts the gesture. A browser can hold back the timers of a page: Chromium does it after a touch press, until the first move or for about 100 ms. So a pointer event that comes `delay` or more after the threshold also starts the gesture, before that event. A release after `delay` then gives the start event, then the end event. In Chromium, a touch press that doesn't move can still start late, at about 100 ms, if `delay` is shorter than that.
+
 ### pointercancel
 
 The browser sends `pointercancel` when it takes over a pointer, for example to start the native drag of an image. The coordinates of that event can be hundreds of pixels away from the fingers. When a gesture ends with a `pointercancel`, its end event references it, but `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. `center` does use its coordinates.
