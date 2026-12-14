@@ -41,6 +41,24 @@ const releases = new WeakSet<PointerEvent>();
 export const isPointerOffEvent = (event: PointerEvent) => releases.has(event);
 
 /**
+ * Whether the browser's `event` is the first move after a `pointerup` that the
+ * page didn't receive. The move that releases the primary button while another
+ * button stays pressed changes that button, so its `button` is 0.
+ */
+const followsMissedRelease = (event: PointerEvent) =>
+	event.type === "pointermove" && event.button !== 0 && releasesPointer(event);
+
+/** The moves after a missed release that `followPointer` found, as `releases`. */
+const missedReleases = new WeakSet<PointerEvent>();
+
+/**
+ * Whether `event`, from `followPointer`, is the first move after a `pointerup`
+ * that the page didn't receive.
+ */
+export const isMissedReleaseEvent = (event: PointerEvent) =>
+	missedReleases.has(event);
+
+/**
  * A press of the primary button: a left click, a finger or a pen's tip. A
  * right click is for the context menu, a middle click for the browser, and a
  * pen's barrel button or eraser for the app.
@@ -83,6 +101,10 @@ export const followPointer = ({
 
 			if (releasesPointer(event)) {
 				releases.add(received);
+			}
+
+			if (followsMissedRelease(event)) {
+				missedReleases.add(received);
 			}
 
 			return received;

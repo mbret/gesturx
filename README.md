@@ -444,7 +444,7 @@ A `contextmenu` event ends the gesture of its pointer, as a `pointerup` does, bu
 
 ### Release while another button is pressed
 
-If another button stays pressed when the primary button is released, the browser sends a `pointermove`, not a `pointerup`. That move ends the gesture, and a tap fails. The end event references that `pointermove`. As for a missed release, `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. The `pointerup` of the other button changes nothing.
+If another button stays pressed when the primary button is released, the browser sends a `pointermove`, not a `pointerup`. That move ends the gesture as a `pointerup` does, but a tap fails. The end event references that `pointermove`. The `pointerup` of the other button changes nothing.
 
 ### Missed release
 

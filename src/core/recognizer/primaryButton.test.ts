@@ -150,7 +150,7 @@ describe("Given a drag whose primary button is released while another button sta
 		["the middle button of a mouse", "mouse", MIDDLE, 4],
 		["the barrel button of a pen", "pen", PEN_BARREL, 2],
 	])(
-		"PanRecognizer ends the pan at that release, with %s pressed",
+		"PanRecognizer ends the pan at that release, as at a pointerup, with %s pressed",
 		async (_, pointerType, other, otherButtons) => {
 			const container = createContainer();
 			const recognizer = new PanRecognizer({ container });
@@ -164,18 +164,18 @@ describe("Given a drag whose primary button is released while another button sta
 				sendMouse(
 					container,
 					"pointermove",
-					{ x: 140, y: 0 },
+					{ x: 180, y: 0 },
 					{ pointerType, button: other, buttons: 1 | otherButtons },
 				);
 				await waitFor(5);
 				release = sendMouse(
 					container,
 					"pointermove",
-					{ x: 140, y: 0 },
+					{ x: 220, y: 0 },
 					{ pointerType, button: PRIMARY, buttons: otherButtons },
 				);
 
-				for (const x of [180, 220, 260, 300]) {
+				for (const x of [240, 260, 280, 300]) {
 					await waitFor(5);
 					sendMouse(
 						container,
@@ -200,6 +200,9 @@ describe("Given a drag whose primary button is released while another button sta
 				"panEnd",
 			]);
 			expect(events[2]?.event).toBe(release);
+			// the release has the coordinates of the pointer, as a pointerup has
+			expect(events.map(({ deltaX }) => deltaX)).toEqual([0, 40, 80]);
+			expect(events[2]?.velocityX).toBeGreaterThan(0);
 		},
 	);
 });
