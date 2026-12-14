@@ -113,6 +113,48 @@ describe("calculateAngleDelta", () => {
 		expect(degreesDelta).toBeCloseTo(0);
 	});
 
+	it("is how far more than two points turned around their centroid", () => {
+		const { degreesDelta } = calculateAngleDelta(
+			[onCircle(0), onCircle(100, 20), onCircle(230, 5)],
+			[onCircle(40), onCircle(140, 20), onCircle(270, 5)],
+		);
+
+		expect(degreesDelta).toBeCloseTo(40);
+	});
+
+	it("counts a point near the centroid for little", () => {
+		// the middle point is on the centroid, so 1px turns it by 90 degrees
+		const { degreesDelta } = calculateAngleDelta(
+			[
+				{ x: 0, y: 100 },
+				{ x: 50, y: 100 },
+				{ x: 100, y: 100 },
+			],
+			[
+				{ x: 0, y: 100 },
+				{ x: 50, y: 101 },
+				{ x: 100, y: 100 },
+			],
+		);
+
+		expect(degreesDelta).toBeCloseTo(0);
+	});
+
+	it("is 0 when all the points are on the centroid", () => {
+		const { degreesDelta } = calculateAngleDelta(
+			[
+				{ x: 5, y: 5 },
+				{ x: 5, y: 5 },
+			],
+			[
+				{ x: 5, y: 5 },
+				{ x: 5, y: 5 },
+			],
+		);
+
+		expect(degreesDelta).toBe(0);
+	});
+
 	it("turns the short way across 180 degrees", () => {
 		// 170° to 190° is 20°, not -340°
 		const { degreesDelta } = calculateAngleDelta(

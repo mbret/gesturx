@@ -56,6 +56,11 @@ export function calculateCentroid(points: Point[]) {
 	};
 }
 
+/**
+ * The rotation around their centroid that fits the move of the points best,
+ * in [-PI, PI]. A point counts more the farther it is from the centroid, so a
+ * point near the centroid barely changes the result.
+ */
 export function calculateAngleDelta(
 	initialPoints: Point[],
 	newPoints: Point[],
@@ -67,32 +72,21 @@ export function calculateAngleDelta(
 	const initialCentroid = calculateCentroid(initialPoints);
 	const newCentroid = calculateCentroid(newPoints);
 
-	let totalAngleDelta = 0;
+	let cross = 0;
+	let dot = 0;
 
 	initialPoints.forEach((initialPoint, index) => {
-		const initialAngle = calculateRadianAngleBetweenPoints(
-			initialCentroid,
-			initialPoint,
-		);
-		const newAngle = calculateRadianAngleBetweenPoints(
-			newCentroid,
-			newPoints[index] ?? initialPoint,
-		);
+		const newPoint = newPoints[index] ?? initialPoint;
+		const ax = initialPoint.x - initialCentroid.x;
+		const ay = initialPoint.y - initialCentroid.y;
+		const bx = newPoint.x - newCentroid.x;
+		const by = newPoint.y - newCentroid.y;
 
-		let angleDelta = newAngle - initialAngle;
-
-		// Normalize the angle delta to be within [-PI, PI]
-		if (angleDelta > Math.PI) {
-			angleDelta -= 2 * Math.PI;
-		} else if (angleDelta < -Math.PI) {
-			angleDelta += 2 * Math.PI;
-		}
-
-		totalAngleDelta += angleDelta;
+		cross += ax * by - ay * bx;
+		dot += ax * bx + ay * by;
 	});
 
-	// Return the average angle delta
-	const radianDelta = totalAngleDelta / initialPoints.length;
+	const radianDelta = Math.atan2(cross, dot);
 	const degreesDelta = radianDelta * (180 / Math.PI);
 
 	return { radianDelta, degreesDelta };

@@ -165,6 +165,42 @@ describe("RotateRecognizer", () => {
 		});
 	});
 
+	it("keeps its angle when a third finger touches near the center and moves", async () => {
+		const recognizer = new RotateRecognizer({ container });
+
+		const events = await eventsFor(recognizer.events$, async () => {
+			sendPointer(container, "pointerdown", { x: 0, y: 100 }, 1);
+			await waitFor(5);
+			sendPointer(container, "pointerdown", { x: 100, y: 100 }, 2);
+			await waitFor(5);
+			sendPointer(container, "pointermove", { x: 0, y: 120 }, 1);
+			await waitFor(5);
+			sendPointer(container, "pointermove", { x: 100, y: 120 }, 2);
+			await waitFor(5);
+			sendPointer(container, "pointerdown", { x: 50, y: 120 }, 3);
+			await waitFor(5);
+			sendPointer(container, "pointermove", { x: 50, y: 121 }, 3);
+			await waitFor(5);
+			sendPointer(container, "pointerup", { x: 0, y: 120 }, 1);
+			await waitFor(5);
+			sendPointer(container, "pointerup", { x: 100, y: 120 }, 2);
+			await waitFor(5);
+			sendPointer(container, "pointerup", { x: 50, y: 121 }, 3);
+		});
+
+		const withThirdFinger = events.findIndex(
+			({ pointers }) => pointers.length === 3,
+		);
+		const beforeThirdFinger = events[withThirdFinger - 1];
+
+		// the second finger moved down by 20px across 100px
+		expect(beforeThirdFinger?.angle).toBeCloseTo(11.31, 1);
+		expect(events[events.length - 1]?.type).toBe("rotateEnd");
+		for (const { angle } of events.slice(withThirdFinger)) {
+			expect(angle).toBeCloseTo(beforeThirdFinger?.angle ?? 0);
+		}
+	});
+
 	describe("with failWith", () => {
 		it("does not start while it is active", async () => {
 			const running$ = new BehaviorSubject(false);
