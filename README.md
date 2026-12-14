@@ -121,11 +121,11 @@ The other examples in this README use a recognizer alone, and expect `touch-acti
 
 Every recognizer takes the same config in its constructor and in `update()`:
 
-| Key | Meaning |
-| --- | --- |
-| `container` | The element to listen on. `null` detaches the recognizer. |
-| `options` | The options of the recognizer, listed in its section below. |
-| `failWith` | Recognizers that block this one while they run. See [failWith](#failwith). |
+| Key                  | Meaning                                                                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `container`          | The element to listen on. `null` detaches the recognizer.                                                                                       |
+| `options`            | The options of the recognizer, listed in its section below.                                                                                     |
+| `failWith`           | Recognizers that block this one while they run. See [failWith](#failwith).                                                                      |
 | `afterEventReceived` | A function that changes each pointer event before the recognizer reads it. The recognizer tells a release from the event that the browser gave. |
 
 Every recognizer has:
@@ -145,12 +145,12 @@ The distance thresholds below are measured on each axis: a finger passes a 15 px
 
 `TapRecognizer` emits `tap` when fingers press and release quickly. `taps` counts the presses.
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `maxTaps` | `1` | The most taps in one gesture. A gesture with more taps is ignored. |
-| `multiTapThreshold` | `300` ms with `maxTaps` of 2 or more, `0` otherwise | The time to wait after a release for one more press. |
-| `maximumPressTime` | `150` ms | A press held longer cancels the gesture. |
-| `tolerance` | `10` px | A press that moves farther than this from the first press cancels the gesture. |
+| Option              | Default                                             | Meaning                                                                        |
+| ------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `maxTaps`           | `1`                                                 | The most taps in one gesture. A gesture with more taps is ignored.             |
+| `multiTapThreshold` | `300` ms with `maxTaps` of 2 or more, `0` otherwise | The time to wait after a release for one more press.                           |
+| `maximumPressTime`  | `150` ms                                            | A press held longer cancels the gesture.                                       |
+| `tolerance`         | `10` px                                             | A press that moves farther than this from the first press cancels the gesture. |
 
 Two fingers down at the same time cancel the gesture too. With `maxTaps` of 2 or more, every `tap` comes `multiTapThreshold` after the last release, a double tap too.
 
@@ -171,11 +171,11 @@ tap.events$.subscribe(({ taps }) => {
 
 `PanRecognizer` follows fingers that press and move. It emits `panStart`, then `panMove` at each move, then `panEnd`.
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `posThreshold` | `15` px | The distance that a finger moves before the pan starts. |
-| `delay` | `0` ms | The time to wait after the threshold before the pan starts. A release in that time cancels the pan. |
-| `numInputs` | `1` | The fingers it needs. The pan ends when fewer fingers stay pressed. |
+| Option         | Default | Meaning                                                                                             |
+| -------------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `posThreshold` | `15` px | The distance that a finger moves before the pan starts.                                             |
+| `delay`        | `0` ms  | The time to wait after the threshold before the pan starts. A release in that time cancels the pan. |
+| `numInputs`    | `1`     | The fingers it needs. The pan ends when fewer fingers stay pressed.                                 |
 
 ```ts
 import { PanRecognizer } from "gesturx";
@@ -194,17 +194,17 @@ pan.events$.subscribe(({ type, deltaX, deltaY }) => {
 
 `PinchRecognizer` follows two or more fingers that move closer or apart. It emits `pinchStart`, `pinchMove` and `pinchEnd`.
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `posThreshold` | `0` px | The distance that a finger moves before the pinch starts. At 0, the pinch starts when the second finger touches. |
+| Option         | Default | Meaning                                                                                                          |
+| -------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| `posThreshold` | `0` px  | The distance that a finger moves before the pinch starts. At 0, the pinch starts when the second finger touches. |
 
 Its events add these fields:
 
-| Field | Meaning |
-| --- | --- |
-| `scale` | The average distance between the fingers, divided by the one at the start. |
-| `distance` | The change in that average distance since the start, in px. |
-| `deltaDistance` | The change in distance since the previous event, in px. |
+| Field                | Meaning                                                                                |
+| -------------------- | -------------------------------------------------------------------------------------- |
+| `scale`              | The average distance between the fingers, divided by the one at the start.             |
+| `distance`           | The change in that average distance since the start, in px.                            |
+| `deltaDistance`      | The change in distance since the previous event, in px.                                |
 | `deltaDistanceScale` | The change in scale since the previous event. Their product over the pinch is `scale`. |
 
 A finger that touches or lifts during a pinch doesn't change `scale` or `distance`.
@@ -224,10 +224,10 @@ pinch.events$.subscribe(({ scale }) => {
 
 `RotateRecognizer` follows two or more fingers that turn around their center. It emits `rotateStart`, `rotateMove` and `rotateEnd`.
 
-| Option | Default | Meaning |
-| --- | --- | --- |
+| Option         | Default | Meaning                                                      |
+| -------------- | ------- | ------------------------------------------------------------ |
 | `posThreshold` | `15` px | The distance that a finger moves before the rotation starts. |
-| `numInputs` | `2` | The fingers it needs. A value lower than 2 doesn't work. |
+| `numInputs`    | `2`     | The fingers it needs. A value lower than 2 doesn't work.     |
 
 The rotation starts when a finger has moved `posThreshold`, even if the fingers don't turn. A pinch therefore starts a rotation too, with an `angle` near 0.
 
@@ -248,8 +248,8 @@ rotate.events$.subscribe(({ angle }) => {
 
 `SwipeRecognizer` emits `swipe` when a finger lifts after a fast move.
 
-| Option | Default | Meaning |
-| --- | --- | --- |
+| Option           | Default     | Meaning                                                                        |
+| ---------------- | ----------- | ------------------------------------------------------------------------------ |
 | `escapeVelocity` | `0.9` px/ms | The speed on the x axis or the y axis that the finger must have when it lifts. |
 
 The speed is measured over the last 100 ms before the finger lifts. A finger that stops for more than 40 ms before it lifts has a speed of 0, so a fast move that stops is no swipe. The event adds `angle`, the direction from the press to the release in degrees: 0 is right, 90 is down, -90 is up, and 180 or -180 is left. `velocityX` and `velocityY` give the speed when the finger lifts.
@@ -276,11 +276,11 @@ swipe.events$.subscribe(({ angle }) => {
 
 `HoldRecognizer` emits `holdStart` when fingers press, and `holdEnd` when they lift.
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `delay` | `0` ms | The time that the fingers stay pressed before the hold starts. It counts from the press, or from the threshold when `posThreshold` is set. A release in that time cancels the hold. Moving doesn't cancel it. |
-| `numInputs` | `1` | The fingers it needs. The hold ends when fewer fingers stay pressed. |
-| `posThreshold` | `0` px | The distance that a finger moves before the hold starts. |
+| Option         | Default | Meaning                                                                                                                                                                                                       |
+| -------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `delay`        | `0` ms  | The time that the fingers stay pressed before the hold starts. It counts from the press, or from the threshold when `posThreshold` is set. A release in that time cancels the hold. Moving doesn't cancel it. |
+| `numInputs`    | `1`     | The fingers it needs. The hold ends when fewer fingers stay pressed.                                                                                                                                          |
+| `posThreshold` | `0` px  | The distance that a finger moves before the hold starts.                                                                                                                                                      |
 
 ```ts
 import { HoldRecognizer } from "gesturx";
@@ -299,18 +299,18 @@ hold.events$.subscribe(({ type }) => {
 
 The events of every recognizer have these fields:
 
-| Field | Meaning |
-| --- | --- |
-| `type` | The name of the event, for example `panMove`. |
-| `event` | The `PointerEvent` that caused it. For a tap, the last press. |
-| `pointers` | The latest `PointerEvent` of each finger that is still pressed. An end event leaves out the finger that lifted, so a one-finger `panEnd` has none. A tap has its last press. |
-| `center` | The center of the fingers, `{ x, y }`, in client coordinates. |
-| `deltaX`, `deltaY` | The distance that the center moved since the start event, in px. They are 0 at the start event, which comes after the threshold. A finger that touches or lifts doesn't change them. |
-| `velocityX`, `velocityY` | `deltaX` and `deltaY` divided by `delay`, in px/ms. They can be negative. A swipe gives the speed when the finger lifts instead. |
-| `delay` | The time since the start event, in ms. |
-| `startTime` | The time of the start event, from `Date.now()`. |
-| `deltaPointersAngle` | The angle that the fingers turned since the previous event, in degrees. It is 0 when the number of fingers changed. |
-| `pointersAverageDistance` | The average distance between two fingers, over all pairs, in px. |
+| Field                     | Meaning                                                                                                                                                                              |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `type`                    | The name of the event, for example `panMove`.                                                                                                                                        |
+| `event`                   | The `PointerEvent` that caused it. For a tap, the last press.                                                                                                                        |
+| `pointers`                | The latest `PointerEvent` of each finger that is still pressed. An end event leaves out the finger that lifted, so a one-finger `panEnd` has none. A tap has its last press.         |
+| `center`                  | The center of the fingers, `{ x, y }`, in client coordinates.                                                                                                                        |
+| `deltaX`, `deltaY`        | The distance that the center moved since the start event, in px. They are 0 at the start event, which comes after the threshold. A finger that touches or lifts doesn't change them. |
+| `velocityX`, `velocityY`  | `deltaX` and `deltaY` divided by `delay`, in px/ms. They can be negative. A swipe gives the speed when the finger lifts instead.                                                     |
+| `delay`                   | The time since the start event, in ms.                                                                                                                                               |
+| `startTime`               | The time of the start event, from `Date.now()`.                                                                                                                                      |
+| `deltaPointersAngle`      | The angle that the fingers turned since the previous event, in degrees. It is 0 when the number of fingers changed.                                                                  |
+| `pointersAverageDistance` | The average distance between two fingers, over all pairs, in px.                                                                                                                     |
 
 A tap is one event, so its `startTime` is the time it is reported, and its `delay`, deltas and velocities are 0.
 
