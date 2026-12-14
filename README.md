@@ -177,6 +177,8 @@ tap.events$.subscribe(({ taps }) => {
 | `delay` | `0` ms | The time to wait after the threshold before the pan starts. A release in that time cancels the pan. |
 | `numInputs` | `1` | The fingers it needs. The pan ends when fewer fingers stay pressed. |
 
+At `panEnd`, `velocityX` and `velocityY` give the speed of the fingers when they lift. Use them to continue the move with momentum.
+
 ```ts
 import { PanRecognizer } from "gesturx";
 
@@ -252,7 +254,7 @@ rotate.events$.subscribe(({ angle }) => {
 | --- | --- | --- |
 | `escapeVelocity` | `0.9` px/ms | The speed on the x axis or the y axis that the finger must have when it lifts. |
 
-The speed is measured over the last 100 ms before the finger lifts. A finger that stops for more than 40 ms before it lifts has a speed of 0, so a fast move that stops is no swipe. The event adds `angle`, the direction from the press to the release in degrees: 0 is right, 90 is down, -90 is up, and 180 or -180 is left. `velocityX` and `velocityY` give the speed when the finger lifts.
+The speed is the one of the release, as `velocityX` and `velocityY` give it on every end event: over the last 100 ms before the finger lifts. A finger that stops for more than 40 ms before it lifts has a speed of 0, so a fast move that stops is no swipe. The event adds `angle`, the direction from the press to the release in degrees: 0 is right, 90 is down, -90 is up, and 180 or -180 is left.
 
 ```ts
 import { SwipeRecognizer } from "gesturx";
@@ -306,7 +308,8 @@ The events of every recognizer have these fields:
 | `pointers` | The latest `PointerEvent` of each finger that is still pressed. An end event leaves out the finger that lifted, so a one-finger `panEnd` has none. A tap has its last press. |
 | `center` | The center of the fingers, `{ x, y }`, in client coordinates. |
 | `deltaX`, `deltaY` | The distance that the center moved since the start event, in px. They are 0 at the start event, which comes after the threshold. A finger that touches or lifts doesn't change them. |
-| `velocityX`, `velocityY` | `deltaX` and `deltaY` divided by `delay`, in px/ms. They can be negative. A swipe gives the speed when the finger lifts instead. |
+| `velocityX`, `velocityY` | The recent speed of the center, in px/ms: the change of `deltaX` and `deltaY` since the oldest event of the last 100 ms, divided by the time since that event. They can be negative. If no event comes for more than 40 ms, the fingers stopped: the speed counts only the events after that pause, and it is 0 at the first event after it. At an end event, they give the speed when the fingers lift, for momentum. They are 0 at an event that a `pointercancel` or a missed release causes, and at an end event that `failWith` causes. |
+| `overallVelocityX`, `overallVelocityY` | The average speed of the center since the start event, in px/ms: `deltaX` and `deltaY` divided by `delay`. They can be negative. |
 | `delay` | The time since the start event, in ms. |
 | `startTime` | The time of the start event, from `Date.now()`. |
 | `deltaPointersAngle` | The angle that the fingers turned since the previous event, in degrees. It is 0 when the number of fingers changed. |
@@ -321,7 +324,7 @@ The package exports the types of the events (`TapEvent`, `PanEvent`, `PinchEvent
 `failWith` blocks a recognizer while other recognizers run:
 
 - It doesn't start a gesture while one of them runs. That gesture is dropped, not delayed.
-- If one of them starts during its gesture, the gesture stops. A pan, a pinch, a rotation or a hold emits its end event, before the start event of the recognizer that stopped it. A tap or a swipe emits nothing.
+- If one of them starts during its gesture, the gesture stops. A pan, a pinch, a rotation or a hold emits its end event, before the start event of the recognizer that stopped it. The fingers didn't lift, so `velocityX` and `velocityY` of that end event are 0. A tap or a swipe emits nothing.
 
 `failWith` accepts a recognizer, or any object with a `running$` observable. `running$` emits whether the source runs: its current value when subscribed, then each change. A `BehaviorSubject` does that:
 
@@ -433,7 +436,7 @@ A `Recognizable` accepts a custom recognizer like the others. For a complete exa
 
 ### pointercancel
 
-The browser sends `pointercancel` when it takes over a pointer, for example to start the native drag of an image. The coordinates of that event can be hundreds of pixels away from the fingers. When a gesture ends with a `pointercancel`, its end event references it, but `deltaX` and `deltaY` stay as they were in the previous event. `center`, and the `angle` of a swipe, do use its coordinates.
+The browser sends `pointercancel` when it takes over a pointer, for example to start the native drag of an image. The coordinates of that event can be hundreds of pixels away from the fingers. When a gesture ends with a `pointercancel`, its end event references it, but `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. `center`, and the `angle` of a swipe, do use its coordinates.
 
 ### contextmenu
 
@@ -441,7 +444,7 @@ A `contextmenu` event ends the gesture of its pointer, as a `pointerup` does, bu
 
 ### Missed release
 
-If the page doesn't receive the `pointerup` of a mouse or a pen, the next move of that pointer with no button pressed ends its gesture, and a tap fails. The end event references that `pointermove`. As for a `pointercancel`, `deltaX` and `deltaY` stay as they were in the previous event. A new press of that pointer ends the gesture as a `pointercancel` does, then starts a new one.
+If the page doesn't receive the `pointerup` of a mouse or a pen, the next move of that pointer with no button pressed ends its gesture, and a tap fails. The end event references that `pointermove`. As for a `pointercancel`, `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. A new press of that pointer ends the gesture as a `pointercancel` does, then starts a new one.
 
 So each move of a pressed mouse or pen must have its `buttons`, as in a browser. Set `buttons` in the mouse and pen events that your tests dispatch.
 

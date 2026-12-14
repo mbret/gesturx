@@ -6,6 +6,7 @@ import {
 	Subject,
 	tap,
 } from "rxjs";
+import { vi } from "vitest";
 
 export type Point = { x: number; y: number };
 
@@ -118,4 +119,86 @@ export const eventsFor = <T>(
 			first(),
 		),
 	);
+};
+
+/** A move of the fingers: `[time, x]`, the time in ms after the press. */
+export type TimedMove = [time: number, x: number];
+
+/** The moves of a gesture, and when its fingers lift. */
+export type TimedDrag = { moves: TimedMove[]; liftTime: number };
+
+/**
+ * A drag at 0.2 px/ms for 400 ms, then a flick at 2 px/ms for 100 ms. The
+ * fingers lift at the last move, at x 320.
+ */
+export const flickAfterSlowDrag: TimedDrag = {
+	moves: [
+		...Array.from(
+			{ length: 20 },
+			(_, i): TimedMove => [20 * (i + 1), 4 * (i + 1)],
+		),
+		...Array.from(
+			{ length: 5 },
+			(_, i): TimedMove => [420 + 20 * i, 120 + 40 * i],
+		),
+		[520, 320],
+	],
+	liftTime: 520,
+};
+
+/**
+ * A drag at 2 px/ms for 200 ms. The fingers then stop at x 400, and lift
+ * 100 ms later.
+ */
+export const stopAfterFastDrag: TimedDrag = {
+	moves: Array.from(
+		{ length: 10 },
+		(_, i): TimedMove => [20 * (i + 1), 40 * (i + 1)],
+	),
+	liftTime: 300,
+};
+
+/**
+ * Presses the fingers `ids` at x 0, one under the other, moves them together
+ * through `moves`, and lifts them at `liftTime`. The time comes from a fake
+ * `Date` that only the steps move. Each step waits a task, because a
+ * recognizer can start on a timer.
+ */
+export const dragAtTimes = async (
+	container: HTMLElement,
+	{ moves, liftTime }: TimedDrag,
+	ids = [1],
+) => {
+	const send = (
+		type: "pointerdown" | "pointermove" | "pointerup",
+		x: number,
+	) => {
+		for (const id of ids) {
+			sendPointer(container, type, { x, y: 100 * id }, id);
+		}
+	};
+
+	vi.useFakeTimers({ toFake: ["Date"] });
+
+	try {
+		let now = 0;
+		let x = 0;
+
+		send("pointerdown", x);
+		await waitFor(1);
+
+		for (const [time, moveX] of moves) {
+			vi.advanceTimersByTime(time - now);
+			now = time;
+			x = moveX;
+			send("pointermove", x);
+			await waitFor(1);
+		}
+
+		vi.advanceTimersByTime(liftTime - now);
+		send("pointerup", x);
+		await waitFor(1);
+	} finally {
+		vi.useRealTimers();
+	}
 };

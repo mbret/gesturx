@@ -87,12 +87,14 @@ export class RotateRecognizer
 							takeUntil(failingActive$),
 						);
 
-						// cancelled by failWith: it ends on the angle it reached
+						// cancelled by failWith: it ends on the angle it reached, and the fingers didn't lift
 						const trailingEndEventIfFailed$ = failingActive$.pipe(
 							map(() => ({
 								...latestEvent,
 								type: "end" as const,
 								deltaAngle: 0,
+								velocityX: 0,
+								velocityY: 0,
 							})),
 							takeUntil(this.panEnd$),
 						);

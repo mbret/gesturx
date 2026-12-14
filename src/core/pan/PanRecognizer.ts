@@ -77,10 +77,13 @@ export class PanRecognizer
 					takeUntil(failingActive$),
 				);
 
+				// the fingers didn't lift, so it gives no speed for momentum
 				const trailingEndEventIfFailed$ = failingActive$.pipe(
 					map(() => ({
 						...latestEvent,
 						type: "panEnd" as const,
+						velocityX: 0,
+						velocityY: 0,
 					})),
 					takeUntil(panEnd$),
 				);

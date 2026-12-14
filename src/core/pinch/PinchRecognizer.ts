@@ -91,9 +91,14 @@ export class PinchRecognizer
 								 * It ends where it got to: lifting a finger leaves too few
 								 * to measure the distance, and a failWith cancelling it
 								 * moves none. So nothing changed since the latest event.
+								 * The fingers don't lift at a cancel, so it gives no speed.
 								 */
 								return {
-									...(endEvent ?? latestEvent),
+									...(endEvent ?? {
+										...latestEvent,
+										velocityX: 0,
+										velocityY: 0,
+									}),
 									type: "pinchEnd" as const,
 									scale: latestEvent.scale,
 									distance: latestEvent.distance,

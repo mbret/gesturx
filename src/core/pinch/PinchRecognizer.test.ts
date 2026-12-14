@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	createContainer,
+	dragAtTimes,
 	eventsFor,
+	flickAfterSlowDrag,
 	sendPointer,
+	stopAfterFastDrag,
 	waitFor,
 } from "../../tests/utils.ts";
 import { PinchRecognizer } from "./PinchRecognizer.ts";
@@ -219,6 +222,40 @@ describe("PinchRecognizer", () => {
 			expect(end?.type).toBe("pinchEnd");
 			expect(end?.scale).toBeCloseTo(compounded);
 			expect(end?.distance).toBeCloseTo(summed);
+		});
+	});
+
+	describe("with the speed of the fingers", () => {
+		it("gives the speed of a flick after a slow drag at the pinchEnd", async () => {
+			const recognizer = new PinchRecognizer({ container });
+
+			const events = await eventsFor(recognizer.events$, () =>
+				dragAtTimes(container, flickAfterSlowDrag, [1, 2]),
+			);
+			const end = events[events.length - 1];
+
+			expect(end).toMatchObject({ type: "pinchEnd", velocityY: 0 });
+			// over the last 100 ms: from x 100 to x 320, as the oldest sample has only the first finger at x 120
+			expect(end?.velocityX).toBeCloseTo(2.2);
+			// from x 0, where the pinch started at the press
+			expect(end?.overallVelocityX).toBeCloseTo(320 / 520);
+		});
+
+		it("gives no speed at the pinchEnd when the fingers stop before they lift", async () => {
+			const recognizer = new PinchRecognizer({ container });
+
+			const events = await eventsFor(recognizer.events$, () =>
+				dragAtTimes(container, stopAfterFastDrag, [1, 2]),
+			);
+			const end = events[events.length - 1];
+
+			expect(end).toMatchObject({
+				type: "pinchEnd",
+				velocityX: 0,
+				velocityY: 0,
+			});
+			// from x 0, where the pinch started at the press
+			expect(end?.overallVelocityX).toBeCloseTo(400 / 300);
 		});
 	});
 
