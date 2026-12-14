@@ -8,7 +8,12 @@ import {
 	timer,
 } from "rxjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createContainer, sendPointer } from "../../tests/utils.ts";
+import {
+	createContainer,
+	eventsFor,
+	sendMouse,
+	sendPointer,
+} from "../../tests/utils.ts";
 import { type SwipeEvent, SwipeRecognizer } from "./SwipeRecognizer.ts";
 
 const waitFor = (time: number) =>
@@ -352,6 +357,87 @@ describe("SwipeRecognizer with the speed at the release", () => {
 		);
 
 		expect(swipes).toEqual([]);
+	});
+
+	it("gives the direction of the speed after a flick back", async () => {
+		// a slow drag to the right, then a quick flick to the left
+		const swipes = await swipesFor(
+			[
+				[100, 50],
+				[200, 100],
+				[300, 150],
+				[400, 200],
+				[416, 140],
+				[432, 80],
+			],
+			[432, 80],
+		);
+
+		// from the move at 400 ms: (80 - 200) / 32
+		expect(swipes).toMatchObject([{ velocityX: -3.75, velocityY: 0 }]);
+		expect(swipes.map(({ angle }) => Math.abs(angle))).toEqual([
+			expect.closeTo(180),
+		]);
+	});
+
+	it("gives the direction of the speed of two fingers", async () => {
+		const container = createContainer();
+		const recognizer = new SwipeRecognizer({ container });
+
+		const swipes = await eventsFor(recognizer.events$, async () => {
+			vi.useFakeTimers({ toFake: ["Date"] });
+
+			try {
+				sendPointer(container, "pointerdown", { x: 0, y: 100 }, 1);
+				// the swipe starts with the first finger, on a timer
+				await waitFor(1);
+				sendPointer(container, "pointerdown", { x: 0, y: 200 }, 2);
+
+				for (const x of [40, 80, 120, 160, 200]) {
+					vi.advanceTimersByTime(8);
+					sendPointer(container, "pointermove", { x, y: 100 }, 1);
+					sendPointer(container, "pointermove", { x, y: 200 }, 2);
+				}
+
+				// the release comes from the second finger, 100 px under the first
+				sendPointer(container, "pointerup", { x: 200, y: 100 }, 1);
+				sendPointer(container, "pointerup", { x: 200, y: 200 }, 2);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		expect(swipes).toMatchObject([{ angle: expect.closeTo(0), velocityY: 0 }]);
+	});
+
+	it("gives an angle of 0 without speed, as at a pointercancel", async () => {
+		const container = createContainer();
+		const recognizer = new SwipeRecognizer({
+			container,
+			options: { escapeVelocity: 0 },
+		});
+
+		const swipes = await eventsFor(recognizer.events$, async () => {
+			vi.useFakeTimers({ toFake: ["Date"] });
+
+			try {
+				sendMouse(container, "pointerdown", { x: 0, y: 0 });
+				// the pan starts on a timer
+				await waitFor(1);
+
+				for (const y of [40, 80]) {
+					vi.advanceTimersByTime(20);
+					sendMouse(container, "pointermove", { x: 0, y });
+				}
+
+				// the finger moved down, and the cancel is far up and left of it
+				sendMouse(container, "pointercancel", { x: -500, y: -500 });
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		expect(swipes).toMatchObject([{ angle: 0, velocityX: 0, velocityY: 0 }]);
 	});
 
 	it("doesn't swipe at a slow drag", async () => {

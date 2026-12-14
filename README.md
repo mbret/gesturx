@@ -254,7 +254,7 @@ rotate.events$.subscribe(({ angle }) => {
 | ---------------- | ----------- | ------------------------------------------------------------------------------ |
 | `escapeVelocity` | `0.9` px/ms | The speed on the x axis or the y axis that the finger must have when it lifts. |
 
-The speed is the one of the release, as `velocityX` and `velocityY` give it on every end event: over the last 100 ms before the finger lifts. A finger that stops for more than 40 ms before it lifts has a speed of 0, so a fast move that stops is no swipe. The event adds `angle`, the direction from the press to the release in degrees: 0 is right, 90 is down, -90 is up, and 180 or -180 is left.
+The speed is the one of the release, as `velocityX` and `velocityY` give it on every end event: over the last 100 ms before the finger lifts. A finger that stops for more than 40 ms before it lifts has a speed of 0, so a fast move that stops is no swipe. The event adds `angle`, the direction of that speed in degrees: 0 is right, 90 is down, -90 is up, and 180 or -180 is left. A slow drag to the right that ends in a quick flick to the left therefore gives a swipe to the left. With an `escapeVelocity` of 0, a finger without speed also swipes, and its `angle` is 0.
 
 ```ts
 import { SwipeRecognizer } from "gesturx";
@@ -436,7 +436,7 @@ A `Recognizable` accepts a custom recognizer like the others. For a complete exa
 
 ### pointercancel
 
-The browser sends `pointercancel` when it takes over a pointer, for example to start the native drag of an image. The coordinates of that event can be hundreds of pixels away from the fingers. When a gesture ends with a `pointercancel`, its end event references it, but `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. `center`, and the `angle` of a swipe, do use its coordinates.
+The browser sends `pointercancel` when it takes over a pointer, for example to start the native drag of an image. The coordinates of that event can be hundreds of pixels away from the fingers. When a gesture ends with a `pointercancel`, its end event references it, but `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. `center` does use its coordinates.
 
 ### contextmenu
 

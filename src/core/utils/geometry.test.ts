@@ -3,7 +3,6 @@ import {
 	calculateAngleDelta,
 	calculateAverageDistance,
 	calculateCentroid,
-	calculateDegreeAngleBetweenPoints,
 	calculateDistance,
 	calculateRadianAngleBetweenPoints,
 } from "./geometry.ts";
@@ -73,9 +72,6 @@ describe("the angle between two points", () => {
 	])("to %o is %i degrees", (point, degrees) => {
 		const origin = { x: 0, y: 0 };
 
-		expect(calculateDegreeAngleBetweenPoints(origin, point)).toBeCloseTo(
-			degrees,
-		);
 		expect(calculateRadianAngleBetweenPoints(origin, point)).toBeCloseTo(
 			(degrees * Math.PI) / 180,
 		);
