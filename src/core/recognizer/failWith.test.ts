@@ -1,4 +1,9 @@
-import { firstValueFrom, type Observable, Subject } from "rxjs";
+import {
+	BehaviorSubject,
+	firstValueFrom,
+	type Observable,
+	Subject,
+} from "rxjs";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	createContainer,
@@ -8,9 +13,12 @@ import {
 } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
+import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
 import { Recognizable } from "../recognizable/Recognizable.ts";
+import { RotateRecognizer } from "../rotate/RotateRecognizer.ts";
 import { SwipeRecognizer } from "../swipe/SwipeRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
+import type { FailWith, RecognizerEvent } from "./Recognizer.ts";
 
 let container = createContainer();
 let sourceContainer = createContainer();
@@ -178,6 +186,76 @@ describe("failWith", () => {
 			"holdStart",
 			"holdEnd",
 		]);
+	});
+});
+
+describe.each<
+	[
+		string,
+		(failWith: FailWith[]) => {
+			events$: Observable<RecognizerEvent & { type: string }>;
+		},
+		number,
+	]
+>([
+	[
+		"HoldRecognizer",
+		(failWith) => new HoldRecognizer({ container, failWith }),
+		1,
+	],
+	[
+		"PanRecognizer",
+		(failWith) => new PanRecognizer({ container, failWith }),
+		1,
+	],
+	[
+		"PinchRecognizer",
+		(failWith) => new PinchRecognizer({ container, failWith }),
+		2,
+	],
+	[
+		"RotateRecognizer",
+		(failWith) => new RotateRecognizer({ container, failWith }),
+		2,
+	],
+])("a %s that failWith stops", (_, create, fingers) => {
+	it("ends with the delay since its start event", async () => {
+		const running$ = new BehaviorSubject(false);
+		const recognizer = create([{ running$ }]);
+		const stopped = { after: 0, before: 0 };
+
+		const events = await eventsFor(recognizer.events$, async () => {
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, 1);
+
+			if (fingers === 2) {
+				sendPointer(container, "pointerdown", { x: 0, y: 100 }, 2);
+			}
+
+			for (const x of [20, 40]) {
+				await waitFor(5);
+				sendPointer(container, "pointermove", { x, y: 0 }, 1);
+			}
+
+			// long after the latest move
+			await waitFor(50);
+			stopped.after = Date.now();
+			running$.next(true);
+			stopped.before = Date.now();
+			await waitFor(5);
+			sendPointer(container, "pointerup", { x: 40, y: 0 }, 1);
+			sendPointer(container, "pointerup", { x: 0, y: 100 }, 2);
+		});
+
+		const end = events[events.length - 1];
+
+		expect(end?.type).toMatch(/End$/);
+
+		if (!end) return;
+
+		expect(end.delay).toBeGreaterThanOrEqual(stopped.after - end.startTime);
+		expect(end.delay).toBeLessThanOrEqual(stopped.before - end.startTime);
+		expect(end.overallVelocityX).toBeCloseTo(end.deltaX / end.delay);
+		expect(end.overallVelocityY).toBeCloseTo(end.deltaY / end.delay);
 	});
 });
 

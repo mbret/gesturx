@@ -324,7 +324,7 @@ The package exports the types of the events (`TapEvent`, `PanEvent`, `PinchEvent
 `failWith` blocks a recognizer while other recognizers run:
 
 - It doesn't start a gesture while one of them runs. That gesture is dropped, not delayed.
-- If one of them starts during its gesture, the gesture stops. A pan, a pinch, a rotation or a hold emits its end event, before the start event of the recognizer that stopped it. The fingers didn't lift, so `velocityX` and `velocityY` of that end event are 0. A tap or a swipe emits nothing.
+- If one of them starts during its gesture, the gesture stops. A pan, a pinch, a rotation or a hold emits its end event, before the start event of the recognizer that stopped it. That end event has the `pointers`, `center`, `deltaX` and `deltaY` of the fingers at that time, also for a hold that moved. Its `delay` is the time since the start event. The fingers didn't lift, so `velocityX` and `velocityY` are 0. `deltaPointersAngle` is 0 too. A tap or a swipe emits nothing.
 
 `failWith` accepts a recognizer, or any object with a `running$` observable. `running$` emits whether the source runs: its current value when subscribed, then each change. A `BehaviorSubject` does that:
 
