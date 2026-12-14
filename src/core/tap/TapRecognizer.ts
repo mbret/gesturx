@@ -11,7 +11,6 @@ import {
 	of,
 	switchMap,
 	takeUntil,
-	withLatestFrom,
 } from "rxjs";
 import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
 import { scanToRecognizerEvent } from "../recognizer/scanToRecognizerEvent.ts";
@@ -117,7 +116,7 @@ export class TapRecognizer
 							hasFingersPressedForTooLong$,
 						);
 
-						const rawEvent$ = pointerDownsBuffered$.pipe(
+						return pointerDownsBuffered$.pipe(
 							filterNotEmpty,
 							filter((events) => events.length <= maxTaps),
 							map((events) => {
@@ -131,17 +130,7 @@ export class TapRecognizer
 									event: lastPress,
 								};
 							}),
-							shareLatest(),
-						);
-
-						return rawEvent$.pipe(
 							scanToRecognizerEvent,
-							withLatestFrom(rawEvent$),
-							map(([recognizerEvent, { type, taps }]) => ({
-								...recognizerEvent,
-								type,
-								taps,
-							})),
 							takeUntil(takeUntil$),
 						);
 					}),
