@@ -26,8 +26,9 @@ import {
 	matchPointer,
 	trackPointers,
 } from "../utils/events.ts";
+import { calculateAxisDistance } from "../utils/geometry.ts";
 import { shareLatest } from "../utils/operators.ts";
-import { isWithinPosThreshold, omitUnset } from "../utils/utils.ts";
+import { omitUnset } from "../utils/utils.ts";
 import { filterPointerOff } from "./operators.ts";
 import type { RecognizerEvent } from "./RecognizerEvent.ts";
 import { scanToRecognizerEvent } from "./scanToRecognizerEvent.ts";
@@ -254,12 +255,10 @@ export abstract class Recognizer<
 							mergeMap((pointerDown) =>
 								merge(this.pointerMove$, of(pointerDown)).pipe(
 									matchPointer(pointerDown),
-									filter((pointerEvent) =>
-										isWithinPosThreshold(
-											pointerDown,
-											pointerEvent,
+									filter(
+										(pointerEvent) =>
+											calculateAxisDistance(pointerDown, pointerEvent) >=
 											posThreshold,
-										),
 									),
 								),
 							),

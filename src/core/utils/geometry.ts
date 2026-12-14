@@ -4,6 +4,14 @@ export function calculateDistance(pointA: Point, pointB: Point): number {
 	return Math.sqrt((pointB.x - pointA.x) ** 2 + (pointB.y - pointA.y) ** 2);
 }
 
+/**
+ * The distance from `pointA` to `pointB` on the axis where it is larger. The
+ * distance thresholds and the tap `tolerance` measure this distance.
+ */
+export function calculateAxisDistance(pointA: Point, pointB: Point): number {
+	return Math.max(Math.abs(pointB.x - pointA.x), Math.abs(pointB.y - pointA.y));
+}
+
 export function calculateAverageDistance(pointerEvents: Point[]): number {
 	const n = pointerEvents.length;
 	if (n < 2) return 0; // No distance if fewer than 2 pointers

@@ -38,9 +38,9 @@ export interface TapRecognizerOptions {
 	maxTaps?: number;
 
 	/**
-	 * A tolerance value which allows the user to move their finger about a radius measured in pixels.
-	 * This allows the Tap gesture to be triggered more easily since a User might move their
-	 * finger slightly during a tap event.
+	 * The distance in px that a press can move from the first press, on each
+	 * axis. A press that moves farther cancels the gesture. At 0, a press must
+	 * not move.
 	 *
 	 * @default 10
 	 */

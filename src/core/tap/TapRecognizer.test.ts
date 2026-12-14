@@ -740,3 +740,71 @@ describe("TapRecognizer with the default multiTapThreshold", () => {
 		},
 	);
 });
+
+describe("TapRecognizer tolerance", () => {
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	/** The taps of a press at (50, 50) that releases at `release`. */
+	const tapsFor = (tolerance: number, release: { x: number; y: number }) => {
+		vi.useFakeTimers();
+
+		const container = createContainer();
+		const recognizer = new TapRecognizer({ container, options: { tolerance } });
+		const taps: number[] = [];
+		const subscription = recognizer.events$.subscribe((event) =>
+			taps.push(event.taps),
+		);
+
+		sendPointer(container, "pointerdown", { x: 50, y: 50 });
+		vi.advanceTimersByTime(5);
+		sendPointer(container, "pointerup", release);
+		vi.advanceTimersByTime(100);
+		subscription.unsubscribe();
+
+		return taps;
+	};
+
+	it.each([
+		[0, { x: 50, y: 50 }],
+		[10, { x: 50, y: 50 }],
+		[10, { x: 60, y: 50 }],
+		[10, { x: 50, y: 40 }],
+		[10, { x: 60, y: 60 }],
+	])("with tolerance %i, taps a release at %o", (tolerance, release) => {
+		expect(tapsFor(tolerance, release)).toEqual([1]);
+	});
+
+	it.each([
+		[0, { x: 51, y: 50 }],
+		[0, { x: 50, y: 49 }],
+		[10, { x: 61, y: 50 }],
+		[10, { x: 50, y: 39 }],
+	])("with tolerance %i, fails a release at %o", (tolerance, release) => {
+		expect(tapsFor(tolerance, release)).toEqual([]);
+	});
+
+	it("fails a move farther than tolerance, even if the release comes back", () => {
+		vi.useFakeTimers();
+
+		const container = createContainer();
+		const recognizer = new TapRecognizer({
+			container,
+			options: { tolerance: 10 },
+		});
+		const taps: number[] = [];
+		const subscription = recognizer.events$.subscribe((event) =>
+			taps.push(event.taps),
+		);
+
+		sendPointer(container, "pointerdown", { x: 50, y: 50 });
+		sendPointer(container, "pointermove", { x: 61, y: 50 });
+		vi.advanceTimersByTime(5);
+		sendPointer(container, "pointerup", { x: 50, y: 50 });
+		vi.advanceTimersByTime(100);
+		subscription.unsubscribe();
+
+		expect(taps).toEqual([]);
+	});
+});
