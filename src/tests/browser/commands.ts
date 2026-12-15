@@ -129,3 +129,58 @@ export const touch: BrowserCommand<[steps: TouchStep[]]> = async (
 		await session.detach();
 	}
 };
+
+/** A `wheel` event with the cursor at its point. */
+export type WheelStep = Timed<Point & { deltaY: number }>;
+
+/**
+ * Plays real `wheel` events with the Control key pressed, from Playwright, in
+ * every browser, as a mouse wheel turned with Ctrl. It releases the key at
+ * the end, also if a step fails.
+ */
+export const ctrlWheel: BrowserCommand<[steps: WheelStep[]]> = async (
+	context,
+	steps,
+) => {
+	const map = await toPage(context);
+	const { keyboard, mouse } = context.page;
+
+	await keyboard.down("Control");
+
+	try {
+		await play(steps, async (step) => {
+			const { x, y } = map(step);
+
+			await mouse.move(x, y);
+			await mouse.wheel(0, step.deltaY);
+		});
+	} finally {
+		await keyboard.up("Control");
+	}
+};
+
+/**
+ * Plays a real trackpad pinch around `point` that scales by `scale`, from the
+ * Chrome DevTools Protocol, so only Chromium has it. It returns the scale of
+ * the visual viewport of the page after the pinch: 1 if the page didn't zoom.
+ *
+ * @see https://chromedevtools.github.io/devtools-protocol/tot/Input/#method-synthesizePinchGesture
+ */
+export const trackpadPinch: BrowserCommand<
+	[point: Point, scale: number]
+> = async (context, point, scale) => {
+	const map = await toPage(context);
+	const session = await context.page.context().newCDPSession(context.page);
+
+	try {
+		await session.send("Input.synthesizePinchGesture", {
+			...map(point),
+			scaleFactor: scale,
+			gestureSourceType: "mouse",
+		});
+	} finally {
+		await session.detach();
+	}
+
+	return context.page.evaluate(() => window.visualViewport?.scale ?? 1);
+};

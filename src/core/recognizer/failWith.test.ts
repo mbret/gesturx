@@ -220,7 +220,9 @@ describe.each<
 	[
 		string,
 		(failWith: FailWith[]) => {
-			events$: Observable<RecognizerEvent & { type: string }>;
+			events$: Observable<
+				RecognizerEvent<PointerEvent | WheelEvent> & { type: string }
+			>;
 		},
 		number,
 	]

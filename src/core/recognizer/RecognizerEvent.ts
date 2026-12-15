@@ -1,6 +1,11 @@
-export interface RecognizerEvent {
+/**
+ * An event of a recognizer. `Source` is the type of the browser event that
+ * caused it: a `PointerEvent`, or for a pinch also a `WheelEvent`.
+ */
+export interface RecognizerEvent<Source extends UIEvent = PointerEvent> {
 	center: { x: number; y: number };
-	event: PointerEvent;
+	/** The browser event that caused it. */
+	event: Source;
 	/**
 	 * Contain the last known pointer event for each active fingers.
 	 * It should contain a unique list, with n being the number of active fingers.

@@ -1,12 +1,20 @@
 import {
-	defaultIfEmpty,
+	concat,
+	defer,
+	distinctUntilChanged,
+	EMPTY,
+	exhaustAll,
+	exhaustMap,
 	filter,
 	first,
+	fromEvent,
 	map,
 	merge,
 	type Observable,
 	of,
 	share,
+	skip,
+	startWith,
 	switchMap,
 	takeUntil,
 	takeWhile,
@@ -15,13 +23,15 @@ import {
 } from "rxjs";
 import { failWithEnd } from "../recognizer/failWithEnd.ts";
 import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
-import { shareLatest } from "../utils/operators.ts";
+import { scanToRecognizerEvent } from "../recognizer/scanToRecognizerEvent.ts";
+import { followWheel } from "./followWheel.ts";
 import type {
 	PinchEvent,
 	PinchRecognizerInterface,
 	PinchRecognizerOptions,
 } from "./PinchRecognizerInterface.ts";
 import { scanPanEventToPinchEvent } from "./scanPanEventToPinchEvent.ts";
+import { scanWheelEventToPinchEvent } from "./scanWheelEventToPinchEvent.ts";
 
 export type {
 	PinchEvent,
@@ -36,88 +46,112 @@ export class PinchRecognizer
 
 	constructor(config?: RecognizerConfig<PinchRecognizerOptions>) {
 		super(config, {
-			...config?.options,
+			posThreshold: config?.options?.posThreshold,
 			numInputs: 2,
 		});
 
-		this.events$ = this.container$.pipe(
-			switchMap(() => {
-				let latestPinchEvent: PinchEvent | undefined;
+		/**
+		 * The starts of the gestures of `gesture$` while no `failWith` source
+		 * runs. A gesture that starts while one runs is dropped.
+		 */
+		const startsOf = <T extends { type: string }>(gesture$: Observable<T>) =>
+			gesture$.pipe(
+				filter((event) => event.type === "start"),
+				withLatestFrom(this.failWithActive$),
+				filter(([, failWithActive]) => !failWithActive),
+				map(([event]) => event),
+			);
 
-				const pinchStarted$ = this.panStart$.pipe(
-					withLatestFrom(this.failWithActive$),
-					filter(([, failWithActive]) => !failWithActive),
-					map(([event]) => event),
-					switchMap((event) =>
-						of(event).pipe(
-							// we don't want a scan on pinch start
-							scanPanEventToPinchEvent({
-								type: "pinchStart",
-								initialEvent: undefined,
-							}),
-						),
+		/**
+		 * The events of `pinch$` until a `failWith` source starts to run. It
+		 * then ends where it got to, on its latest event.
+		 */
+		const untilFailWith = (pinch$: Observable<PinchEvent>) =>
+			defer(() => {
+				let latest: PinchEvent | undefined;
+
+				return concat(
+					pinch$.pipe(
+						takeUntil(this.failWithActive$.pipe(filter(Boolean), first())),
+						tap((event) => {
+							latest = event;
+						}),
 					),
-					shareLatest(),
-				);
-
-				const failingActive$ = this.failWithActive$.pipe(
-					filter((isActive) => isActive),
-					first(),
-				);
-
-				const pinchMove$ = pinchStarted$.pipe(
-					switchMap((initialEvent) => {
-						return this.pan$.pipe(
-							takeWhile((event) => event.type !== "end"),
-							scanPanEventToPinchEvent({
-								type: "pinchMove",
-								initialEvent,
-							}),
-							// only for this pinch, the next ones may move again
-							takeUntil(failingActive$),
-						);
-					}),
-				);
-
-				const pinchEnd$ = pinchStarted$.pipe(
-					switchMap((pinchStartEvent) =>
-						this.pan$.pipe(
-							filter((event) => event.type === "end"),
-							takeUntil(failingActive$),
-							defaultIfEmpty(null),
-							map((endEvent) => {
-								const latestEvent = latestPinchEvent ?? pinchStartEvent;
-
-								/**
-								 * It ends where it got to: lifting a finger leaves too few
-								 * to measure the distance, and a failWith stopping it
-								 * moves none. So nothing changed since the latest event.
-								 */
-								return {
-									...(endEvent ?? failWithEnd(latestEvent)),
+					defer(() =>
+						latest && latest.type !== "pinchEnd"
+							? of({
+									...failWithEnd(latest),
 									type: "pinchEnd" as const,
-									scale: latestEvent.scale,
-									distance: latestEvent.distance,
 									deltaDistance: 0,
 									deltaDistanceScale: 1,
-								};
-							}),
-							share(),
-						),
+								})
+							: EMPTY,
 					),
 				);
+			});
 
-				return merge(pinchStarted$, pinchMove$, pinchEnd$).pipe(
-					tap((event) => {
-						latestPinchEvent = event;
-					}),
-				);
-			}),
+		const fingerPinches$ = startsOf(this.pan$).pipe(
+			map((start) =>
+				this.pan$.pipe(
+					startWith(start),
+					takeWhile((event) => event.type !== "end", true),
+					scanPanEventToPinchEvent,
+				),
+			),
+		);
+
+		/** The element whose wheel events pinch: the container, or none if the `wheel` option is off. */
+		const wheelTarget$ = this.configSubject.pipe(
+			map(({ container, options }) =>
+				options?.wheel === false ? null : container,
+			),
+			distinctUntilChanged(),
+		);
+
+		const wheel$ = wheelTarget$.pipe(
+			switchMap((target) =>
+				target
+					? // not passive, so that preventing it stops the zoom of the page
+						fromEvent<WheelEvent>(target, "wheel", { passive: false })
+					: EMPTY,
+			),
+			filter((event) => event.ctrlKey),
+			/**
+			 * All of them, also when no pinch follows: Chromium lets a page stop
+			 * the zoom of a trackpad pinch only if the page prevents its first event.
+			 */
+			tap((event) => event.preventDefault()),
+			share(),
+		);
+
+		const wheelGesture$ = wheel$.pipe(
+			exhaustMap((firstEvent) =>
+				followWheel(firstEvent, wheel$, wheelTarget$.pipe(skip(1))).pipe(
+					scanToRecognizerEvent,
+				),
+			),
+			share(),
+		);
+
+		const wheelPinches$ = startsOf(wheelGesture$).pipe(
+			map((start) =>
+				wheelGesture$.pipe(
+					startWith(start),
+					takeWhile((event) => event.type !== "end", true),
+					scanWheelEventToPinchEvent,
+				),
+			),
+		);
+
+		this.events$ = merge(fingerPinches$, wheelPinches$).pipe(
+			map(untilFailWith),
+			// one pinch at a time: the fingers and a wheel don't pinch together
+			exhaustAll(),
 			this.reportFingers((event) => event.type === "pinchEnd"),
 		);
 	}
 
 	public update(options: RecognizerConfig<PinchRecognizerOptions>) {
-		super.update(options, options.options);
+		super.update(options, { posThreshold: options.options?.posThreshold });
 	}
 }

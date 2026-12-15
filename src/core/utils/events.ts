@@ -108,14 +108,13 @@ const followsMissedRelease = (event: PointerEvent, button: number) =>
 	releasesPointer(event, button);
 
 /** The moves after a missed release that `followPointer` found, as `releases`. */
-const missedReleases = new WeakSet<PointerEvent>();
+const missedReleases = new WeakSet<Event>();
 
 /**
  * Whether `event`, from `followPointer`, is the first move after a `pointerup`
  * that the page didn't receive.
  */
-export const isMissedReleaseEvent = (event: PointerEvent) =>
-	missedReleases.has(event);
+export const isMissedReleaseEvent = (event: Event) => missedReleases.has(event);
 
 /**
  * Whether the browser's `event` is a mouse or pen move that presses a button

@@ -285,6 +285,43 @@ describe("Given fake timers", () => {
 		});
 	});
 
+	describe("trackpadPinch", () => {
+		it("sends a wheel event with ctrlKey each frame for 300 ms, and resolves once the pinch ends", async () => {
+			const events = record(new PinchRecognizer({ container }).events$);
+			const wheels: WheelEvent[] = [];
+			container.addEventListener("wheel", (event) => wheels.push(event));
+
+			expect(
+				await durationOf(
+					gestures.trackpadPinch(container, {
+						at: { x: 20, y: 30 },
+						scale: 2,
+					}),
+				),
+			).toBe(300 + 150);
+
+			expect(wheels).toHaveLength(19);
+			expect(wheels.every(({ ctrlKey }) => ctrlKey)).toBe(true);
+			expect(events[0]).toMatchObject({
+				type: "pinchStart",
+				center: { x: 20, y: 30 },
+			});
+			expect(events[events.length - 1]).toMatchObject({ type: "pinchEnd" });
+			expect(events[events.length - 1]?.scale).toBeCloseTo(2);
+		});
+
+		it("closes the fingers in `duration`", async () => {
+			const events = record(new PinchRecognizer({ container }).events$);
+
+			expect(
+				await durationOf(
+					gestures.trackpadPinch(container, { scale: 0.5, duration: 100 }),
+				),
+			).toBe(100 + 150);
+			expect(events[events.length - 1]?.scale).toBeCloseTo(0.5);
+		});
+	});
+
 	describe("rotate", () => {
 		it.each([90, -45])(
 			"turns the fingers by %s degrees around their center",
@@ -396,6 +433,16 @@ describe("Given fake timers", () => {
 				"velocity",
 			],
 			["no distance", () => gestures.pinch(container, { scale: 0 }), "scale"],
+			[
+				"no scale on a trackpad",
+				() => gestures.trackpadPinch(container, { scale: 0 }),
+				"scale",
+			],
+			[
+				"a negative trackpad pinch",
+				() => gestures.trackpadPinch(container, { scale: 2, duration: -1 }),
+				"duration",
+			],
 			[
 				"no pointer",
 				() => gestures.move(container, { path: () => [] }),
