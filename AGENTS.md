@@ -14,6 +14,7 @@ Run these before you push:
 - `npm run build`: the demo build.
 - `npm run build:lib`: the published build. It needs Node 24 or later. `.nvmrc` sets Node 26.
 - `npm run check:package`: the types of the packed package, after `npm run build:lib`.
+- `npm run check:docs`: after `npm run build:lib`, each export and each public or protected member has a doc comment, and `README.md` names each export.
 
 ## Tests
 
@@ -29,6 +30,7 @@ Run these before you push:
 - When a fix closes an issue in "Known limitations", remove its line.
 - Write each `ts` example in `README.md` as a complete file, with its own imports from `gesturx`. `npm run check:readme` compiles each example on its own.
 - The doc comments in `src/core` ship in the type declarations. Keep them in line with `README.md`.
+- Give each export, and each public or protected member, a doc comment. Name each export in `README.md`, in inline code. `npm run check:docs` checks both.
 
 ## Releases
 

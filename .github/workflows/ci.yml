@@ -25,8 +25,11 @@ jobs:
       - run: npm run build
       - run: npm run build:lib
       - run: npm run check:package
+      - run: npm run check:docs
       - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
-        run: npm audit signatures
+        run: |
+          npm audit signatures
+          npm audit signatures --prefix scripts/check-docs
 
   browser:
     runs-on: ubuntu-latest

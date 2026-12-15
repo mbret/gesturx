@@ -31,6 +31,7 @@
 		"check": "npx @biomejs/biome check .",
 		"check:readme": "node scripts/check-readme.mjs",
 		"check:package": "node -e \"require('node:fs').accessSync(require('./package.json').types)\" && attw --pack . --profile esm-only",
+		"check:docs": "npm ci --prefix scripts/check-docs --no-audit --no-fund && node scripts/check-docs/check-docs.mjs",
 		"test": "vitest --project unit",
 		"test:browser": "vitest --project browser",
 		"coverage": "vitest run --coverage --project unit",
