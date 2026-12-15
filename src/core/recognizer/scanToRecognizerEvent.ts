@@ -1,5 +1,5 @@
 import { map, type Observable, scan } from "rxjs";
-import { isPointerOffEvent } from "../utils/events.ts";
+import { isMissedReleaseEvent } from "../utils/events.ts";
 import {
 	calculateAngleDelta,
 	calculateAverageDistance,
@@ -72,8 +72,7 @@ const calculateNewDelta = (
  * such an event.
  */
 const isOutOfSync = (event: PointerEvent) =>
-	event.type === "pointercancel" ||
-	(event.type === "pointermove" && isPointerOffEvent(event));
+	event.type === "pointercancel" || isMissedReleaseEvent(event);
 
 export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 	stream: Observable<T>,

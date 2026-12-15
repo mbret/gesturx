@@ -135,7 +135,7 @@ Every recognizer has:
 - `running$`: `true` while it recognizes a gesture, as `state$` tells. See [failWith](#failwith).
 - `update(config)`: see [Updating a recognizer](#updating-a-recognizer).
 
-Only the primary button starts a gesture: a finger, a pen tip or a left click. A right click, a middle click or a pen eraser starts nothing.
+Only the primary button starts a gesture: a finger, a pen tip or a left click. A right click, a middle click or a pen eraser starts nothing. The release of the primary button ends the gesture, also while another button stays pressed. See [Release while another button is pressed](#release-while-another-button-is-pressed).
 
 A recognizer follows a pointer pressed in its container until its release, also outside the container. It listens to the `pointerdown`, `pointermove`, `pointerup` and `pointercancel` of that pointer on the document, in the capture phase, before any element does. An element that stops their propagation doesn't hide them. To hide a press from a recognizer, stop the propagation of its `pointerdown` in an element of the container.
 
@@ -388,7 +388,7 @@ To make a gesture of your own, extend `Recognizer`. The second argument of `supe
 
 - `panStart$`, `panMove$` and `panEnd$`: that gesture, as `RecognizerEvent`s. `pan$` has all of them, with a `type` of `start`, `move` or `end`.
 - `pointerEvent$`: each press of the primary button in the container, then the events of its pointer until its release, also outside the container.
-- `pointerOff$`: the releases in `pointerEvent$`. A release is a `pointerup`, a `pointercancel`, a `contextmenu`, or a mouse or pen `pointermove` with no button pressed.
+- `pointerOff$`: the releases in `pointerEvent$`. A release is a `pointerup`, a `pointercancel`, a `contextmenu`, or a mouse or pen `pointermove` without the primary button pressed.
 - `pointerDown$`, `pointerMove$`, `pointerUp$` and `pointerCancel$`: the events of `pointerEvent$` with that type. `pointerMove$` leaves out the releases.
 - `failWithActive$`: `true` while one of the `failWith` sources runs. The streams above ignore `failWith`, so drop your events while it is `true`.
 - `reportFingers(isEnd)`: an operator for your `events$` that reports the fingers of its events in `state$`, until an event for which `isEnd` returns `true`. It shares the events. Without it, `state$` stays 0 and `running$` stays `false`.
@@ -442,11 +442,15 @@ The browser sends `pointercancel` when it takes over a pointer, for example to s
 
 A `contextmenu` event ends the gesture of its pointer, as a `pointerup` does, but a tap fails. A right click opens the context menu, and so can a long press on a touch screen. An element that stops the propagation of `contextmenu` keeps the gesture running.
 
+### Release while another button is pressed
+
+If another button stays pressed when the primary button is released, the browser sends a `pointermove`, not a `pointerup`. That move ends the gesture as a `pointerup` does, but a tap fails. The end event references that `pointermove`. The `pointerup` of the other button changes nothing.
+
 ### Missed release
 
-If the page doesn't receive the `pointerup` of a mouse or a pen, the next move of that pointer with no button pressed ends its gesture, and a tap fails. The end event references that `pointermove`. As for a `pointercancel`, `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. A new press of that pointer ends the gesture as a `pointercancel` does, then starts a new one.
+If the page doesn't receive the `pointerup` of a mouse or a pen, the next move of that pointer without the primary button pressed ends its gesture, and a tap fails. The end event references that `pointermove`. As for a `pointercancel`, `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. A new press of that pointer ends the gesture as a `pointercancel` does, then starts a new one.
 
-So each move of a pressed mouse or pen must have its `buttons`, as in a browser. Set `buttons` in the mouse and pen events that your tests dispatch.
+So each move of a pressed mouse or pen must have the primary button in its `buttons`, as in a browser. Set `buttons` in the mouse and pen events that your tests dispatch.
 
 ## License
 

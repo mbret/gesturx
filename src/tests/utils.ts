@@ -36,6 +36,8 @@ const dispatchPointer = (
 	event.y = y;
 
 	target.dispatchEvent(event);
+
+	return event;
 };
 
 /**
@@ -57,9 +59,10 @@ export const sendPointer = (
 
 /**
  * Dispatches a mouse pointer event on `target`, with the left button pressed
- * from `pointerdown` until `pointerup` or `pointercancel`. Pass `buttons: 0`
- * for a move after a release that the page didn't receive, and
- * `pointerType: "pen"` for a pen.
+ * from `pointerdown` until `pointerup` or `pointercancel`, and returns it. Pass
+ * `buttons: 0` for a move after a release that the page didn't receive, and
+ * `pointerType: "pen"` for a pen. For a move that presses or releases a button
+ * while another stays pressed, pass that `button` and the new `buttons`.
  */
 export const sendMouse = (
 	target: EventTarget,
@@ -74,12 +77,7 @@ export const sendMouse = (
 	{
 		buttons = type === "pointerup" || type === "pointercancel" ? 0 : 1,
 		pointerType = "mouse",
-	}: { buttons?: number; pointerType?: "mouse" | "pen" } = {},
-) =>
-	dispatchPointer(target, type, point, {
-		pointerId: 1,
-		pointerType,
-		button: {
+		button = {
 			pointerdown: 0,
 			pointerup: 0,
 			// the right button opens the context menu
@@ -89,6 +87,12 @@ export const sendMouse = (
 			pointerleave: -1,
 			pointercancel: -1,
 		}[type],
+	}: { buttons?: number; pointerType?: "mouse" | "pen"; button?: number } = {},
+) =>
+	dispatchPointer(target, type, point, {
+		pointerId: 1,
+		pointerType,
+		button,
 		buttons,
 		bubbles: type !== "pointerleave",
 	});

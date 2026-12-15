@@ -16,9 +16,12 @@ export function matchPointer(pointer: PointerEvent) {
 }
 
 /**
- * Whether the browser's `event` releases its pointer. A mouse or pen move with
- * no button pressed releases it too, because the page didn't receive the
- * `pointerup`.
+ * Whether the browser's `event` releases its pointer. A mouse or pen move
+ * without the primary button releases it too. The browser sends that move for
+ * the release while another button stays pressed. It is also the first move
+ * after a `pointerup` that the page didn't receive.
+ *
+ * @see https://w3c.github.io/pointerevents/#chorded-button-interactions
  */
 const releasesPointer = (event: PointerEvent) =>
 	event.type === "pointerup" ||
@@ -26,7 +29,7 @@ const releasesPointer = (event: PointerEvent) =>
 	event.type === "contextmenu" ||
 	(event.type === "pointermove" &&
 		(event.pointerType === "mouse" || event.pointerType === "pen") &&
-		event.buttons === 0);
+		(event.buttons & 1) === 0);
 
 /**
  * The releases that `followPointer` found, as `afterEventReceived` changed
@@ -36,6 +39,24 @@ const releases = new WeakSet<PointerEvent>();
 
 /** Whether `event`, from `followPointer`, releases its pointer. */
 export const isPointerOffEvent = (event: PointerEvent) => releases.has(event);
+
+/**
+ * Whether the browser's `event` is the first move after a `pointerup` that the
+ * page didn't receive. The move that releases the primary button while another
+ * button stays pressed changes that button, so its `button` is 0.
+ */
+const followsMissedRelease = (event: PointerEvent) =>
+	event.type === "pointermove" && event.button !== 0 && releasesPointer(event);
+
+/** The moves after a missed release that `followPointer` found, as `releases`. */
+const missedReleases = new WeakSet<PointerEvent>();
+
+/**
+ * Whether `event`, from `followPointer`, is the first move after a `pointerup`
+ * that the page didn't receive.
+ */
+export const isMissedReleaseEvent = (event: PointerEvent) =>
+	missedReleases.has(event);
 
 /**
  * A press of the primary button: a left click, a finger or a pen's tip. A
@@ -80,6 +101,10 @@ export const followPointer = ({
 
 			if (releasesPointer(event)) {
 				releases.add(received);
+			}
+
+			if (followsMissedRelease(event)) {
+				missedReleases.add(received);
 			}
 
 			return received;

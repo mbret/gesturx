@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { eventsFor } from "../../tests/utils.ts";
+import { createContainer, eventsFor, sendMouse } from "../../tests/utils.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
 
@@ -13,6 +13,7 @@ import { TapRecognizer } from "../tap/TapRecognizer.ts";
 const PRIMARY = 0;
 const MIDDLE = 1;
 const SECONDARY = 2;
+const PEN_BARREL = 2;
 const PEN_ERASER = 5;
 
 /**
@@ -136,4 +137,72 @@ describe("Given a press of a button other than the primary one", () => {
 			"panEnd",
 		]);
 	});
+});
+
+/**
+ * While another button stays pressed, the browser sends a `pointermove`, not a
+ * `pointerup`, for the release of the primary button.
+ *
+ * @see https://w3c.github.io/pointerevents/#chorded-button-interactions
+ */
+describe("Given a drag whose primary button is released while another button stays pressed", () => {
+	it.each<[string, "mouse" | "pen", number, number]>([
+		["the middle button of a mouse", "mouse", MIDDLE, 4],
+		["the barrel button of a pen", "pen", PEN_BARREL, 2],
+	])(
+		"PanRecognizer ends the pan at that release, as at a pointerup, with %s pressed",
+		async (_, pointerType, other, otherButtons) => {
+			const container = createContainer();
+			const recognizer = new PanRecognizer({ container });
+			let release: PointerEvent | undefined;
+
+			const events = await eventsFor(recognizer.events$, async () => {
+				sendMouse(container, "pointerdown", { x: 100, y: 0 }, { pointerType });
+				await waitFor(5);
+				sendMouse(container, "pointermove", { x: 140, y: 0 }, { pointerType });
+				await waitFor(5);
+				sendMouse(
+					container,
+					"pointermove",
+					{ x: 180, y: 0 },
+					{ pointerType, button: other, buttons: 1 | otherButtons },
+				);
+				await waitFor(5);
+				release = sendMouse(
+					container,
+					"pointermove",
+					{ x: 220, y: 0 },
+					{ pointerType, button: PRIMARY, buttons: otherButtons },
+				);
+
+				for (const x of [240, 260, 280, 300]) {
+					await waitFor(5);
+					sendMouse(
+						container,
+						"pointermove",
+						{ x, y: 0 },
+						{ pointerType, buttons: otherButtons },
+					);
+				}
+
+				await waitFor(5);
+				sendMouse(
+					container,
+					"pointerup",
+					{ x: 300, y: 0 },
+					{ pointerType, button: other },
+				);
+			});
+
+			expect(events.map(({ type }) => type)).toEqual([
+				"panStart",
+				"panMove",
+				"panEnd",
+			]);
+			expect(events[2]?.event).toBe(release);
+			// the release has the coordinates of the pointer, as a pointerup has
+			expect(events.map(({ deltaX }) => deltaX)).toEqual([0, 40, 80]);
+			expect(events[2]?.velocityX).toBeGreaterThan(0);
+		},
+	);
 });
