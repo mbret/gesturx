@@ -89,7 +89,7 @@ export const HoldControls = ({
 					</NumberInputRoot>
 				</Field>
 
-				<Field label="delay (seconds)" mt={1}>
+				<Field label="delay (ms)" mt={1}>
 					<NumberInputRoot
 						defaultValue={settings.holdDelay.toString()}
 						min={0}

@@ -41,7 +41,7 @@ export class TapRecognizer
 
 		this.events$ = this.container$.pipe(
 			switchMap(() => {
-				const activePointers$ = trackPointers(this.pointerEvent$).pipe(
+				const activePointers$ = trackPointers(this.pointerRecord$).pipe(
 					shareLatest(),
 				);
 
@@ -92,7 +92,7 @@ export class TapRecognizer
 						const clickedTooFarFromOriginalTap$ = pointerDowns$.pipe(
 							takeWhenOutsideThreshold({
 								initialPointerEvent,
-								pointerEvent$: this.pointerEvent$,
+								pointerRecord$: this.pointerRecord$,
 								tolerance,
 							}),
 						);
@@ -102,7 +102,7 @@ export class TapRecognizer
 						 */
 						const hasFingersPressedForTooLong$ = pointerDowns$.pipe(
 							takeWhenPressedTooLong({
-								pointerEvent$: this.pointerEvent$,
+								pointerRecord$: this.pointerRecord$,
 								timeout: maximumPressTime,
 							}),
 						);

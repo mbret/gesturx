@@ -2,9 +2,10 @@ import { followPresses } from "../utils/events.ts";
 
 /**
  * Each press in `container` that `startsGesture` accepts, then the events of
- * its pointer until the release of its button, also outside the container.
+ * its pointer until the release of its button, also outside the container,
+ * each with its kind.
  */
-export const getPointerEvents = ({
+export const getPointerRecords = ({
 	container,
 	afterEventReceived,
 	startsGesture,
@@ -16,8 +17,6 @@ export const getPointerEvents = ({
 }) =>
 	followPresses({
 		target: container,
-		// the document of the press, as the container can move to another one
-		document: container.ownerDocument,
 		afterEventReceived,
 		startsGesture,
 	});

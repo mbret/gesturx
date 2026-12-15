@@ -7,23 +7,23 @@ import {
 	timer,
 } from "rxjs";
 import { filterPointerOff } from "../recognizer/operators.ts";
-import { isPointerOffEvent, matchPointer } from "../utils/events.ts";
+import { matchPointer, type PointerRecord } from "../utils/events.ts";
 import { calculateAxisDistance } from "../utils/geometry.ts";
 
 export const takeWhenPressedTooLong =
 	({
 		timeout,
-		pointerEvent$,
+		pointerRecord$,
 	}: {
 		timeout: number;
-		pointerEvent$: Observable<PointerEvent>;
+		pointerRecord$: Observable<PointerRecord>;
 	}) =>
 	(stream: Observable<PointerEvent>) =>
 		stream.pipe(
 			mergeMap((pointerDown) =>
 				timer(timeout).pipe(
 					takeUntil(
-						pointerEvent$.pipe(filterPointerOff, matchPointer(pointerDown)),
+						pointerRecord$.pipe(filterPointerOff, matchPointer(pointerDown)),
 					),
 				),
 			),
@@ -32,21 +32,21 @@ export const takeWhenPressedTooLong =
 export const takeWhenOutsideThreshold =
 	({
 		initialPointerEvent,
-		pointerEvent$,
+		pointerRecord$,
 		tolerance,
 	}: {
 		initialPointerEvent: PointerEvent;
 		tolerance: number;
-		pointerEvent$: Observable<PointerEvent>;
+		pointerRecord$: Observable<PointerRecord>;
 	}) =>
 	(stream: Observable<PointerEvent>) =>
 		stream.pipe(
 			mergeMap((pointerDown) =>
-				pointerEvent$.pipe(
-					matchPointer(pointerDown),
-					takeWhile((event) => !isPointerOffEvent(event), true),
+				pointerRecord$.pipe(
+					filter(({ event }) => event.pointerId === pointerDown.pointerId),
+					takeWhile(({ kind }) => kind !== "release", true),
 					filter(
-						(event) =>
+						({ event }) =>
 							calculateAxisDistance(initialPointerEvent, event) > tolerance,
 					),
 				),

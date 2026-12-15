@@ -59,9 +59,9 @@ export const PinchControls = ({
 
 	return (
 		<ControlBox>
-			<Text fontSize="xs">scale: {(event?.scale ?? 1).toFixed(1)}% </Text>
+			<Text fontSize="xs">scale: ×{(event?.scale ?? 1).toFixed(2)}</Text>
 			<Text fontSize="xs">
-				scaleDelta {(event?.deltaDistanceScale ?? 1).toFixed(5)}%{" "}
+				deltaDistanceScale: ×{(event?.deltaDistanceScale ?? 1).toFixed(3)}
 			</Text>
 			<Text fontSize="xs">distance {(event?.distance ?? 0).toFixed(0)}px</Text>
 			<Field label="posThreshold (px)" mt={1}>

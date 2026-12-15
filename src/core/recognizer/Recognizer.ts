@@ -15,9 +15,8 @@ import {
 	switchMap,
 } from "rxjs";
 import {
-	isPointerDownEvent,
-	isPointerOffEvent,
 	type PointerButton,
+	type PointerRecord,
 	type PointerType,
 	startsGesture,
 	trackPointers,
@@ -30,9 +29,15 @@ import { filterPointerOff } from "./operators.ts";
 import type { RecognizerEvent } from "./RecognizerEvent.ts";
 import { scanToRecognizerEvent } from "./scanToRecognizerEvent.ts";
 import { scheduleUpdate, shareDelivered } from "./updates.ts";
-import { getPointerEvents } from "./utils.ts";
+import { getPointerRecords } from "./utils.ts";
 
-export type { Direction, PointerButton, PointerType, RecognizerEvent };
+export type {
+	Direction,
+	PointerButton,
+	PointerRecord,
+	PointerType,
+	RecognizerEvent,
+};
 
 type PanConfig = {
 	posThreshold?: number;
@@ -137,6 +142,11 @@ export abstract class Recognizer<
 	protected panMove$: Observable<RecognizerEvent>;
 	protected panEnd$: Observable<RecognizerEvent>;
 
+	/**
+	 * The events of `pointerEvent$`, each with its kind. The kind comes from
+	 * the button of the press of this recognizer.
+	 */
+	protected pointerRecord$: Observable<PointerRecord>;
 	protected pointerEvent$: Observable<PointerEvent>;
 	protected pointerDown$: Observable<PointerEvent>;
 	protected pointerUp$: Observable<PointerEvent>;
@@ -196,10 +206,10 @@ export abstract class Recognizer<
 			);
 
 	constructor(config?: RecognizerConfig<Options>, panConfig?: PanConfig) {
-		this.pointerEvent$ = this.container$.pipe(
+		this.pointerRecord$ = this.container$.pipe(
 			switchMap((container) =>
 				container
-					? getPointerEvents({
+					? getPointerRecords({
 							container,
 							// read at each event, so that an update applies right away
 							afterEventReceived: (event) => {
@@ -216,26 +226,29 @@ export abstract class Recognizer<
 			share(),
 		);
 
-		this.pointerDown$ = this.pointerEvent$.pipe(filter(isPointerDownEvent));
+		this.pointerEvent$ = this.pointerRecord$.pipe(map(({ event }) => event));
+
+		this.pointerDown$ = this.pointerRecord$.pipe(
+			filter(({ kind }) => kind === "press"),
+			map(({ event }) => event),
+		);
 
 		this.pointerUp$ = this.pointerEvent$.pipe(
 			filter((event) => event.type === "pointerup"),
 		);
 
-		this.pointerMove$ = this.pointerEvent$.pipe(
+		this.pointerMove$ = this.pointerRecord$.pipe(
 			filter(
-				(event) =>
-					event.type === "pointermove" &&
-					!isPointerDownEvent(event) &&
-					!isPointerOffEvent(event),
+				({ kind, event }) => kind === "move" && event.type === "pointermove",
 			),
+			map(({ event }) => event),
 		);
 
 		this.pointerCancel$ = this.pointerEvent$.pipe(
 			filter((event) => event.type === "pointercancel"),
 		);
 
-		this.pointerOff$ = this.pointerEvent$.pipe(filterPointerOff);
+		this.pointerOff$ = this.pointerRecord$.pipe(filterPointerOff);
 
 		const failWith$ = this.configSubject.pipe(
 			map(({ failWith }) => failWith),
@@ -257,7 +270,7 @@ export abstract class Recognizer<
 
 		this.pan$ = this.container$.pipe(
 			switchMap(() => {
-				const trackPointers$ = trackPointers(this.pointerEvent$).pipe(
+				const trackPointers$ = trackPointers(this.pointerRecord$).pipe(
 					shareLatest(),
 				);
 

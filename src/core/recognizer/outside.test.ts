@@ -1,5 +1,5 @@
 import { EMPTY } from "rxjs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
@@ -218,6 +218,91 @@ describe("Given a mouse drag that leaves the container", () => {
 		const events = await eventsFor(recognizer.events$, dragOutAndBack);
 
 		expect(summaryOf(events)).toEqual(panOfDragOutAndBack);
+	});
+
+	/**
+	 * An app can move the container to another document after it sets it, as
+	 * to a Document Picture-in-Picture window.
+	 *
+	 * @see https://github.com/mbret/gesturx/issues/294
+	 */
+	it("follows the mouse in the document that the container moved to", async () => {
+		const recognizer = new PanRecognizer({ container });
+		const frameDocument = document.implementation.createHTMLDocument();
+
+		const events = await eventsFor(recognizer.events$, async () => {
+			// after the recognizer read the container
+			frameDocument.body.append(container, outside);
+			await dragOutAndBack();
+		});
+
+		expect(summaryOf(events)).toEqual(panOfDragOutAndBack);
+	});
+});
+
+/**
+ * The page gets no event of a mouse over an iframe, so the container captures
+ * the pointer when it goes onto one.
+ *
+ * @see https://github.com/mbret/gesturx/issues/295
+ */
+describe("Given a drag that goes onto an iframe", () => {
+	const goOnto = (
+		relatedTarget: Element,
+		pointerType: "mouse" | "pen" | "touch",
+	) =>
+		outside.dispatchEvent(
+			new PointerEvent("pointerout", {
+				pointerId: 1,
+				pointerType,
+				bubbles: true,
+				relatedTarget,
+			}),
+		);
+
+	const dragOnto = async (
+		relatedTarget: Element,
+		pointerType: "mouse" | "pen" | "touch" = "mouse",
+	) => {
+		const recognizer = new PanRecognizer({ container });
+		const capture = vi.spyOn(container, "setPointerCapture");
+		const subscription = recognizer.events$.subscribe();
+
+		sendPointer(container, "pointerdown", { x: 50, y: 0 }, { pointerType });
+		sendPointer(outside, "pointermove", { x: 250, y: 0 }, { pointerType });
+		goOnto(relatedTarget, pointerType);
+		await waitFor(5);
+		sendPointer(outside, "pointerup", { x: 250, y: 0 }, { pointerType });
+		subscription.unsubscribe();
+
+		return capture;
+	};
+
+	it.each(["iframe", "frame", "object", "embed"])(
+		"captures a mouse to the container when it goes onto an %s",
+		async (name) => {
+			const capture = await dragOnto(document.createElement(name));
+
+			expect(capture).toHaveBeenCalledWith(1);
+		},
+	);
+
+	it("captures a pen too", async () => {
+		const capture = await dragOnto(document.createElement("iframe"), "pen");
+
+		expect(capture).toHaveBeenCalledWith(1);
+	});
+
+	it("leaves a touch, which the browser captures already", async () => {
+		const capture = await dragOnto(document.createElement("iframe"), "touch");
+
+		expect(capture).not.toHaveBeenCalled();
+	});
+
+	it("leaves a mouse that goes onto another element", async () => {
+		const capture = await dragOnto(document.createElement("div"));
+
+		expect(capture).not.toHaveBeenCalled();
 	});
 });
 

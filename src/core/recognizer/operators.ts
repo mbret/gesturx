@@ -1,5 +1,9 @@
-import { filter, type Observable } from "rxjs";
-import { isPointerOffEvent } from "../utils/events.ts";
+import { filter, map, type Observable } from "rxjs";
+import type { PointerRecord } from "../utils/events.ts";
 
-export const filterPointerOff = (stream: Observable<PointerEvent>) =>
-	stream.pipe(filter(isPointerOffEvent));
+/** The events of the releases in `pointerRecord$`. */
+export const filterPointerOff = (pointerRecord$: Observable<PointerRecord>) =>
+	pointerRecord$.pipe(
+		filter(({ kind }) => kind === "release"),
+		map(({ event }) => event),
+	);

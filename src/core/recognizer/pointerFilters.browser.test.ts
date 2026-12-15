@@ -1,3 +1,4 @@
+import { map, merge } from "rxjs";
 import { describe, expect, it } from "vitest";
 import {
 	createContainer,
@@ -83,6 +84,75 @@ describe("Given a pan with the middle button", () => {
 
 		expect(await eventsFor(pan.events$, () => dragWith("left"))).toEqual([]);
 	});
+});
+
+describe("Given a pan with the left button beside a pan with the middle button", () => {
+	it.each([
+		["on the same element", false],
+		["on a parent element", true],
+	])(
+		"each pan ends at the release of its own button, with the middle pan %s",
+		async (_, middleOnParent) => {
+			const container = createContainer();
+			const child = createContainer();
+
+			container.append(child);
+
+			const middle = new PanRecognizer({
+				container: middleOnParent ? container : child,
+				buttons: ["middle"],
+			});
+			const left = new PanRecognizer({
+				container: child,
+				buttons: ["primary"],
+			});
+
+			const events = await eventsFor(
+				merge(
+					middle.events$.pipe(map((event) => ({ pan: "middle", ...event }))),
+					left.events$.pipe(map((event) => ({ pan: "left", ...event }))),
+				),
+				() =>
+					mouse([
+						{ at: 0, type: "move", x: 100, y: 100 },
+						{ at: 0, type: "down", button: "middle" },
+						{ at: 20, type: "down", button: "left" },
+						{ at: 40, type: "move", x: 140, y: 100 },
+						{ at: 60, type: "move", x: 180, y: 100 },
+						{ at: 80, type: "up", button: "middle" },
+						{ at: 100, type: "move", x: 220, y: 100 },
+						{ at: 120, type: "move", x: 260, y: 100 },
+						{ at: 140, type: "up", button: "left" },
+					]),
+			);
+
+			/** The last event of `pan`. */
+			const endOf = (pan: string) =>
+				events
+					.filter((event) => event.pan === pan)
+					.map(({ type, deltaX, event }) => ({
+						type,
+						deltaX,
+						event: event.type,
+						buttons: event.buttons,
+					}))
+					.pop();
+
+			// the release of the middle button
+			expect(endOf("middle")).toEqual({
+				type: "panEnd",
+				deltaX: 40,
+				event: "pointermove",
+				buttons: 1,
+			});
+			expect(endOf("left")).toEqual({
+				type: "panEnd",
+				deltaX: 120,
+				event: "pointerup",
+				buttons: 0,
+			});
+		},
+	);
 });
 
 /**

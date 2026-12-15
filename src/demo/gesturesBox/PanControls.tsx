@@ -111,7 +111,7 @@ export const PanControl = ({
 					</NativeSelectRoot>
 				</Field>
 
-				<Field label="delay (seconds)" mt={1}>
+				<Field label="delay (ms)" mt={1}>
 					<NumberInputRoot
 						defaultValue={settings.panDelay.toString()}
 						min={0}

@@ -1,10 +1,10 @@
 import { Observable, type Subscription, timer } from "rxjs";
-import { isPointerDownEvent, isPointerOffEvent } from "../utils/events.ts";
+import type { PointerRecord } from "../utils/events.ts";
 import { calculateAxisDistance } from "../utils/geometry.ts";
 import { type Direction, directionOf } from "./direction.ts";
 
-/** The pressed pointers after an event, from `trackPointers`. */
-type PointersUpdate = { event: PointerEvent; pointers: PointerEvent[] };
+/** A record, with the pressed pointers after it, from `trackPointers`. */
+type PointersUpdate = PointerRecord & { pointers: PointerEvent[] };
 
 /**
  * The start, moves and end of the gesture that begins with the latest update
@@ -40,6 +40,7 @@ export const followPan = (
 	new Observable<{
 		type: "start" | "move" | "end";
 		event: PointerEvent;
+		missedRelease: boolean;
 		latestActivePointers: PointerEvent[];
 	}>((subscriber) => {
 		/**
@@ -57,8 +58,14 @@ export const followPan = (
 
 		const emit = (
 			type: "start" | "move" | "end",
-			{ event, pointers }: PointersUpdate,
-		) => subscriber.next({ type, event, latestActivePointers: pointers });
+			{ event, missedRelease, pointers }: PointersUpdate,
+		) =>
+			subscriber.next({
+				type,
+				event,
+				missedRelease,
+				latestActivePointers: pointers,
+			});
 
 		const start = () => {
 			started = true;
@@ -80,7 +87,7 @@ export const followPan = (
 
 		const subscription = update$.subscribe({
 			next: (update) => {
-				const { event, pointers } = update;
+				const { kind, event, pointers } = update;
 
 				if (!started && startsAt !== undefined && event.timeStamp >= startsAt) {
 					// the browser held back the timer: the gesture started before this update
@@ -91,7 +98,7 @@ export const followPan = (
 					for (const pointer of pointers) {
 						origins.set(pointer.pointerId, pointer);
 					}
-				} else if (isPointerDownEvent(event)) {
+				} else if (kind === "press") {
 					origins.set(event.pointerId, event);
 				}
 
@@ -106,7 +113,7 @@ export const followPan = (
 
 					if (
 						origin &&
-						!isPointerOffEvent(event) &&
+						kind !== "release" &&
 						calculateAxisDistance(origin, event) >= posThreshold
 					) {
 						const moved = directionOf(event.x - origin.x, event.y - origin.y);

@@ -1,5 +1,4 @@
 import { map, type Observable, scan } from "rxjs";
-import { isMissedReleaseEvent } from "../utils/events.ts";
 import {
 	calculateAngleDelta,
 	calculateAverageDistance,
@@ -12,6 +11,11 @@ export interface RecognizerEventInput<
 	Source extends PointerEvent | WheelEvent = PointerEvent | WheelEvent,
 > {
 	event: Source;
+	/**
+	 * Whether `event` is the first move after a `pointerup` that the page
+	 * didn't receive.
+	 */
+	missedRelease?: boolean;
 	/** The pressed fingers. None for a wheel. */
 	latestActivePointers: PointerEvent[];
 }
@@ -150,12 +154,12 @@ const scanPointersAngle = (
 };
 
 /**
- * Whether the coordinates of `event` can be far from the fingers: the browser
- * took the pointer over, or the page missed its release. The deltas ignore
- * such an event.
+ * Whether the coordinates of the event of `input` can be far from the
+ * fingers: the browser took the pointer over, or the page missed its release.
+ * The deltas ignore such an event.
  */
-const isOutOfSync = (event: PointerEvent | WheelEvent) =>
-	event.type === "pointercancel" || isMissedReleaseEvent(event);
+const isOutOfSync = ({ event, missedRelease }: RecognizerEventInput) =>
+	event.type === "pointercancel" || missedRelease === true;
 
 /**
  * The recognizer events of a gesture, from its pointer events, or its wheel
@@ -187,8 +191,7 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 			const hasAtLeastOneFinger = currActivePointersNumber > 0;
 
 			const { deltaX, deltaY } =
-				(hasAddedOrRemovedAFinger && hasAtLeastOneFinger) ||
-				isOutOfSync(curr.event)
+				(hasAddedOrRemovedAFinger && hasAtLeastOneFinger) || isOutOfSync(curr)
 					? calculateNewDelta(newCenter, newCenter, prevDeltaX, prevDeltaY)
 					: calculateNewDelta(newCenter, prevCenter, prevDeltaX, prevDeltaY);
 
@@ -213,7 +216,7 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 				pointersAngle,
 				angleReference,
 				// the deltas ignore such an event, so the fingers have no known speed there
-				samples: isOutOfSync(curr.event)
+				samples: isOutOfSync(curr)
 					? [sample]
 					: recentSamples(acc?.samples ?? [], sample),
 			};
@@ -229,6 +232,7 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 				pointersAngle,
 				angleReference: _angleReference,
 				samples,
+				missedRelease,
 				// keeps the type of `event`, which a destructuring widens to the constraint
 				...input
 			} = data;

@@ -157,7 +157,7 @@ Every recognizer has:
 
 By default, only the primary button starts a gesture: a finger, a pen tip or a left click. A right click, a middle click or a pen eraser starts nothing. To change that, see [Pointer types and buttons](#pointer-types-and-buttons). The press of an accepted button starts the gesture, and the release of that button ends it, also while another button stays pressed. See [Another button pressed](#another-button-pressed).
 
-A recognizer follows a pointer pressed in its container until its release, also outside the container. It listens to the `pointerdown`, `pointermove`, `pointerup` and `pointercancel` of that pointer on the document, in the capture phase, before any element does. An element that stops their propagation doesn't hide them. To hide a press from a recognizer, stop the propagation of its `pointerdown` in an element of the container. For a press while another button stays pressed, stop the propagation of its `pointermove`.
+A recognizer follows a pointer pressed in its container until its release, also outside the container. It listens to the `pointerdown`, `pointermove`, `pointerup` and `pointercancel` of that pointer on the document, in the capture phase, before any element does. An element that stops their propagation doesn't hide them. To hide a press from a recognizer, stop the propagation of its `pointerdown` in an element of the container. For a press while another button stays pressed, stop the propagation of its `pointermove`. For a mouse or a pen that goes onto an iframe, see [Iframes](#iframes).
 
 The distances below are measured on each axis. A finger passes a 15 px threshold when it moves 15 px on the x axis or on the y axis. A tap stays within a 10 px tolerance while the finger moves 10 px or less on each axis.
 
@@ -589,6 +589,7 @@ To make a gesture of your own, extend `Recognizer`. The second argument of `supe
 - `pointerOff$`: the releases in `pointerEvent$`. A release is a `pointerup`, a `pointercancel`, a `contextmenu` whose default the page doesn't prevent, or a mouse or pen `pointermove` without the button of the press.
 - `pointerDown$`: the presses in `pointerEvent$`. A press is a `pointerdown`, or a mouse or pen `pointermove` that presses a button while another button stays pressed.
 - `pointerMove$`, `pointerUp$` and `pointerCancel$`: the events of `pointerEvent$` with that type. `pointerMove$` leaves out the presses and the releases.
+- `pointerRecord$`: the events of `pointerEvent$`, each in a `PointerRecord` with its `kind`: `"press"` for a press, `"release"` for a release, and `"move"` for the other events. `missedRelease` is `true` for the first move after a `pointerup` that the page didn't receive, as [Missed release](#missed-release) says. The kind comes from the button of the press of this recognizer. So two recognizers can see one event as different kinds.
 - `failWithActive$`: `true` while one of the `failWith` sources runs. The streams above ignore `failWith`, so drop your events while it is `true`.
 - `reportFingers(isEnd)`: an operator for your `events$` that reports in `running$` that a gesture runs, and in `state$` the fingers of its events, until an event for which `isEnd` returns `true`. It shares the events. Without it, `state$` stays 0 and `running$` stays `false`.
 
@@ -923,12 +924,22 @@ While another button stays pressed, the browser sends a `pointermove`, not a `po
 - The press of an accepted button starts a gesture as a `pointerdown` does. The events that would reference the `pointerdown` reference that `pointermove`.
 - The release of the button of the gesture ends it as a `pointerup` does, but a tap fails. The end event references that `pointermove`. The `pointerup` of the other button changes nothing.
 - During a gesture, the press or the release of another button is a move of the gesture, also for an accepted button.
+- Each recognizer follows the button of its own press. For example, a pan of the middle button and a pan of the primary button each end at the release of their own button.
 
 ### Missed release
 
 If the page doesn't receive the `pointerup` of a mouse or a pen, the next move of that pointer without the button of its press ends its gesture, and a tap fails. The end event references that `pointermove`. As for a `pointercancel`, `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. A new `pointerdown` of that pointer ends the gesture as a `pointercancel` does, then starts a new one.
 
 So each move of a pressed mouse or pen must have the button of its press in its `buttons`, as in a browser. The events of [`gesturx/testing`](#testing-your-gestures) have the primary button. For another button, give `button` and `buttons` to `sendPointer`.
+
+### Iframes
+
+The browser sends the events of a mouse or a pen over an iframe to the document of the iframe, not to the document of the container. So when the pointer of a gesture goes onto an `iframe`, `frame`, `object` or `embed` element, the recognizer captures the pointer to its container with `setPointerCapture()`. The gesture then gets the moves over the iframe, and ends at a release over the iframe.
+
+- The move that goes onto the iframe goes to the iframe. The gesture gets the next moves.
+- From the capture to the release, the events of the pointer target the container, and the elements under the pointer get none. The `click` after the release targets the container too.
+- A gesture that doesn't reach an iframe captures nothing. A touch pointer needs no capture: the browser sends its events to the element of its press.
+- If the iframe is in a shadow root, the recognizer doesn't see that the pointer goes onto it, and the gesture gets no events over it. Its release there is a [missed release](#missed-release).
 
 ## License
 
