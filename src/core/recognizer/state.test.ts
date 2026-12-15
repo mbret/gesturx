@@ -1,6 +1,6 @@
 import { firstValueFrom, type Observable } from "rxjs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createContainer, sendPointer, waitFor } from "../../tests/utils.ts";
+import { createContainer, waitFor } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
@@ -8,6 +8,7 @@ import { Recognizable } from "../recognizable/Recognizable.ts";
 import { RotateRecognizer } from "../rotate/RotateRecognizer.ts";
 import { SwipeRecognizer } from "../swipe/SwipeRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
+import { sendPointer } from "../testing/index.ts";
 
 type AnyRecognizer = new (config: {
 	container: HTMLElement;
@@ -33,20 +34,20 @@ describe("state$", () => {
 
 	/** Two fingers pressed, the second one moving. */
 	const pressTwoFingers = async () => {
-		sendPointer(container, "pointerdown", { x: 100, y: 0 }, 1);
+		sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 1 });
 		await waitFor(5);
-		sendPointer(container, "pointerdown", { x: 200, y: 0 }, 2);
+		sendPointer(container, "pointerdown", { x: 200, y: 0 }, { pointerId: 2 });
 		await waitFor(5);
-		sendPointer(container, "pointermove", { x: 250, y: 50 }, 2);
+		sendPointer(container, "pointermove", { x: 250, y: 50 }, { pointerId: 2 });
 		await waitFor(5);
 	};
 
 	/** Then lifted one after the other. */
 	const pinch = async () => {
 		await pressTwoFingers();
-		sendPointer(container, "pointerup", { x: 250, y: 50 }, 2);
+		sendPointer(container, "pointerup", { x: 250, y: 50 }, { pointerId: 2 });
 		await waitFor(5);
-		sendPointer(container, "pointerup", { x: 100, y: 0 }, 1);
+		sendPointer(container, "pointerup", { x: 100, y: 0 }, { pointerId: 1 });
 		await waitFor(5);
 	};
 

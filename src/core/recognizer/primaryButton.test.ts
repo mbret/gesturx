@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createContainer, eventsFor, sendMouse } from "../../tests/utils.ts";
+import { createContainer, eventsFor } from "../../tests/utils.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
+import { sendPointer } from "../testing/index.ts";
 
 /**
  * A gesture starts on a press of the primary button: a left click, a finger
@@ -49,24 +50,19 @@ describe("Given a press of a button other than the primary one", () => {
 		x?: number;
 		identifier?: number;
 		button: number;
-	}) => {
-		const event = new PointerEvent(type, {
-			clientX: x,
-			clientY: 0,
-			pointerId: identifier,
-			pointerType: button === PEN_ERASER ? "pen" : "mouse",
-			button: type === "pointermove" ? -1 : button,
-			buttons: type === "pointerup" ? 0 : BUTTONS[button],
-			bubbles: true,
-		});
-
-		// @ts-expect-error
-		event.x = x;
-		// @ts-expect-error
-		event.y = 0;
-
-		container.dispatchEvent(event);
-	};
+	}) =>
+		sendPointer(
+			container,
+			type,
+			{ x, y: 0 },
+			{
+				pointerId: identifier,
+				pointerType: button === PEN_ERASER ? "pen" : "mouse",
+				// a move presses no button
+				...(type !== "pointermove" && { button }),
+				buttons: type === "pointerup" ? 0 : BUTTONS[button],
+			},
+		);
 
 	const press = (button: number, identifier = 1) => {
 		send({ type: "pointerdown", button, identifier });
@@ -157,18 +153,28 @@ describe("Given a drag whose primary button is released while another button sta
 			let release: PointerEvent | undefined;
 
 			const events = await eventsFor(recognizer.events$, async () => {
-				sendMouse(container, "pointerdown", { x: 100, y: 0 }, { pointerType });
+				sendPointer(
+					container,
+					"pointerdown",
+					{ x: 100, y: 0 },
+					{ pointerType },
+				);
 				await waitFor(5);
-				sendMouse(container, "pointermove", { x: 140, y: 0 }, { pointerType });
+				sendPointer(
+					container,
+					"pointermove",
+					{ x: 140, y: 0 },
+					{ pointerType },
+				);
 				await waitFor(5);
-				sendMouse(
+				sendPointer(
 					container,
 					"pointermove",
 					{ x: 180, y: 0 },
 					{ pointerType, button: other, buttons: 1 | otherButtons },
 				);
 				await waitFor(5);
-				release = sendMouse(
+				release = sendPointer(
 					container,
 					"pointermove",
 					{ x: 220, y: 0 },
@@ -177,7 +183,7 @@ describe("Given a drag whose primary button is released while another button sta
 
 				for (const x of [240, 260, 280, 300]) {
 					await waitFor(5);
-					sendMouse(
+					sendPointer(
 						container,
 						"pointermove",
 						{ x, y: 0 },
@@ -186,7 +192,7 @@ describe("Given a drag whose primary button is released while another button sta
 				}
 
 				await waitFor(5);
-				sendMouse(
+				sendPointer(
 					container,
 					"pointerup",
 					{ x: 300, y: 0 },

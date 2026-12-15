@@ -1,6 +1,7 @@
 import { buffer, first, lastValueFrom, tap, timer } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createContainer, eventsFor, sendPointer } from "../../tests/utils.ts";
+import { createContainer, eventsFor } from "../../tests/utils.ts";
+import { sendPointer } from "../testing/index.ts";
 import { TapRecognizer } from "./TapRecognizer.ts";
 
 const waitFor = (time: number) =>
@@ -13,66 +14,6 @@ describe("TapGestureRecognizer", () => {
 		container = document.createElement("div");
 		document.body.appendChild(container);
 	});
-
-	function createPointerEvent({
-		type,
-		x,
-		y,
-		identifier,
-	}: {
-		type: string;
-		x: number;
-		y: number;
-		identifier: number;
-	}) {
-		const event = new PointerEvent(type, {
-			clientX: x,
-			clientY: y,
-			pointerId: identifier,
-			pointerType: "touch",
-			bubbles: true,
-		});
-
-		// @ts-expect-error
-		event.x = x;
-		// @ts-expect-error
-		event.y = y;
-
-		return event;
-	}
-
-	function sendPointerEvent({
-		type,
-		x,
-		y,
-		container,
-		identifier,
-	}: {
-		container: HTMLElement;
-		type: string;
-		x: number;
-		y: number;
-		identifier: number;
-	}) {
-		const event = createPointerEvent({
-			type,
-			x,
-			y,
-			identifier,
-		});
-
-		sendPointerEventFromEvent({ event, container });
-	}
-
-	function sendPointerEventFromEvent({
-		event,
-		container,
-	}: {
-		event: PointerEvent;
-		container: HTMLElement;
-	}) {
-		container.dispatchEvent(event);
-	}
 
 	it("should detect a single tap", async () => {
 		const multiTapThreshold = 5;
@@ -90,20 +31,8 @@ describe("TapGestureRecognizer", () => {
 					subscribe: async () => {
 						await waitFor(1);
 
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerdown",
-							x: 0,
-							y: 0,
-						});
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerup",
-							x: 0,
-							y: 0,
-						});
+						sendPointer(container, "pointerdown", { x: 0, y: 0 });
+						sendPointer(container, "pointerup", { x: 0, y: 0 });
 					},
 				}),
 				buffer(waitLongEnough$),
@@ -125,34 +54,10 @@ describe("TapGestureRecognizer", () => {
 		});
 
 		const values = await eventsFor(recognizer.events$, () => {
-			sendPointerEvent({
-				container,
-				identifier: 1,
-				type: "pointerdown",
-				x: 0,
-				y: 0,
-			});
-			sendPointerEvent({
-				container,
-				identifier: 1,
-				type: "pointerup",
-				x: 0,
-				y: 0,
-			});
-			sendPointerEvent({
-				container,
-				identifier: 2,
-				type: "pointerdown",
-				x: 0,
-				y: 0,
-			});
-			sendPointerEvent({
-				container,
-				identifier: 2,
-				type: "pointerup",
-				x: 0,
-				y: 0,
-			});
+			sendPointer(container, "pointerdown", { x: 0, y: 0 });
+			sendPointer(container, "pointerup", { x: 0, y: 0 });
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 2 });
+			sendPointer(container, "pointerup", { x: 0, y: 0 }, { pointerId: 2 });
 		});
 
 		expect(values).toMatchObject([{ type: "tap", taps: 2 }]);
@@ -174,48 +79,12 @@ describe("TapGestureRecognizer", () => {
 				tap({
 					subscribe: () => {
 						setTimeout(() => {
-							sendPointerEvent({
-								container,
-								identifier: 1,
-								type: "pointerdown",
-								x: 0,
-								y: 0,
-							});
-							sendPointerEvent({
-								container,
-								identifier: 1,
-								type: "pointerup",
-								x: 0,
-								y: 0,
-							});
-							sendPointerEvent({
-								container,
-								identifier: 1,
-								type: "pointerdown",
-								x: 0,
-								y: 0,
-							});
-							sendPointerEvent({
-								container,
-								identifier: 1,
-								type: "pointerup",
-								x: 0,
-								y: 0,
-							});
-							sendPointerEvent({
-								container,
-								identifier: 1,
-								type: "pointerdown",
-								x: 0,
-								y: 0,
-							});
-							sendPointerEvent({
-								container,
-								identifier: 1,
-								type: "pointerup",
-								x: 0,
-								y: 0,
-							});
+							sendPointer(container, "pointerdown", { x: 0, y: 0 });
+							sendPointer(container, "pointerup", { x: 0, y: 0 });
+							sendPointer(container, "pointerdown", { x: 0, y: 0 });
+							sendPointer(container, "pointerup", { x: 0, y: 0 });
+							sendPointer(container, "pointerdown", { x: 0, y: 0 });
+							sendPointer(container, "pointerup", { x: 0, y: 0 });
 						});
 					},
 				}),
@@ -244,37 +113,23 @@ describe("TapGestureRecognizer", () => {
 					subscribe: async () => {
 						await waitFor(1);
 
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerdown",
-							x: 0,
-							y: 0,
-						});
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerup",
-							x: 0,
-							y: 0,
-						});
+						sendPointer(container, "pointerdown", { x: 0, y: 0 });
+						sendPointer(container, "pointerup", { x: 0, y: 0 });
 
 						await waitFor(multiTapThreshold + 5);
 
-						sendPointerEvent({
+						sendPointer(
 							container,
-							identifier: 2,
-							type: "pointerdown",
-							x: 0,
-							y: 0,
-						});
-						sendPointerEvent({
+							"pointerdown",
+							{ x: 0, y: 0 },
+							{ pointerId: 2 },
+						);
+						sendPointer(
 							container,
-							identifier: 2,
-							type: "pointerup",
-							x: 0,
-							y: 0,
-						});
+							"pointerup",
+							{ x: 0, y: 0 },
+							{ pointerId: 2 },
+						);
 					},
 				}),
 				buffer(waitLongEnough$),
@@ -306,21 +161,9 @@ describe("TapGestureRecognizer", () => {
 					subscribe: async () => {
 						await waitFor(1);
 
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerdown",
-							x: 0,
-							y: 0,
-						});
+						sendPointer(container, "pointerdown", { x: 0, y: 0 });
 
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerup",
-							x: 50,
-							y: 50,
-						});
+						sendPointer(container, "pointerup", { x: 50, y: 50 });
 					},
 				}),
 				buffer(waitLongEnough$),
@@ -351,43 +194,29 @@ describe("TapGestureRecognizer", () => {
 					subscribe: async () => {
 						await waitFor(1);
 
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerdown",
-							x: 0,
-							y: 0,
-						});
+						sendPointer(container, "pointerdown", { x: 0, y: 0 });
 
 						await waitFor(maximumPressTime - 5);
 
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerup",
-							x: 0,
-							y: 0,
-						});
+						sendPointer(container, "pointerup", { x: 0, y: 0 });
 
 						await waitFor(multiTapThreshold * 2);
 
-						sendPointerEvent({
+						sendPointer(
 							container,
-							identifier: 2,
-							type: "pointerdown",
-							x: 0,
-							y: 0,
-						});
+							"pointerdown",
+							{ x: 0, y: 0 },
+							{ pointerId: 2 },
+						);
 
 						await waitFor(maximumPressTime);
 
-						sendPointerEvent({
+						sendPointer(
 							container,
-							identifier: 2,
-							type: "pointerup",
-							x: 0,
-							y: 0,
-						});
+							"pointerup",
+							{ x: 0, y: 0 },
+							{ pointerId: 2 },
+						);
 					},
 				}),
 				buffer(waitLongEnough$),
@@ -410,34 +239,20 @@ describe("TapGestureRecognizer", () => {
 				tap({
 					subscribe: () => {
 						setTimeout(() => {
-							sendPointerEvent({
+							sendPointer(container, "pointerdown", { x: 0, y: 0 });
+							sendPointer(
 								container,
-								identifier: 1,
-								type: "pointerdown",
-								x: 0,
-								y: 0,
-							});
-							sendPointerEvent({
+								"pointerdown",
+								{ x: 10, y: 10 },
+								{ pointerId: 2 },
+							);
+							sendPointer(container, "pointerup", { x: 0, y: 0 });
+							sendPointer(
 								container,
-								identifier: 2,
-								type: "pointerdown",
-								x: 10,
-								y: 10,
-							});
-							sendPointerEvent({
-								container,
-								identifier: 1,
-								type: "pointerup",
-								x: 0,
-								y: 0,
-							});
-							sendPointerEvent({
-								container,
-								identifier: 2,
-								type: "pointerup",
-								x: 10,
-								y: 10,
-							});
+								"pointerup",
+								{ x: 10, y: 10 },
+								{ pointerId: 2 },
+							);
 						});
 					},
 				}),
@@ -466,37 +281,23 @@ describe("TapGestureRecognizer", () => {
 					subscribe: async () => {
 						await waitFor(1);
 
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerdown",
-							x: 0,
-							y: 0,
-						});
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerup",
-							x: 0,
-							y: 0,
-						});
+						sendPointer(container, "pointerdown", { x: 0, y: 0 });
+						sendPointer(container, "pointerup", { x: 0, y: 0 });
 
 						await waitFor(1);
 
-						sendPointerEvent({
+						sendPointer(
 							container,
-							identifier: 2,
-							type: "pointerdown",
-							x: 0,
-							y: 0,
-						});
-						sendPointerEvent({
+							"pointerdown",
+							{ x: 0, y: 0 },
+							{ pointerId: 2 },
+						);
+						sendPointer(
 							container,
-							identifier: 2,
-							type: "pointerup",
-							x: 0,
-							y: 0,
-						});
+							"pointerup",
+							{ x: 0, y: 0 },
+							{ pointerId: 2 },
+						);
 					},
 				}),
 				buffer(waitLongEnough$),
@@ -525,37 +326,23 @@ describe("TapGestureRecognizer", () => {
 					subscribe: async () => {
 						// await waitFor(1)
 
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerdown",
-							x: 0,
-							y: 0,
-						});
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerup",
-							x: 0,
-							y: 0,
-						});
+						sendPointer(container, "pointerdown", { x: 0, y: 0 });
+						sendPointer(container, "pointerup", { x: 0, y: 0 });
 
 						// await waitFor(1)
 
-						sendPointerEvent({
+						sendPointer(
 							container,
-							identifier: 2,
-							type: "pointerdown",
-							x: 10,
-							y: 10,
-						});
-						sendPointerEvent({
+							"pointerdown",
+							{ x: 10, y: 10 },
+							{ pointerId: 2 },
+						);
+						sendPointer(
 							container,
-							identifier: 2,
-							type: "pointerup",
-							x: 10,
-							y: 10,
-						});
+							"pointerup",
+							{ x: 10, y: 10 },
+							{ pointerId: 2 },
+						);
 					},
 				}),
 				buffer(waitLongEnough$),
@@ -655,13 +442,13 @@ describe("TapRecognizer with a multi-tap", () => {
 		});
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendPointer(container, "pointerdown", { x: 0, y: 0 }, 1);
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 0, y: 0 }, 1);
+			sendPointer(container, "pointerup", { x: 0, y: 0 }, { pointerId: 1 });
 			await waitFor(10);
-			sendPointer(container, "pointerdown", { x: 6, y: 0 }, 2);
+			sendPointer(container, "pointerdown", { x: 6, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 6, y: 0 }, 2);
+			sendPointer(container, "pointerup", { x: 6, y: 0 }, { pointerId: 2 });
 			await waitFor(150);
 		});
 

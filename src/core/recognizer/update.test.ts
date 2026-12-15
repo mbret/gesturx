@@ -1,11 +1,6 @@
 import { BehaviorSubject, merge, type Observable } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	createContainer,
-	eventsFor,
-	sendPointer,
-	waitFor,
-} from "../../tests/utils.ts";
+import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
@@ -13,6 +8,7 @@ import { Recognizable } from "../recognizable/Recognizable.ts";
 import { RotateRecognizer } from "../rotate/RotateRecognizer.ts";
 import { SwipeRecognizer } from "../swipe/SwipeRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
+import { sendPointer } from "../testing/index.ts";
 import {
 	Recognizer,
 	type RecognizerConfig,
@@ -49,21 +45,21 @@ const drag: Gesture = async (on, during) => {
 
 /** Two fingers 100px apart spreading to 300px. */
 const spread: Gesture = async (on, during) => {
-	sendPointer(on, "pointerdown", { x: 100, y: 0 }, 1);
+	sendPointer(on, "pointerdown", { x: 100, y: 0 }, { pointerId: 1 });
 	await waitFor(5);
-	sendPointer(on, "pointerdown", { x: 200, y: 0 }, 2);
+	sendPointer(on, "pointerdown", { x: 200, y: 0 }, { pointerId: 2 });
 
 	for (const x of [250, 300, 350, 400]) {
 		await waitFor(5);
 
 		if (x === 350) during?.();
 
-		sendPointer(on, "pointermove", { x, y: 0 }, 2);
+		sendPointer(on, "pointermove", { x, y: 0 }, { pointerId: 2 });
 	}
 
 	await waitFor(5);
-	sendPointer(on, "pointerup", { x: 400, y: 0 }, 2);
-	sendPointer(on, "pointerup", { x: 100, y: 0 }, 1);
+	sendPointer(on, "pointerup", { x: 400, y: 0 }, { pointerId: 2 });
+	sendPointer(on, "pointerup", { x: 100, y: 0 }, { pointerId: 1 });
 	await waitFor(20);
 };
 
@@ -75,23 +71,23 @@ const onCircle = (degrees: number) => ({
 
 /** Two fingers facing each other on a circle, turning 90 degrees. */
 const turn: Gesture = async (on, during) => {
-	sendPointer(on, "pointerdown", onCircle(0), 1);
+	sendPointer(on, "pointerdown", onCircle(0), { pointerId: 1 });
 	await waitFor(5);
-	sendPointer(on, "pointerdown", onCircle(180), 2);
+	sendPointer(on, "pointerdown", onCircle(180), { pointerId: 2 });
 
 	for (const angle of [5, 30, 60, 90]) {
 		await waitFor(5);
 
 		if (angle === 60) during?.();
 
-		sendPointer(on, "pointermove", onCircle(angle), 1);
+		sendPointer(on, "pointermove", onCircle(angle), { pointerId: 1 });
 		await waitFor(5);
-		sendPointer(on, "pointermove", onCircle(angle + 180), 2);
+		sendPointer(on, "pointermove", onCircle(angle + 180), { pointerId: 2 });
 	}
 
 	await waitFor(5);
-	sendPointer(on, "pointerup", onCircle(90), 1);
-	sendPointer(on, "pointerup", onCircle(270), 2);
+	sendPointer(on, "pointerup", onCircle(90), { pointerId: 1 });
+	sendPointer(on, "pointerup", onCircle(270), { pointerId: 2 });
 	await waitFor(20);
 };
 
@@ -650,19 +646,19 @@ describe("An update from a handler of another recognizer", () => {
 		});
 
 		const panTypes = await typesFor(pan, async () => {
-			sendPointer(container, "pointerdown", { x: 0, y: 0 }, 1);
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
 
 			for (const x of [20, 40]) {
 				await waitFor(5);
-				sendPointer(container, "pointermove", { x, y: 0 }, 1);
+				sendPointer(container, "pointermove", { x, y: 0 }, { pointerId: 1 });
 			}
 
 			// the second finger starts the hold, whose start stops the pan
 			await waitFor(5);
-			sendPointer(container, "pointerdown", { x: 200, y: 0 }, 2);
+			sendPointer(container, "pointerdown", { x: 200, y: 0 }, { pointerId: 2 });
 			await waitFor(20);
-			sendPointer(container, "pointerup", { x: 200, y: 0 }, 2);
-			sendPointer(container, "pointerup", { x: 40, y: 0 }, 1);
+			sendPointer(container, "pointerup", { x: 200, y: 0 }, { pointerId: 2 });
+			sendPointer(container, "pointerup", { x: 40, y: 0 }, { pointerId: 1 });
 		});
 
 		ended.unsubscribe();
@@ -705,18 +701,23 @@ describe.each([
 		});
 
 		await typesFor(recognizer, async () => {
-			sendPointer(trigger, "pointerdown", { x: 0, y: 0 }, 7);
+			sendPointer(trigger, "pointerdown", { x: 0, y: 0 }, { pointerId: 7 });
 			await waitFor(5);
-			sendPointer(trigger, "pointermove", { x: 30, y: 0 }, 7);
+			sendPointer(trigger, "pointermove", { x: 30, y: 0 }, { pointerId: 7 });
 			await drag(container, () => {
 				if (fromHandler) {
 					updateOnMove = true;
-					sendPointer(trigger, "pointermove", { x: 60, y: 0 }, 7);
+					sendPointer(
+						trigger,
+						"pointermove",
+						{ x: 60, y: 0 },
+						{ pointerId: 7 },
+					);
 				} else {
 					updates();
 				}
 			});
-			sendPointer(trigger, "pointerup", { x: 60, y: 0 }, 7);
+			sendPointer(trigger, "pointerup", { x: 60, y: 0 }, { pointerId: 7 });
 		});
 
 		moved.unsubscribe();
@@ -758,14 +759,14 @@ describe("Updates held from a handler", () => {
 		});
 
 		await eventsFor(merge(first.events$, second.events$), async () => {
-			sendPointer(trigger, "pointerdown", { x: 0, y: 0 }, 7);
+			sendPointer(trigger, "pointerdown", { x: 0, y: 0 }, { pointerId: 7 });
 			await waitFor(5);
-			sendPointer(trigger, "pointermove", { x: 30, y: 0 }, 7);
+			sendPointer(trigger, "pointermove", { x: 30, y: 0 }, { pointerId: 7 });
 			await drag(container, () => {
 				updateOnMove = true;
-				sendPointer(trigger, "pointermove", { x: 60, y: 0 }, 7);
+				sendPointer(trigger, "pointermove", { x: 60, y: 0 }, { pointerId: 7 });
 			});
-			sendPointer(trigger, "pointerup", { x: 60, y: 0 }, 7);
+			sendPointer(trigger, "pointerup", { x: 60, y: 0 }, { pointerId: 7 });
 		});
 
 		moved.unsubscribe();

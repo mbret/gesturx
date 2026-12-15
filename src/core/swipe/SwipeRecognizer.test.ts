@@ -8,13 +8,11 @@ import {
 	timer,
 } from "rxjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	createContainer,
-	eventsFor,
-	sendMouse,
-	sendPointer,
-} from "../../tests/utils.ts";
+import { createContainer, eventsFor } from "../../tests/utils.ts";
+import { sendPointer } from "../testing/index.ts";
 import { type SwipeEvent, SwipeRecognizer } from "./SwipeRecognizer.ts";
+
+const mouse = { pointerType: "mouse" } as const;
 
 const waitFor = (time: number) =>
 	new Promise((resolve) => setTimeout(resolve, time));
@@ -26,66 +24,6 @@ describe("SwipeRecognizer", () => {
 		container = document.createElement("div");
 		document.body.appendChild(container);
 	});
-
-	function createPointerEvent({
-		type,
-		x,
-		y,
-		identifier,
-	}: {
-		type: string;
-		x: number;
-		y: number;
-		identifier: number;
-	}) {
-		const event = new PointerEvent(type, {
-			clientX: x,
-			clientY: y,
-			pointerId: identifier,
-			pointerType: "touch",
-			bubbles: true,
-		});
-
-		// @ts-expect-error
-		event.x = x;
-		// @ts-expect-error
-		event.y = y;
-
-		return event;
-	}
-
-	function sendPointerEvent({
-		type,
-		x,
-		y,
-		container,
-		identifier,
-	}: {
-		container: HTMLElement;
-		type: string;
-		x: number;
-		y: number;
-		identifier: number;
-	}) {
-		const event = createPointerEvent({
-			type,
-			x,
-			y,
-			identifier,
-		});
-
-		sendPointerEventFromEvent({ event, container });
-	}
-
-	function sendPointerEventFromEvent({
-		event,
-		container,
-	}: {
-		event: PointerEvent;
-		container: HTMLElement;
-	}) {
-		container.dispatchEvent(event);
-	}
 
 	const createVelocityOfOnePanMoving = async (velocityXThreshold = 0.9) => {
 		// Calculate required distance to achieve velocity above threshold
@@ -102,33 +40,15 @@ describe("SwipeRecognizer", () => {
 		try {
 			await waitFor(1);
 
-			sendPointerEvent({
-				container,
-				identifier: 1,
-				type: "pointerdown",
-				x: 0,
-				y: 0,
-			});
+			sendPointer(container, "pointerdown", { x: 0, y: 0 });
 
 			vi.advanceTimersByTime(10);
 
-			sendPointerEvent({
-				container,
-				identifier: 1,
-				type: "pointermove",
-				x: actualDistance / 2,
-				y: 0,
-			});
+			sendPointer(container, "pointermove", { x: actualDistance / 2, y: 0 });
 
 			vi.advanceTimersByTime(10);
 
-			sendPointerEvent({
-				container,
-				identifier: 1,
-				type: "pointerup",
-				x: actualDistance,
-				y: 0,
-			});
+			sendPointer(container, "pointerup", { x: actualDistance, y: 0 });
 		} finally {
 			vi.useRealTimers();
 		}
@@ -233,23 +153,11 @@ describe("SwipeRecognizer", () => {
 					subscribe: async () => {
 						// Start the swipe gesture
 						await waitFor(1);
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerdown",
-							x: 0,
-							y: 0,
-						});
+						sendPointer(container, "pointerdown", { x: 0, y: 0 });
 
 						await waitFor(10);
 
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointermove",
-							x: 10,
-							y: 0,
-						});
+						sendPointer(container, "pointermove", { x: 10, y: 0 });
 
 						// Trigger failWith mid-swipe
 						failWithRunning$.next(true);
@@ -257,13 +165,7 @@ describe("SwipeRecognizer", () => {
 						await waitFor(10);
 
 						// Complete the swipe motion, but it should be cancelled
-						sendPointerEvent({
-							container,
-							identifier: 1,
-							type: "pointerup",
-							x: 20,
-							y: 0,
-						});
+						sendPointer(container, "pointerup", { x: 20, y: 0 });
 
 						await waitFor(10);
 
@@ -385,18 +287,48 @@ describe("SwipeRecognizer with the speed at the release", () => {
 
 			try {
 				// the swipe starts with the first finger
-				sendPointer(container, "pointerdown", { x: 0, y: 100 }, 1);
-				sendPointer(container, "pointerdown", { x: 0, y: 200 }, 2);
+				sendPointer(
+					container,
+					"pointerdown",
+					{ x: 0, y: 100 },
+					{ pointerId: 1 },
+				);
+				sendPointer(
+					container,
+					"pointerdown",
+					{ x: 0, y: 200 },
+					{ pointerId: 2 },
+				);
 
 				for (const x of [40, 80, 120, 160, 200]) {
 					vi.advanceTimersByTime(8);
-					sendPointer(container, "pointermove", { x, y: 100 }, 1);
-					sendPointer(container, "pointermove", { x, y: 200 }, 2);
+					sendPointer(
+						container,
+						"pointermove",
+						{ x, y: 100 },
+						{ pointerId: 1 },
+					);
+					sendPointer(
+						container,
+						"pointermove",
+						{ x, y: 200 },
+						{ pointerId: 2 },
+					);
 				}
 
 				// the release comes from the second finger, 100 px under the first
-				sendPointer(container, "pointerup", { x: 200, y: 100 }, 1);
-				sendPointer(container, "pointerup", { x: 200, y: 200 }, 2);
+				sendPointer(
+					container,
+					"pointerup",
+					{ x: 200, y: 100 },
+					{ pointerId: 1 },
+				);
+				sendPointer(
+					container,
+					"pointerup",
+					{ x: 200, y: 200 },
+					{ pointerId: 2 },
+				);
 			} finally {
 				vi.useRealTimers();
 			}
@@ -416,15 +348,15 @@ describe("SwipeRecognizer with the speed at the release", () => {
 			vi.useFakeTimers({ toFake: ["Date"] });
 
 			try {
-				sendMouse(container, "pointerdown", { x: 0, y: 0 });
+				sendPointer(container, "pointerdown", { x: 0, y: 0 }, mouse);
 
 				for (const y of [40, 80]) {
 					vi.advanceTimersByTime(20);
-					sendMouse(container, "pointermove", { x: 0, y });
+					sendPointer(container, "pointermove", { x: 0, y }, mouse);
 				}
 
 				// the finger moved down, and the cancel is far up and left of it
-				sendMouse(container, "pointercancel", { x: -500, y: -500 });
+				sendPointer(container, "pointercancel", { x: -500, y: -500 }, mouse);
 			} finally {
 				vi.useRealTimers();
 			}

@@ -17,9 +17,15 @@ export default defineConfig(({ mode }) => {
 				// target so the published bundles still support the same browsers.
 				target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
 				lib: {
-					entry: resolve(import.meta.dirname, "src/core/index.ts"),
+					entry: {
+						index: resolve(import.meta.dirname, "src/core/index.ts"),
+						"testing/index": resolve(
+							import.meta.dirname,
+							"src/core/testing/index.ts",
+						),
+					},
 					formats: ["es"],
-					fileName: "index",
+					fileName: (_format, entryName) => `${entryName}.js`,
 				},
 			}),
 			emptyOutDir: mode !== "development",

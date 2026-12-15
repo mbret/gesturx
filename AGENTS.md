@@ -1,6 +1,6 @@
 # gesturx
 
-Gesture recognizers for the browser, built on rxjs. The library is in `src/core/`. `src/demo/` is the demo site, which Vercel deploys from `main`.
+Gesture recognizers for the browser, built on rxjs. The library is in `src/core/`. `src/core/testing/` is the `gesturx/testing` entry point, which the tests of the repo use too. `src/demo/` is the demo site, which Vercel deploys from `main`.
 
 ## Checks
 

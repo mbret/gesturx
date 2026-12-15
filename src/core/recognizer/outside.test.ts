@@ -1,17 +1,14 @@
 import { EMPTY } from "rxjs";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-	createContainer,
-	eventsFor,
-	type Point,
-	sendMouse,
-	waitFor,
-} from "../../tests/utils.ts";
+import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { SwipeRecognizer } from "../swipe/SwipeRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
+import { type Point, sendPointer } from "../testing/index.ts";
 import { Recognizer } from "./Recognizer.ts";
+
+const mouse = { pointerType: "mouse" } as const;
 
 let container = createContainer();
 let outside = createContainer();
@@ -26,21 +23,21 @@ const summaryOf = (
 ) => events.map(({ type, event, center }) => [type, event.type, center.x]);
 
 const dragOutAndBack = async () => {
-	sendMouse(container, "pointerdown", { x: 50, y: 0 });
+	sendPointer(container, "pointerdown", { x: 50, y: 0 }, mouse);
 	await waitFor(5);
-	sendMouse(container, "pointermove", { x: 180, y: 0 });
+	sendPointer(container, "pointermove", { x: 180, y: 0 }, mouse);
 	await waitFor(5);
-	sendMouse(container, "pointerleave", { x: 220, y: 0 });
-	sendMouse(outside, "pointermove", { x: 220, y: 0 });
+	sendPointer(container, "pointerleave", { x: 220, y: 0 }, mouse);
+	sendPointer(outside, "pointermove", { x: 220, y: 0 }, mouse);
 	await waitFor(5);
-	sendMouse(outside, "pointermove", { x: 300, y: 0 });
+	sendPointer(outside, "pointermove", { x: 300, y: 0 }, mouse);
 	await waitFor(5);
-	sendMouse(container, "pointermove", { x: 120, y: 0 });
+	sendPointer(container, "pointermove", { x: 120, y: 0 }, mouse);
 	await waitFor(5);
-	sendMouse(container, "pointerleave", { x: 250, y: 0 });
-	sendMouse(outside, "pointermove", { x: 250, y: 0 });
+	sendPointer(container, "pointerleave", { x: 250, y: 0 }, mouse);
+	sendPointer(outside, "pointermove", { x: 250, y: 0 }, mouse);
 	await waitFor(5);
-	sendMouse(outside, "pointerup", { x: 250, y: 0 });
+	sendPointer(outside, "pointerup", { x: 250, y: 0 }, mouse);
 	await waitFor(5);
 };
 
@@ -97,12 +94,12 @@ describe("Given a mouse drag that leaves the container", () => {
 		const recognizer = new SwipeRecognizer({ container });
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendMouse(container, "pointerdown", { x: 0, y: 0 });
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(container, "pointerleave", { x: 100, y: 0 });
-			sendMouse(outside, "pointermove", { x: 100, y: 0 });
+			sendPointer(container, "pointerleave", { x: 100, y: 0 }, mouse);
+			sendPointer(outside, "pointermove", { x: 100, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(outside, "pointerup", { x: 200, y: 0 });
+			sendPointer(outside, "pointerup", { x: 200, y: 0 }, mouse);
 		});
 
 		expect(summaryOf(events)).toEqual([["swipe", "pointerup", 200]]);
@@ -112,10 +109,10 @@ describe("Given a mouse drag that leaves the container", () => {
 		const recognizer = new TapRecognizer({ container });
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendMouse(container, "pointerdown", { x: 195, y: 0 });
+			sendPointer(container, "pointerdown", { x: 195, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(container, "pointerleave", { x: 200, y: 0 });
-			sendMouse(outside, "pointerup", { x: 202, y: 0 });
+			sendPointer(container, "pointerleave", { x: 200, y: 0 }, mouse);
+			sendPointer(outside, "pointerup", { x: 202, y: 0 }, mouse);
 			await waitFor(150);
 		});
 
@@ -151,14 +148,14 @@ describe("Given a mouse drag that leaves the container", () => {
 		outside.addEventListener("contextmenu", (event) => event.stopPropagation());
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendMouse(container, "pointerdown", { x: 50, y: 0 });
+			sendPointer(container, "pointerdown", { x: 50, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(container, "pointermove", { x: 180, y: 0 });
+			sendPointer(container, "pointermove", { x: 180, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(outside, "contextmenu", { x: 180, y: 0 });
-			sendMouse(outside, "pointermove", { x: 300, y: 0 });
+			sendPointer(outside, "contextmenu", { x: 180, y: 0 }, mouse);
+			sendPointer(outside, "pointermove", { x: 300, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(outside, "pointerup", { x: 300, y: 0 });
+			sendPointer(outside, "pointerup", { x: 300, y: 0 }, mouse);
 		});
 
 		expect(summaryOf(events)).toEqual([
@@ -176,11 +173,11 @@ describe("Given a mouse drag that leaves the container", () => {
 		child.addEventListener("pointerdown", (event) => event.stopPropagation());
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendMouse(child, "pointerdown", { x: 50, y: 0 });
+			sendPointer(child, "pointerdown", { x: 50, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(child, "pointermove", { x: 180, y: 0 });
+			sendPointer(child, "pointermove", { x: 180, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(child, "pointerup", { x: 180, y: 0 });
+			sendPointer(child, "pointerup", { x: 180, y: 0 }, mouse);
 		});
 
 		expect(events).toEqual([]);
@@ -205,20 +202,26 @@ describe("Given a mouse drag that leaves the container", () => {
 const otherReleases: [string, () => void, string, number][] = [
 	[
 		"a pointercancel",
-		() => sendMouse(outside, "pointercancel", { x: 300, y: 0 }),
+		() => sendPointer(outside, "pointercancel", { x: 300, y: 0 }, mouse),
 		"pointercancel",
 		// the coordinates of a pointercancel can be far from the pointer
 		0,
 	],
 	[
 		"a contextmenu",
-		() => sendMouse(outside, "contextmenu", { x: 300, y: 0 }),
+		() => sendPointer(outside, "contextmenu", { x: 300, y: 0 }, mouse),
 		"contextmenu",
 		120,
 	],
 	[
 		"a move with no button pressed",
-		() => sendMouse(outside, "pointermove", { x: 300, y: 0 }, { buttons: 0 }),
+		() =>
+			sendPointer(
+				outside,
+				"pointermove",
+				{ x: 300, y: 0 },
+				{ ...mouse, buttons: 0 },
+			),
 		"pointermove",
 		// the button was released earlier, somewhere else
 		0,
@@ -238,20 +241,20 @@ describe.each<[string, ((event: PointerEvent) => PointerEvent) | undefined]>([
 			const recognizer = new PanRecognizer({ container, afterEventReceived });
 
 			const events = await eventsFor(recognizer.events$, async () => {
-				sendMouse(container, "pointerdown", { x: 50, y: 0 });
+				sendPointer(container, "pointerdown", { x: 50, y: 0 }, mouse);
 				await waitFor(5);
-				sendMouse(container, "pointermove", { x: 180, y: 0 });
+				sendPointer(container, "pointermove", { x: 180, y: 0 }, mouse);
 				await waitFor(5);
 				release();
 				await waitFor(5);
 
-				sendMouse(container, "pointerdown", { x: 50, y: 0 });
+				sendPointer(container, "pointerdown", { x: 50, y: 0 }, mouse);
 				await waitFor(5);
-				sendMouse(container, "pointermove", { x: 100, y: 0 });
+				sendPointer(container, "pointermove", { x: 100, y: 0 }, mouse);
 				await waitFor(5);
-				sendMouse(container, "pointermove", { x: 150, y: 0 });
+				sendPointer(container, "pointermove", { x: 150, y: 0 }, mouse);
 				await waitFor(5);
-				sendMouse(container, "pointerup", { x: 150, y: 0 });
+				sendPointer(container, "pointerup", { x: 150, y: 0 }, mouse);
 			});
 
 			expect(summaryOf(events)).toEqual([
@@ -276,18 +279,24 @@ describe("Given a mouse press that ends without a pointerup", () => {
 	it.each<[string, () => void]>([
 		[
 			"a pointercancel",
-			() => sendMouse(container, "pointercancel", { x: 0, y: 0 }),
+			() => sendPointer(container, "pointercancel", { x: 0, y: 0 }, mouse),
 		],
 		[
 			"a Ctrl+click on macOS: a contextmenu, then the pointerup",
 			() => {
-				sendMouse(container, "contextmenu", { x: 0, y: 0 });
-				sendMouse(container, "pointerup", { x: 0, y: 0 });
+				sendPointer(container, "contextmenu", { x: 0, y: 0 }, mouse);
+				sendPointer(container, "pointerup", { x: 0, y: 0 }, mouse);
 			},
 		],
 		[
 			"a move with no button pressed",
-			() => sendMouse(container, "pointermove", { x: 0, y: 0 }, { buttons: 0 }),
+			() =>
+				sendPointer(
+					container,
+					"pointermove",
+					{ x: 0, y: 0 },
+					{ ...mouse, buttons: 0 },
+				),
 		],
 	])(
 		"TapRecognizer drops it at %s, and taps the next click",
@@ -295,14 +304,14 @@ describe("Given a mouse press that ends without a pointerup", () => {
 			const recognizer = new TapRecognizer({ container });
 
 			const events = await eventsFor(recognizer.events$, async () => {
-				sendMouse(container, "pointerdown", { x: 0, y: 0 });
+				sendPointer(container, "pointerdown", { x: 0, y: 0 }, mouse);
 				await waitFor(5);
 				release();
 				await waitFor(200);
 
-				sendMouse(container, "pointerdown", { x: 0, y: 0 });
+				sendPointer(container, "pointerdown", { x: 0, y: 0 }, mouse);
 				await waitFor(5);
-				sendMouse(container, "pointerup", { x: 0, y: 0 });
+				sendPointer(container, "pointerup", { x: 0, y: 0 }, mouse);
 				await waitFor(150);
 			});
 
@@ -321,11 +330,16 @@ describe("Given a mouse press that ends without a pointerup", () => {
 		const recognizer = new MoveRecognizer({ container });
 
 		const moves = await eventsFor(recognizer.moves$, async () => {
-			sendMouse(container, "pointerdown", { x: 0, y: 0 });
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(container, "pointermove", { x: 5, y: 0 });
+			sendPointer(container, "pointermove", { x: 5, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(outside, "pointermove", { x: 400, y: 0 }, { buttons: 0 });
+			sendPointer(
+				outside,
+				"pointermove",
+				{ x: 400, y: 0 },
+				{ ...mouse, buttons: 0 },
+			);
 		});
 
 		expect(moves.map(({ x }) => x)).toEqual([5]);
@@ -335,11 +349,16 @@ describe("Given a mouse press that ends without a pointerup", () => {
 		const recognizer = new SwipeRecognizer({ container });
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendMouse(container, "pointerdown", { x: 0, y: 0 });
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(container, "pointermove", { x: 5, y: 0 });
+			sendPointer(container, "pointermove", { x: 5, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(outside, "pointermove", { x: 400, y: 0 }, { buttons: 0 });
+			sendPointer(
+				outside,
+				"pointermove",
+				{ x: 400, y: 0 },
+				{ ...mouse, buttons: 0 },
+			);
 		});
 
 		expect(events).toEqual([]);
@@ -348,9 +367,9 @@ describe("Given a mouse press that ends without a pointerup", () => {
 
 describe("Given a drag whose pointerup the page missed", () => {
 	const dragWithoutRelease = async (pointerType?: "pen") => {
-		sendMouse(container, "pointerdown", { x: 50, y: 0 }, { pointerType });
+		sendPointer(container, "pointerdown", { x: 50, y: 0 }, { pointerType });
 		await waitFor(5);
-		sendMouse(container, "pointermove", { x: 180, y: 0 }, { pointerType });
+		sendPointer(container, "pointermove", { x: 180, y: 0 }, { pointerType });
 		await waitFor(5);
 	};
 
@@ -363,11 +382,11 @@ describe("Given a drag whose pointerup the page missed", () => {
 
 		const events = await eventsFor(recognizer.events$, async () => {
 			await dragWithoutRelease();
-			sendMouse(container, "pointerdown", { x: 0, y: 0 });
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(container, "pointermove", { x: 40, y: 0 });
+			sendPointer(container, "pointermove", { x: 40, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(container, "pointerup", { x: 40, y: 0 });
+			sendPointer(container, "pointerup", { x: 40, y: 0 }, mouse);
 		});
 
 		expect(typesOf(events)).toEqual([
@@ -383,9 +402,9 @@ describe("Given a drag whose pointerup the page missed", () => {
 
 		const events = await eventsFor(recognizer.events$, async () => {
 			await dragWithoutRelease();
-			sendMouse(outside, "pointerdown", { x: 400, y: 0 });
+			sendPointer(outside, "pointerdown", { x: 400, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(outside, "pointerup", { x: 400, y: 0 });
+			sendPointer(outside, "pointerup", { x: 400, y: 0 }, mouse);
 		});
 
 		expect(typesOf(events)).toEqual([
@@ -398,11 +417,11 @@ describe("Given a drag whose pointerup the page missed", () => {
 		const recognizer = new TapRecognizer({ container });
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendMouse(container, "pointerdown", { x: 0, y: 0 });
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(container, "pointerdown", { x: 0, y: 0 });
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, mouse);
 			await waitFor(5);
-			sendMouse(container, "pointerup", { x: 0, y: 0 });
+			sendPointer(container, "pointerup", { x: 0, y: 0 }, mouse);
 			await waitFor(150);
 		});
 
@@ -414,14 +433,14 @@ describe("Given a drag whose pointerup the page missed", () => {
 
 		const events = await eventsFor(recognizer.events$, async () => {
 			await dragWithoutRelease("pen");
-			sendMouse(
+			sendPointer(
 				outside,
 				"pointermove",
 				{ x: 400, y: 0 },
 				{ buttons: 0, pointerType: "pen" },
 			);
 			await waitFor(5);
-			sendMouse(
+			sendPointer(
 				outside,
 				"pointermove",
 				{ x: 600, y: 0 },

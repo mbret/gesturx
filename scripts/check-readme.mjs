@@ -42,7 +42,10 @@ writeFileSync(
 	JSON.stringify({
 		extends: join(root, "tsconfig.json"),
 		compilerOptions: {
-			paths: { gesturx: [join(root, "src", "core", "index.ts")] },
+			paths: {
+				gesturx: [join(root, "src", "core", "index.ts")],
+				"gesturx/testing": [join(root, "src", "core", "testing", "index.ts")],
+			},
 		},
 		include: ["*.ts"],
 	}),

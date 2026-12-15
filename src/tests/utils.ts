@@ -7,8 +7,7 @@ import {
 	tap,
 } from "rxjs";
 import { vi } from "vitest";
-
-export type Point = { x: number; y: number };
+import { sendPointer } from "../core/testing/index.ts";
 
 export const waitFor = (time: number) =>
 	new Promise((resolve) => setTimeout(resolve, time));
@@ -20,82 +19,6 @@ export const createContainer = () => {
 
 	return container;
 };
-
-const dispatchPointer = (
-	target: EventTarget,
-	type: string,
-	{ x, y }: Point,
-	init: PointerEventInit,
-) => {
-	const event = new PointerEvent(type, { clientX: x, clientY: y, ...init });
-
-	// happy-dom does not derive them from clientX and clientY
-	// @ts-expect-error
-	event.x = x;
-	// @ts-expect-error
-	event.y = y;
-
-	target.dispatchEvent(event);
-
-	return event;
-};
-
-/**
- * Dispatches a touch pointer event on `container`, from the finger `id`.
- */
-export const sendPointer = (
-	container: HTMLElement,
-	type: "pointerdown" | "pointermove" | "pointerup" | "contextmenu",
-	point: Point,
-	id = 1,
-) =>
-	dispatchPointer(container, type, point, {
-		pointerId: id,
-		pointerType: "touch",
-		// a move presses no button
-		button: type === "pointermove" ? -1 : 0,
-		bubbles: true,
-	});
-
-/**
- * Dispatches a mouse pointer event on `target`, with the left button pressed
- * from `pointerdown` until `pointerup` or `pointercancel`, and returns it. Pass
- * `buttons: 0` for a move after a release that the page didn't receive, and
- * `pointerType: "pen"` for a pen. For a move that presses or releases a button
- * while another stays pressed, pass that `button` and the new `buttons`.
- */
-export const sendMouse = (
-	target: EventTarget,
-	type:
-		| "pointerdown"
-		| "pointermove"
-		| "pointerleave"
-		| "pointerup"
-		| "pointercancel"
-		| "contextmenu",
-	point: Point,
-	{
-		buttons = type === "pointerup" || type === "pointercancel" ? 0 : 1,
-		pointerType = "mouse",
-		button = {
-			pointerdown: 0,
-			pointerup: 0,
-			// the right button opens the context menu
-			contextmenu: 2,
-			// a move, a leave or a cancel changes no button
-			pointermove: -1,
-			pointerleave: -1,
-			pointercancel: -1,
-		}[type],
-	}: { buttons?: number; pointerType?: "mouse" | "pen"; button?: number } = {},
-) =>
-	dispatchPointer(target, type, point, {
-		pointerId: 1,
-		pointerType,
-		button,
-		buttons,
-		bubbles: type !== "pointerleave",
-	});
 
 /**
  * Everything `events$` emits while `gesture` runs, and shortly after.
@@ -178,7 +101,7 @@ export const dragAtTimes = async (
 		x: number,
 	) => {
 		for (const id of ids) {
-			sendPointer(container, type, { x, y: 100 * id }, id);
+			sendPointer(container, type, { x, y: 100 * id }, { pointerId: id });
 		}
 	};
 
