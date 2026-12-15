@@ -219,6 +219,25 @@ describe("Given a mouse drag that leaves the container", () => {
 
 		expect(summaryOf(events)).toEqual(panOfDragOutAndBack);
 	});
+
+	/**
+	 * An app can move the container to another document after it sets it, as
+	 * to a Document Picture-in-Picture window.
+	 *
+	 * @see https://github.com/mbret/gesturx/issues/294
+	 */
+	it("follows the mouse in the document that the container moved to", async () => {
+		const recognizer = new PanRecognizer({ container });
+		const frameDocument = document.implementation.createHTMLDocument();
+
+		const events = await eventsFor(recognizer.events$, async () => {
+			// after the recognizer read the container
+			frameDocument.body.append(container, outside);
+			await dragOutAndBack();
+		});
+
+		expect(summaryOf(events)).toEqual(panOfDragOutAndBack);
+	});
 });
 
 /** The releases that are not a `pointerup`, and where they leave `deltaX`. */

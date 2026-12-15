@@ -17,8 +17,6 @@ export const getPointerRecords = ({
 }) =>
 	followPresses({
 		target: container,
-		// the document of the press, as the container can move to another one
-		document: container.ownerDocument,
 		afterEventReceived,
 		startsGesture,
 	});

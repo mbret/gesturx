@@ -179,18 +179,16 @@ const followPointer = ({
 
 /**
  * Each press on `target` that `startsGesture` accepts, as `afterEventReceived`
- * changes it, then the events of its pointer on `document` until the release
- * of its button, each with its kind. A press is a `pointerdown`, or a move
+ * changes it, then the events of its pointer on the document of `target` until
+ * the release of its button, each with its kind. A press is a `pointerdown`, or a move
  * that presses a button while another button stays pressed.
  */
 export const followPresses = ({
 	target,
-	document,
 	afterEventReceived,
 	startsGesture,
 }: {
-	target: EventTarget;
-	document: Document;
+	target: Element;
 	afterEventReceived: (event: PointerEvent) => PointerEvent;
 	/** Whether a press, as `afterEventReceived` changed it, starts a gesture. */
 	startsGesture: (press: PointerEvent) => boolean;
@@ -225,7 +223,13 @@ export const followPresses = ({
 						missedRelease: false,
 						event: press,
 					}),
-					followPointer({ document, pointerId, button, afterEventReceived }),
+					followPointer({
+						// read at each press, as the target can move to another document
+						document: target.ownerDocument,
+						pointerId,
+						button,
+						afterEventReceived,
+					}),
 				).pipe(
 					// a new `pointerdown` of the pointer ends its previous press first, in the capture phase
 					finalize(() => followed.delete(pointerId)),
