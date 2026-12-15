@@ -121,7 +121,7 @@ export interface RecognizerPanEvent extends RecognizerEvent {
 	type: "start" | "move" | "end";
 }
 
-export type State = {
+export type RecognizerState = {
 	/**
 	 * Fingers of the gesture the recognizer recognizes, as of its latest
 	 * event, from its start event until its end event. None the rest of the
@@ -143,7 +143,9 @@ export abstract class Recognizer<
 			panConfig?: PanConfig;
 		}
 	>({ container: null });
-	private stateSubject = new BehaviorSubject<State & { running: boolean }>({
+	private stateSubject = new BehaviorSubject<
+		RecognizerState & { running: boolean }
+	>({
 		fingers: 0,
 		running: false,
 	});
@@ -165,7 +167,7 @@ export abstract class Recognizer<
 	protected pointerMove$: Observable<PointerEvent>;
 	protected pointerOff$: Observable<PointerEvent>;
 
-	public state$: Observable<State>;
+	public state$: Observable<RecognizerState>;
 	/**
 	 * Whether a gesture is in progress: `true` from the start event to the end
 	 * event, or until the last subscriber of `events$` leaves, also for a pinch
