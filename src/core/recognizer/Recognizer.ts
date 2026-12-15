@@ -31,7 +31,13 @@ import { scanToRecognizerEvent } from "./scanToRecognizerEvent.ts";
 import { scheduleUpdate, shareDelivered } from "./updates.ts";
 import { getPointerRecords } from "./utils.ts";
 
-export type { Direction, PointerButton, PointerType, RecognizerEvent };
+export type {
+	Direction,
+	PointerButton,
+	PointerRecord,
+	PointerType,
+	RecognizerEvent,
+};
 
 type PanConfig = {
 	posThreshold?: number;

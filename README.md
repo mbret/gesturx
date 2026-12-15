@@ -589,6 +589,7 @@ To make a gesture of your own, extend `Recognizer`. The second argument of `supe
 - `pointerOff$`: the releases in `pointerEvent$`. A release is a `pointerup`, a `pointercancel`, a `contextmenu` whose default the page doesn't prevent, or a mouse or pen `pointermove` without the button of the press.
 - `pointerDown$`: the presses in `pointerEvent$`. A press is a `pointerdown`, or a mouse or pen `pointermove` that presses a button while another button stays pressed.
 - `pointerMove$`, `pointerUp$` and `pointerCancel$`: the events of `pointerEvent$` with that type. `pointerMove$` leaves out the presses and the releases.
+- `pointerRecord$`: the events of `pointerEvent$`, each in a `PointerRecord` with its `kind`: `"press"` for a press, `"release"` for a release, and `"move"` for the other events. `missedRelease` is `true` for the first move after a `pointerup` that the page didn't receive, as [Missed release](#missed-release) says. The kind comes from the button of the press of this recognizer. So two recognizers can see one event as different kinds.
 - `failWithActive$`: `true` while one of the `failWith` sources runs. The streams above ignore `failWith`, so drop your events while it is `true`.
 - `reportFingers(isEnd)`: an operator for your `events$` that reports in `running$` that a gesture runs, and in `state$` the fingers of its events, until an event for which `isEnd` returns `true`. It shares the events. Without it, `state$` stays 0 and `running$` stays `false`.
 

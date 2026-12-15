@@ -51,6 +51,9 @@ describe("gesturx", () => {
 		expectTypeOf<gesturx.RecognizableState>().toHaveProperty("fingers");
 		expectTypeOf<"touch">().toExtend<gesturx.PointerType>();
 		expectTypeOf<"middle">().toExtend<gesturx.PointerButton>();
+		expectTypeOf<gesturx.PointerRecord["kind"]>().toEqualTypeOf<
+			"press" | "move" | "release"
+		>();
 	});
 
 	it("takes any recognizer as a failWith source", () => {
