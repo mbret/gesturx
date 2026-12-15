@@ -37,6 +37,7 @@
 		"prepare": "husky"
 	},
 	"devDependencies": {
+		"@angular/core": "^22.3.3",
 		"@arethetypeswrong/cli": "^0.18.6",
 		"@biomejs/biome": "2.6.11",
 		"@chakra-ui/react": "^3.38.0",
