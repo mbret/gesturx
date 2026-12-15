@@ -11,6 +11,7 @@ import {
 	of,
 	scan,
 	takeWhile,
+	tap,
 } from "rxjs";
 
 export function matchPointer(pointer: PointerEvent) {
@@ -132,32 +133,73 @@ export type PointerRecord = {
 	event: PointerEvent;
 };
 
+/** The elements that show another document, which gets their pointer events. */
+const frameNames = new Set(["IFRAME", "FRAME", "OBJECT", "EMBED"]);
+
 /**
- * The events of the pointer `pointerId` on `document`, as `afterEventReceived`
- * changes them, until the release of `button`, the `button` of its press.
+ * Whether `event` is a `pointerout` of a mouse or a pen onto an element that
+ * shows another document. The page gets no event of the pointer over it.
+ */
+const entersFrame = (event: PointerEvent) =>
+	event.type === "pointerout" &&
+	(event.pointerType === "mouse" || event.pointerType === "pen") &&
+	frameNames.has((event.relatedTarget as Node | null)?.nodeName ?? "");
+
+/**
+ * Sends the next events of the pointer `pointerId` to `target`, also over
+ * another document. A dispatched event has no active pointer, so the capture
+ * can fail.
+ */
+const capturePointer = (target: Element, pointerId: number) => {
+	try {
+		if (!target.hasPointerCapture(pointerId)) {
+			target.setPointerCapture(pointerId);
+		}
+	} catch {
+		// the page keeps the events it gets
+	}
+};
+
+/**
+ * The events of the pointer `pointerId` on the document of `target`, as
+ * `afterEventReceived` changes them, until the release of `button`, the
+ * `button` of its press. When a mouse or a pen goes onto an iframe, `target`
+ * captures the pointer, so that the page keeps its events.
  */
 const followPointer = ({
-	document,
+	target,
 	pointerId,
 	button,
 	afterEventReceived,
 }: {
-	document: Document;
+	target: Element;
 	pointerId: number;
 	button: number;
 	afterEventReceived: (event: PointerEvent) => PointerEvent;
 }) =>
 	merge(
 		// in the capture phase, so that an element that stops their propagation can't hide them
-		...["pointerdown", "pointermove", "pointerup", "pointercancel"].map(
-			(type) => fromEvent<PointerEvent>(document, type, { capture: true }),
+		...[
+			"pointerdown",
+			"pointermove",
+			"pointerup",
+			"pointercancel",
+			"pointerout",
+		].map((type) =>
+			fromEvent<PointerEvent>(target.ownerDocument, type, { capture: true }),
 		),
 		// in the bubble phase, so that an element that stops its propagation keeps the gesture
-		fromEvent<PointerEvent>(document, "contextmenu"),
+		fromEvent<PointerEvent>(target.ownerDocument, "contextmenu"),
 	).pipe(
+		filter((event) => event.pointerId === pointerId),
+		tap((event) => {
+			if (entersFrame(event)) {
+				capturePointer(target, pointerId);
+			}
+		}),
 		filter(
 			(event) =>
-				event.pointerId === pointerId &&
+				event.type !== "pointerout" &&
 				// a prevented contextmenu opens no menu, so the pointer keeps its events
 				!(event.type === "contextmenu" && event.defaultPrevented),
 		),
@@ -223,13 +265,8 @@ export const followPresses = ({
 						missedRelease: false,
 						event: press,
 					}),
-					followPointer({
-						// read at each press, as the target can move to another document
-						document: target.ownerDocument,
-						pointerId,
-						button,
-						afterEventReceived,
-					}),
+					// it reads the document of the target at each press, as the target can move to another document
+					followPointer({ target, pointerId, button, afterEventReceived }),
 				).pipe(
 					// a new `pointerdown` of the pointer ends its previous press first, in the capture phase
 					finalize(() => followed.delete(pointerId)),

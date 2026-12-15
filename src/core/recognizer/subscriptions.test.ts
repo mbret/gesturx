@@ -37,9 +37,9 @@ const countListeners = (target: EventTarget) => {
 
 /**
  * The listeners that follow a pressed pointer, for `pointerdown`,
- * `pointermove`, `pointerup`, `pointercancel` and `contextmenu`.
+ * `pointermove`, `pointerup`, `pointercancel`, `pointerout` and `contextmenu`.
  */
-const FOLLOW_LISTENERS = 5;
+const FOLLOW_LISTENERS = 6;
 
 type AnyRecognizer = new (config: {
 	container: HTMLElement;
