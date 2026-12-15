@@ -350,6 +350,19 @@ describe("offset", () => {
 		});
 	});
 
+	it("gives the error of a bounds function to the subscriber", () => {
+		const broken = new Error("no layout");
+		const { send, error } = follow<PanEvent>({
+			bounds: () => {
+				throw broken;
+			},
+		});
+
+		send(pan("panStart"));
+
+		expect(error()).toBe(broken);
+	});
+
 	describe("with inertia", () => {
 		beforeEach(() => {
 			// a frame every 16 ms

@@ -266,10 +266,19 @@ export const offset =
 					const phase = phaseOf(event.type);
 
 					if (phase === "start" || !bounds) {
-						const read =
-							typeof options.bounds === "function"
-								? options.bounds()
-								: (options.bounds ?? {});
+						let read: OffsetBounds;
+
+						try {
+							read =
+								typeof options.bounds === "function"
+									? options.bounds()
+									: (options.bounds ?? {});
+						} catch (error) {
+							// to the subscriber, as rxjs operators do with a function that throws
+							subscriber.error(error);
+
+							return;
+						}
 
 						bounds = {
 							x: ordered(read.x),
