@@ -84,6 +84,9 @@
 	"peerDependencies": {
 		"rxjs": "^7.2.0"
 	},
+	"release": {
+		"preset": "conventionalcommits"
+	},
 	"lint-staged": {
 		"*": [
 			"biome check --no-errors-on-unmatched --files-ignore-unknown=true --write"
