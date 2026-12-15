@@ -32,7 +32,7 @@ To replace Hammer.js, or the `HammerModule` that Angular 22 removed, read [From 
 npm install gesturx rxjs
 ```
 
-- rxjs 7 is a peer dependency. If your app doesn't use rxjs yet, it adds rxjs to your bundle.
+- rxjs 7.2 or a later 7.x version is a peer dependency. If your app doesn't use rxjs yet, it adds rxjs to your bundle.
 - gesturx is published as ES modules only.
 - Its types need TypeScript 5.0 or later.
 - It needs a browser with Pointer Events. See [Browser support](#browser-support).
