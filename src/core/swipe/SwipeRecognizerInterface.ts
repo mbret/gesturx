@@ -23,7 +23,7 @@ export interface SwipeRecognizerOptions {
 	 *
 	 * @default 0.9
 	 */
-	escapeVelocity?: number;
+	minVelocity?: number;
 	/**
 	 * The direction of the swipes to recognize. With `"horizontal"`, the finger
 	 * must also lift faster on the x axis than on the y axis, so `angle` is

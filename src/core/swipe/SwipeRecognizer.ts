@@ -25,8 +25,8 @@ export class SwipeRecognizer
 
 	constructor(config?: RecognizerConfig<SwipeRecognizerOptions>) {
 		super(config, {
-			posThreshold: 0,
-			numInputs: 1,
+			threshold: 0,
+			fingers: 1,
 		});
 
 		this.events$ = this.container$.pipe(
@@ -35,13 +35,13 @@ export class SwipeRecognizer
 					withLatestFrom(this.failWithActive$),
 					filter(([, failWithActive]) => !failWithActive),
 					switchMap(() => {
-						const { escapeVelocity = 0.9, direction = "all" } =
+						const { minVelocity = 0.9, direction = "all" } =
 							this.configSubject.getValue().options ?? {};
 
 						return this.panEnd$.pipe(
-							// numInputs is 1, so only a container update, null included, ends the pan with a finger still pressed
+							// `fingers` is 1, so only a container update, null included, ends the pan with a finger still pressed
 							filter((event) => !event.pointers.length),
-							isRecognizedAsSwipe(escapeVelocity, direction),
+							isRecognizedAsSwipe(minVelocity, direction),
 							map((event) => ({
 								...event,
 								type: "swipe" as const,

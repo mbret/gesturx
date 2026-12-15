@@ -63,7 +63,7 @@ describe("SwipeRecognizer", () => {
 		const recognizer = new SwipeRecognizer({
 			container,
 			options: {
-				escapeVelocity: 0.4,
+				minVelocity: 0.4,
 			},
 		});
 
@@ -87,7 +87,7 @@ describe("SwipeRecognizer", () => {
 		const recognizer = new SwipeRecognizer({
 			container,
 			options: {
-				escapeVelocity: 10,
+				minVelocity: 10,
 			},
 		});
 
@@ -147,7 +147,7 @@ describe("SwipeRecognizer", () => {
 			container,
 			failWith: [{ running$: failWithRunning$ }],
 			options: {
-				escapeVelocity: 0.1,
+				minVelocity: 0.1,
 			},
 		});
 
@@ -345,7 +345,7 @@ describe("SwipeRecognizer with the speed at the release", () => {
 		const container = createContainer();
 		const recognizer = new SwipeRecognizer({
 			container,
-			options: { escapeVelocity: 0 },
+			options: { minVelocity: 0 },
 		});
 
 		const swipes = await eventsFor(recognizer.events$, async () => {
@@ -435,7 +435,7 @@ describe("SwipeRecognizer with a direction", () => {
 		// faster on the x axis, to the left and down
 		["horizontal" as const, { x: -48, y: 32 }, 1],
 		["vertical" as const, { x: -48, y: 32 }, 0],
-		// faster on the y axis, though 2 px/ms on the x axis passes escapeVelocity
+		// faster on the y axis, though 2 px/ms on the x axis passes minVelocity
 		["horizontal" as const, { x: 32, y: -48 }, 0],
 		["vertical" as const, { x: 32, y: -48 }, 1],
 		// as fast on both axes
@@ -455,9 +455,9 @@ describe("SwipeRecognizer with a direction", () => {
 		expect(swipe?.angle).toBeCloseTo((Math.atan2(2, -3) * 180) / Math.PI);
 	});
 
-	it("doesn't swipe without speed, even with an escapeVelocity of 0", () => {
+	it("doesn't swipe without speed, even with a minVelocity of 0", () => {
 		expect(
-			swipesFor({ direction: "horizontal", escapeVelocity: 0 }, { x: 0, y: 0 }),
+			swipesFor({ direction: "horizontal", minVelocity: 0 }, { x: 0, y: 0 }),
 		).toEqual([]);
 	});
 });

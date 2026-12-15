@@ -79,14 +79,14 @@ describe("PinchRecognizer", () => {
 		);
 
 		expect(events).toMatchObject([
-			{ type: "pinchStart", scale: 1, distance: 0 },
-			{ type: "pinchMove", scale: 1.5, distance: 50 },
-			{ type: "pinchMove", scale: 2, distance: 100 },
+			{ type: "pinchStart", scale: 1, distance: 100, deltaDistance: 0 },
+			{ type: "pinchMove", scale: 1.5, distance: 150, deltaDistance: 50 },
+			{ type: "pinchMove", scale: 2, distance: 200, deltaDistance: 100 },
 			{ type: "pinchEnd" },
 		]);
 	});
 
-	it("reports the change since the previous event in the deltas", async () => {
+	it("reports the change since the previous event in the steps", async () => {
 		const recognizer = new PinchRecognizer({ container });
 
 		const events = await eventsFor(recognizer.events$, () =>
@@ -94,39 +94,36 @@ describe("PinchRecognizer", () => {
 		);
 
 		expect(events).toMatchObject([
-			{ type: "pinchStart", deltaDistance: 0, deltaDistanceScale: 1 },
-			{ type: "pinchMove", deltaDistance: 50, deltaDistanceScale: 1.5 },
-			{ type: "pinchMove", deltaDistance: 50, deltaDistanceScale: 200 / 150 },
+			{ type: "pinchStart", stepDistance: 0, stepScale: 1 },
+			{ type: "pinchMove", stepDistance: 50, stepScale: 1.5 },
+			{ type: "pinchMove", stepDistance: 50, stepScale: 200 / 150 },
 			// lifting a finger changes nothing
-			{ type: "pinchEnd", deltaDistance: 0, deltaDistanceScale: 1 },
+			{ type: "pinchEnd", stepDistance: 0, stepScale: 1 },
 		]);
 	});
 
 	it.each([
 		["spreading", [200, 250, 300], 2],
 		["closing", [200, 175, 150], 0.5],
-	])(
-		"compounds deltaDistanceScale into the scale when %s",
-		async (_, xs, scale) => {
-			const recognizer = new PinchRecognizer({ container });
+	])("compounds stepScale into the scale when %s", async (_, xs, scale) => {
+		const recognizer = new PinchRecognizer({ container });
 
-			const events = await eventsFor(recognizer.events$, () => pinch(xs));
+		const events = await eventsFor(recognizer.events$, () => pinch(xs));
 
-			const compounded = events.reduce(
-				(value, { deltaDistanceScale }) => value * deltaDistanceScale,
-				1,
-			);
+		const compounded = events.reduce(
+			(value, { stepScale }) => value * stepScale,
+			1,
+		);
 
-			expect(compounded).toBeCloseTo(scale);
-		},
-	);
+		expect(compounded).toBeCloseTo(scale);
+	});
 
 	it.each([
 		["spreading", [200, 250, 300], 2, 100],
 		["closing", [200, 175, 150], 0.5, -50],
 	])(
-		"ends on the scale and distance it reached when %s",
-		async (_, xs, scale, distance) => {
+		"ends on the scale and deltaDistance it reached when %s",
+		async (_, xs, scale, deltaDistance) => {
 			const recognizer = new PinchRecognizer({ container });
 
 			const events = await eventsFor(recognizer.events$, () => pinch(xs));
@@ -135,7 +132,7 @@ describe("PinchRecognizer", () => {
 			expect(events[events.length - 1]).toMatchObject({
 				type: "pinchEnd",
 				scale,
-				distance,
+				deltaDistance,
 			});
 		},
 	);
@@ -177,7 +174,7 @@ describe("PinchRecognizer", () => {
 			sendPointer(container, "pointerup", { x: 100, y: 0 }, { pointerId: 1 });
 		};
 
-		it("keeps the scale and distance it reached, and continues from there", async () => {
+		it("keeps the scale and deltaDistance it reached, and continues from there", async () => {
 			const recognizer = new PinchRecognizer({ container });
 
 			const events = await eventsFor(recognizer.events$, () =>
@@ -185,48 +182,47 @@ describe("PinchRecognizer", () => {
 			);
 
 			expect(events).toMatchObject([
-				{ type: "pinchStart", scale: 1, distance: 0 },
-				{ type: "pinchMove", scale: 2, distance: 100 },
+				{ type: "pinchStart", scale: 1, deltaDistance: 0 },
+				{ type: "pinchMove", scale: 2, deltaDistance: 100 },
 				// the third finger touches
 				{
 					type: "pinchMove",
 					pointers: [{ pointerId: 1 }, { pointerId: 2 }, { pointerId: 3 }],
 					scale: 2,
-					distance: 100,
+					deltaDistance: 100,
 				},
 				// it lifts
 				{
 					type: "pinchMove",
 					pointers: [{ pointerId: 1 }, { pointerId: 2 }],
 					scale: 2,
-					distance: 100,
+					deltaDistance: 100,
 				},
 				// from 200 to 210px apart
-				{ type: "pinchMove", scale: 2.1, distance: 110 },
-				{ type: "pinchEnd", scale: 2.1, distance: 110 },
+				{ type: "pinchMove", scale: 2.1, deltaDistance: 110 },
+				{ type: "pinchEnd", scale: 2.1, deltaDistance: 110 },
 			]);
 		});
 
-		it("adds up the deltas into the scale and distance, the third finger's move included", async () => {
+		it("adds up the steps into the scale and deltaDistance, the third finger's move included", async () => {
 			const recognizer = new PinchRecognizer({ container });
 
 			const events = await eventsFor(recognizer.events$, () =>
 				pinchWithAThirdFinger(50),
 			);
 
-			const compounded = events.reduce(
-				(value, { deltaDistanceScale }) => value * deltaDistanceScale,
-				1,
-			);
-			const summed = events.reduce(
-				(value, { deltaDistance }) => value + deltaDistance,
-				0,
-			);
-			const end = events[events.length - 1];
+			expect(events[events.length - 1]?.type).toBe("pinchEnd");
 
-			expect(end?.type).toBe("pinchEnd");
-			expect(end?.scale).toBeCloseTo(compounded);
-			expect(end?.distance).toBeCloseTo(summed);
+			// at each event, the scale is the product of the steps, and deltaDistance their sum
+			let compounded = 1;
+			let summed = 0;
+
+			for (const { scale, stepScale, deltaDistance, stepDistance } of events) {
+				compounded *= stepScale;
+				summed += stepDistance;
+				expect(scale).toBeCloseTo(compounded);
+				expect(deltaDistance).toBeCloseTo(summed);
+			}
 		});
 	});
 
@@ -264,10 +260,10 @@ describe("PinchRecognizer", () => {
 		});
 	});
 
-	it("starts after moving posThreshold", async () => {
+	it("starts after a finger moves `threshold`", async () => {
 		const recognizer = new PinchRecognizer({
 			container,
-			options: { posThreshold: 20 },
+			options: { threshold: 20 },
 		});
 
 		const events = await eventsFor(recognizer.events$, async () => {

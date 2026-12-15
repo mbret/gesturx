@@ -34,14 +34,12 @@ describe("gesturx", () => {
 
 	it("exports the types of the options, the events and the state", () => {
 		// only tsc checks it, as part of npm run build
-		expectTypeOf<gesturx.HoldRecognizerOptions>().toHaveProperty("numInputs");
-		expectTypeOf<gesturx.PanRecognizerOptions>().toHaveProperty("posThreshold");
-		expectTypeOf<gesturx.PinchRecognizerOptions>().toHaveProperty(
-			"posThreshold",
-		);
-		expectTypeOf<gesturx.RotateRecognizerOptions>().toHaveProperty("numInputs");
+		expectTypeOf<gesturx.HoldRecognizerOptions>().toHaveProperty("fingers");
+		expectTypeOf<gesturx.PanRecognizerOptions>().toHaveProperty("threshold");
+		expectTypeOf<gesturx.PinchRecognizerOptions>().toHaveProperty("threshold");
+		expectTypeOf<gesturx.RotateRecognizerOptions>().toHaveProperty("fingers");
 		expectTypeOf<gesturx.SwipeRecognizerOptions>().toHaveProperty(
-			"escapeVelocity",
+			"minVelocity",
 		);
 		expectTypeOf<gesturx.TapRecognizerOptions>().toHaveProperty("maxTaps");
 		expectTypeOf<gesturx.Direction>().toEqualTypeOf<

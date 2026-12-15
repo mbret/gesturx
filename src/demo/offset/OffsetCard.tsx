@@ -27,7 +27,7 @@ export const OffsetCard = () => {
 		// starts at the press, so that a press stops the inertia
 		const pan = new PanRecognizer({
 			container: card,
-			options: { posThreshold: 0 },
+			options: { threshold: 0 },
 		});
 		const subscription = pan.events$
 			.pipe(

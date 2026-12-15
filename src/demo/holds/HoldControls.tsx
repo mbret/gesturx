@@ -20,7 +20,7 @@ export const HoldControls = ({
 	setSettings: (stateUpdate: (state: Settings) => Settings) => void;
 }) => {
 	const [isHolding, setIsHolding] = useState(false);
-	const { holdDelay, holdNumInputs, holdPosThreshold } = settings;
+	const { holdDelay, holdFingers, holdThreshold } = settings;
 	const holdRecognizer = recognizable.recognizers.find(
 		(recognizer): recognizer is HoldRecognizer =>
 			recognizer instanceof HoldRecognizer,
@@ -29,12 +29,12 @@ export const HoldControls = ({
 	useEffect(() => {
 		holdRecognizer?.update({
 			options: {
-				numInputs: holdNumInputs,
-				posThreshold: holdPosThreshold,
+				fingers: holdFingers,
+				threshold: holdThreshold,
 				delay: holdDelay,
 			},
 		});
-	}, [holdRecognizer, holdDelay, holdNumInputs, holdPosThreshold]);
+	}, [holdRecognizer, holdDelay, holdFingers, holdThreshold]);
 
 	useEffect(() => {
 		const clickSub = recognizable.events$.subscribe(({ event }) => {
@@ -57,15 +57,15 @@ export const HoldControls = ({
 			<Stack>
 				<Text fontSize="small">Hold: {isHolding ? "true" : "false"}</Text>
 
-				<Field label="numInputs" mt={1}>
+				<Field label="fingers" mt={1}>
 					<NumberInputRoot
-						defaultValue={settings.holdNumInputs.toString()}
+						defaultValue={settings.holdFingers.toString()}
 						min={1}
 						max={5}
 						onValueChange={(e) =>
 							setSettings((state) => ({
 								...state,
-								holdNumInputs: Number.parseInt(e.value, 10),
+								holdFingers: Number.parseInt(e.value, 10),
 							}))
 						}
 					>
@@ -73,15 +73,15 @@ export const HoldControls = ({
 					</NumberInputRoot>
 				</Field>
 
-				<Field label="posThreshold (px)" mt={1}>
+				<Field label="threshold (px)" mt={1}>
 					<NumberInputRoot
-						defaultValue={settings.holdPosThreshold.toString()}
+						defaultValue={settings.holdThreshold.toString()}
 						min={0}
 						max={100}
 						onValueChange={(e) =>
 							setSettings((state) => ({
 								...state,
-								holdPosThreshold: Number.parseInt(e.value, 10),
+								holdThreshold: Number.parseInt(e.value, 10),
 							}))
 						}
 					>

@@ -29,9 +29,9 @@ export class HoldRecognizer
 
 	constructor(options: RecognizerConfig<HoldRecognizerOptions> = {}) {
 		super(options, {
-			numInputs: 1,
+			fingers: 1,
 			delay: 500,
-			posThreshold: 0,
+			threshold: 0,
 			...omitUnset(options.options),
 		});
 

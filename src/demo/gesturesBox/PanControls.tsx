@@ -24,7 +24,7 @@ export const PanControl = ({
 	setSettings: (stateUpdate: (state: Settings) => Settings) => void;
 }) => {
 	const [isHolding, setIsHolding] = useState(false);
-	const { panDelay, panDirection, panNumInputs, panPosThreshold } = settings;
+	const { panDelay, panDirection, panFingers, panThreshold } = settings;
 	const panRecognizer = recognizable.recognizers.find(
 		(recognizer): recognizer is PanRecognizer =>
 			recognizer instanceof PanRecognizer,
@@ -36,13 +36,13 @@ export const PanControl = ({
 	useEffect(() => {
 		panRecognizer?.update({
 			options: {
-				numInputs: panNumInputs,
-				posThreshold: panPosThreshold,
+				fingers: panFingers,
+				threshold: panThreshold,
 				delay: panDelay,
 				direction: panDirection,
 			},
 		});
-	}, [panRecognizer, panDelay, panDirection, panNumInputs, panPosThreshold]);
+	}, [panRecognizer, panDelay, panDirection, panFingers, panThreshold]);
 
 	useEffect(() => {
 		const clickSub = recognizable.events$.subscribe(({ event }) => {
@@ -64,15 +64,15 @@ export const PanControl = ({
 		<ControlBox>
 			<Stack>
 				<Text fontSize="small">Pan: {isHolding ? "true" : "false"}</Text>
-				<Field label="numInputs" mt={1}>
+				<Field label="fingers" mt={1}>
 					<NumberInputRoot
-						defaultValue={settings.panNumInputs.toString()}
+						defaultValue={settings.panFingers.toString()}
 						min={1}
 						max={99}
 						onValueChange={(e) =>
 							setSettings((state) => ({
 								...state,
-								panNumInputs: Number.parseInt(e.value, 10),
+								panFingers: Number.parseInt(e.value, 10),
 							}))
 						}
 					>
@@ -80,15 +80,15 @@ export const PanControl = ({
 					</NumberInputRoot>
 				</Field>
 
-				<Field label="posThreshold (px)" mt={1}>
+				<Field label="threshold (px)" mt={1}>
 					<NumberInputRoot
-						defaultValue={settings.panPosThreshold.toString()}
+						defaultValue={settings.panThreshold.toString()}
 						min={0}
 						max={9999}
 						onValueChange={(e) =>
 							setSettings((state) => ({
 								...state,
-								panPosThreshold: Number.parseInt(e.value, 10),
+								panThreshold: Number.parseInt(e.value, 10),
 							}))
 						}
 					>

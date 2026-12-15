@@ -21,26 +21,26 @@ export interface RecognizerEventInput<
 }
 
 /** Where the center was, as `deltaX` and `deltaY` of an event, and when. */
-type Sample = Pick<RecognizerEvent, "delay" | "deltaX" | "deltaY">;
+type Sample = Pick<RecognizerEvent, "deltaTime" | "deltaX" | "deltaY">;
 
 /**
- * What `pointersAngle` counts from: the fingers after the latest event that
- * changed them, by `pointerId`, and the `pointersAngle` of that event.
+ * What `rotation` counts from: the fingers after the latest event that
+ * changed them, by `pointerId`, and the `rotation` of that event.
  */
-interface AngleReference {
+interface RotationReference {
 	pointers: Map<number, PointerEvent>;
-	angle: number;
+	rotation: number;
 }
 
 /** The angle that the fingers turned, and what it counts from. */
-interface AngleState {
-	pointersAngle: number;
-	angleReference: AngleReference;
+interface RotationState {
+	rotation: number;
+	rotationReference: RotationReference;
 }
 
-interface RecognizerEventState extends AngleState {
+interface RecognizerEventState extends RotationState {
 	startTime: number;
-	delay: number;
+	deltaTime: number;
 	center: { x: number; y: number };
 	deltaX: number;
 	deltaY: number;
@@ -62,12 +62,14 @@ const STOPPED_AFTER = 40;
 const recentSamples = (previous: Sample[], current: Sample) => {
 	const last = previous[previous.length - 1];
 
-	if (!last || current.delay - last.delay > STOPPED_AFTER) {
+	if (!last || current.deltaTime - last.deltaTime > STOPPED_AFTER) {
 		return [current];
 	}
 
 	return [
-		...previous.filter(({ delay }) => current.delay - delay <= VELOCITY_WINDOW),
+		...previous.filter(
+			({ deltaTime }) => current.deltaTime - deltaTime <= VELOCITY_WINDOW,
+		),
 		current,
 	];
 };
@@ -96,7 +98,7 @@ const toHalfTurn = (degrees: number) =>
  * `undefined` if `pointers` are not the fingers of `reference`.
  */
 const atReference = (
-	{ pointers: reference }: AngleReference,
+	{ pointers: reference }: RotationReference,
 	pointers: PointerEvent[],
 ) => {
 	const points: PointerEvent[] = [];
@@ -122,34 +124,34 @@ const atReference = (
  * the order in which they moved. A finger that touches or lifts doesn't
  * change it: the reference becomes the fingers of this event.
  */
-const scanPointersAngle = (
-	previous: AngleState | undefined,
+const scanRotation = (
+	previous: RotationState | undefined,
 	pointers: PointerEvent[],
-): AngleState => {
-	const before = previous && atReference(previous.angleReference, pointers);
+): RotationState => {
+	const before = previous && atReference(previous.rotationReference, pointers);
 
 	if (!previous || !before) {
-		const angle = previous?.pointersAngle ?? 0;
+		const rotation = previous?.rotation ?? 0;
 
 		return {
-			pointersAngle: angle,
-			angleReference: {
+			rotation,
+			rotationReference: {
 				pointers: new Map(
 					pointers.map((pointer) => [pointer.pointerId, pointer]),
 				),
-				angle,
+				rotation,
 			},
 		};
 	}
 
-	const { pointersAngle, angleReference } = previous;
+	const { rotation, rotationReference } = previous;
 	const { degreesDelta } = calculateAngleDelta(before, pointers);
 	// the fit is known up to whole turns: the fingers turned less than half a turn since the previous event
-	const turned = pointersAngle - angleReference.angle;
+	const turned = rotation - rotationReference.rotation;
 
 	return {
-		pointersAngle: pointersAngle + toHalfTurn(degreesDelta - turned),
-		angleReference,
+		rotation: rotation + toHalfTurn(degreesDelta - turned),
+		rotationReference,
 	};
 };
 
@@ -196,25 +198,25 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 					: calculateNewDelta(newCenter, prevCenter, prevDeltaX, prevDeltaY);
 
 			// an event out of sync releases its pointer, so it changes the fingers
-			const { pointersAngle, angleReference } = scanPointersAngle(
+			const { rotation, rotationReference } = scanRotation(
 				acc,
 				curr.latestActivePointers,
 			);
 
 			const now = Date.now();
 			const startTime = acc?.startTime ?? now;
-			const delay = now - startTime;
-			const sample = { delay, deltaX, deltaY };
+			const deltaTime = now - startTime;
+			const sample = { deltaTime, deltaX, deltaY };
 
 			return {
 				...curr,
 				startTime,
-				delay,
+				deltaTime,
 				center: newCenter,
 				deltaX,
 				deltaY,
-				pointersAngle,
-				angleReference,
+				rotation,
+				rotationReference,
 				// the deltas ignore such an event, so the fingers have no known speed there
 				samples: isOutOfSync(curr)
 					? [sample]
@@ -227,10 +229,10 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 				deltaY,
 				latestActivePointers,
 				startTime,
-				delay,
+				deltaTime,
 				center,
-				pointersAngle,
-				angleReference: _angleReference,
+				rotation,
+				rotationReference: _rotationReference,
 				samples,
 				missedRelease,
 				// keeps the type of `event`, which a destructuring widens to the constraint
@@ -238,16 +240,14 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 			} = data;
 			const events = latestActivePointers ?? [];
 
-			const [oldest = { delay, deltaX, deltaY }] = samples;
+			const [oldest = { deltaTime, deltaX, deltaY }] = samples;
 			const { velocityX, velocityY } = calculateVelocity(
-				delay - oldest.delay,
+				deltaTime - oldest.deltaTime,
 				deltaX - oldest.deltaX,
 				deltaY - oldest.deltaY,
 			);
 			const { velocityX: overallVelocityX, velocityY: overallVelocityY } =
-				calculateVelocity(delay, deltaX, deltaY);
-			const pointersAverageDistance =
-				calculateAverageDistance(latestActivePointers);
+				calculateVelocity(deltaTime, deltaX, deltaY);
 
 			return {
 				...input,
@@ -257,12 +257,12 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 				velocityY,
 				overallVelocityX,
 				overallVelocityY,
-				delay,
+				deltaTime,
 				center,
 				pointers: events,
 				startTime,
-				pointersAngle,
-				pointersAverageDistance,
+				rotation,
+				distance: calculateAverageDistance(latestActivePointers),
 			} satisfies RecognizerEvent<T["event"]>;
 		}),
 	);

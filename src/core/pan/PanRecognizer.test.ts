@@ -89,10 +89,10 @@ describe("PanRecognizer", () => {
 		expect(events).toEqual([]);
 	});
 
-	it("starts after moving posThreshold", async () => {
+	it("starts after a finger moves `threshold`", async () => {
 		const recognizer = new PanRecognizer({
 			container,
-			options: { posThreshold: 5 },
+			options: { threshold: 5 },
 		});
 
 		const events = await eventsFor(recognizer.events$, () => drag(along(0, 5)));
@@ -100,10 +100,10 @@ describe("PanRecognizer", () => {
 		expect(events.map(({ type }) => type)).toEqual(["panStart", "panEnd"]);
 	});
 
-	it("starts in the press with posThreshold 0, and counts the first move", () => {
+	it("starts in the press with threshold 0, and counts the first move", () => {
 		const recognizer = new PanRecognizer({
 			container,
-			options: { posThreshold: 0 },
+			options: { threshold: 0 },
 		});
 		const events: PanEvent[] = [];
 		const subscription = recognizer.events$.subscribe((event) =>
@@ -293,7 +293,7 @@ describe("PanRecognizer", () => {
 		});
 	});
 
-	describe("with numInputs", () => {
+	describe("with fingers", () => {
 		const twoFingerDrag = async () => {
 			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
 			sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 2 });
@@ -307,7 +307,7 @@ describe("PanRecognizer", () => {
 		it("does not start with fewer fingers", async () => {
 			const recognizer = new PanRecognizer({
 				container,
-				options: { numInputs: 2 },
+				options: { fingers: 2 },
 			});
 
 			const events = await eventsFor(recognizer.events$, () =>
@@ -320,7 +320,7 @@ describe("PanRecognizer", () => {
 		it("starts with that many fingers", async () => {
 			const recognizer = new PanRecognizer({
 				container,
-				options: { numInputs: 2 },
+				options: { fingers: 2 },
 			});
 
 			const events = await eventsFor(recognizer.events$, twoFingerDrag);
@@ -334,7 +334,7 @@ describe("PanRecognizer", () => {
 		it("can be set with update()", async () => {
 			const recognizer = new PanRecognizer({ container });
 
-			recognizer.update({ options: { numInputs: 2 } });
+			recognizer.update({ options: { fingers: 2 } });
 
 			const events = await eventsFor(recognizer.events$, () =>
 				drag(along(0, 50, 100)),
@@ -356,7 +356,7 @@ describe("PanRecognizer", () => {
 			["horizontal" as const, { x: 16, y: 10 }, { x: 40, y: 10 }],
 			["vertical" as const, { x: 10, y: 16 }, { x: 10, y: 40 }],
 		])(
-			"%s, starts on a press that passes posThreshold on its axis first",
+			"%s, starts on a press that passes threshold on its axis first",
 			async (direction, first, then) => {
 				expect(
 					await typesFor({ direction }, [{ x: 0, y: 0 }, first, then]),
@@ -368,7 +368,7 @@ describe("PanRecognizer", () => {
 			["horizontal" as const, { x: 10, y: 16 }, { x: 80, y: 16 }],
 			["vertical" as const, { x: 16, y: 10 }, { x: 16, y: 80 }],
 		])(
-			"%s, ignores a press that passes posThreshold on the other axis first",
+			"%s, ignores a press that passes threshold on the other axis first",
 			async (direction, first, then) => {
 				// it then moves far on its axis, too late
 				expect(
@@ -381,7 +381,7 @@ describe("PanRecognizer", () => {
 			["horizontal" as const, ["panStart", "panMove", "panEnd"]],
 			["vertical" as const, []],
 		])(
-			"%s, counts the axis on which the finger moved farther, if it passes posThreshold on both in one move",
+			"%s, counts the axis on which the finger moved farther, if it passes threshold on both in one move",
 			async (direction, types) => {
 				expect(
 					await typesFor({ direction }, [
@@ -482,10 +482,10 @@ describe("PanRecognizer", () => {
 			expect(events).toEqual([]);
 		});
 
-		it("starts at the first move along its axis with posThreshold 0, not at the press", () => {
+		it("starts at the first move along its axis with threshold 0, not at the press", () => {
 			const recognizer = new PanRecognizer({
 				container,
-				options: { direction: "horizontal", posThreshold: 0 },
+				options: { direction: "horizontal", threshold: 0 },
 			});
 			const events: PanEvent[] = [];
 			const subscription = recognizer.events$.subscribe((event) =>
@@ -611,7 +611,7 @@ describe("PanRecognizer", () => {
 		it("starts before a move after it, if its timer didn't run", () => {
 			const recognizer = new PanRecognizer({
 				container,
-				options: { posThreshold: 0, delay: 50 },
+				options: { threshold: 0, delay: 50 },
 			});
 			const events: PanEvent[] = [];
 			const subscription = recognizer.events$.subscribe((event) =>

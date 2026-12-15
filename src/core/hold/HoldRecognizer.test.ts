@@ -236,11 +236,11 @@ describe("HoldRecognizer", () => {
 		});
 	});
 
-	describe("with numInputs", () => {
+	describe("with fingers", () => {
 		it("does not start with fewer fingers", async () => {
 			const recognizer = new HoldRecognizer({
 				container,
-				options: { numInputs: 2, delay: 0 },
+				options: { fingers: 2, delay: 0 },
 			});
 
 			const events = await eventsFor(recognizer.events$, () => hold(20));
@@ -251,7 +251,7 @@ describe("HoldRecognizer", () => {
 		it("starts with that many fingers and ends when one is lifted", async () => {
 			const recognizer = new HoldRecognizer({
 				container,
-				options: { numInputs: 2, delay: 0 },
+				options: { fingers: 2, delay: 0 },
 			});
 
 			const events = await eventsFor(recognizer.events$, () =>

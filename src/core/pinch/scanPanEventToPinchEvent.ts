@@ -10,13 +10,10 @@ export const pinchTypes = {
 } as const satisfies Record<string, PinchEvent["type"]>;
 
 /**
- * What the scale and distance are measured from: an average distance between
- * the fingers, and the scale and distance reached there.
+ * What the scale and the distance are measured from: a distance between the
+ * fingers, and the `scale` and `deltaDistance` reached there.
  */
-type Reference = Pick<
-	PinchEvent,
-	"pointersAverageDistance" | "scale" | "distance"
->;
+type Reference = Pick<PinchEvent, "distance" | "scale" | "deltaDistance">;
 
 /** The pinch events of a gesture of the fingers, from its start to its end. */
 export const scanPanEventToPinchEvent = (
@@ -42,21 +39,20 @@ export const scanPanEventToPinchEvent = (
 					type,
 					reference: acc.reference,
 					scale: acc.scale,
-					distance: acc.distance,
-					deltaDistance: 0,
-					deltaDistanceScale: 1,
+					deltaDistance: acc.deltaDistance,
+					stepDistance: 0,
+					stepScale: 1,
 				};
 			}
 
 			const previousPointersLength = acc?.pointers.length ?? 0;
 			const hasChangedFingers = previousPointersLength !== curr.pointers.length;
-			const previousPointersAverageDistance =
-				acc?.pointersAverageDistance ?? curr.pointersAverageDistance;
+			const previousDistance = acc?.distance ?? curr.distance;
 
 			/**
 			 * The reference is reset every time we change fingers, as the average
 			 * distance between 3 fingers can't be compared with the one between 2:
-			 * the scale and distance reached carry over. Otherwise it is the one
+			 * the `scale` and `deltaDistance` reached carry over. Otherwise it is the one
 			 * of the previous event, from the pinch start.
 			 * @important in case of 1 finger, distance will be 0
 			 */
@@ -64,47 +60,43 @@ export const scanPanEventToPinchEvent = (
 				!hasChangedFingers && acc
 					? acc.reference
 					: {
-							pointersAverageDistance: hasChangedFingers
-								? curr.pointersAverageDistance
-								: previousPointersAverageDistance,
+							distance: hasChangedFingers ? curr.distance : previousDistance,
 							scale: acc?.scale ?? 1,
-							distance: acc?.distance ?? 0,
+							deltaDistance: acc?.deltaDistance ?? 0,
 						};
 
 			/**
 			 * @important When finger is 1, distance is 0
 			 */
 			const scale =
-				reference.pointersAverageDistance === 0
+				reference.distance === 0
 					? reference.scale
-					: reference.scale *
-						(curr.pointersAverageDistance / reference.pointersAverageDistance);
+					: reference.scale * (curr.distance / reference.distance);
 
-			const distance =
-				reference.distance +
-				(curr.pointersAverageDistance - reference.pointersAverageDistance);
+			const deltaDistance =
+				reference.deltaDistance + (curr.distance - reference.distance);
 
-			const deltaDistance = hasChangedFingers
+			const stepDistance = hasChangedFingers
 				? 0
-				: curr.pointersAverageDistance - previousPointersAverageDistance;
+				: curr.distance - previousDistance;
 
 			/**
 			 * @important When finger is 1, distance is 0
 			 * Same when fingers change
 			 */
-			const deltaDistanceScale =
-				hasChangedFingers || previousPointersAverageDistance === 0
+			const stepScale =
+				hasChangedFingers || previousDistance === 0
 					? 1
-					: curr.pointersAverageDistance / previousPointersAverageDistance;
+					: curr.distance / previousDistance;
 
 			return {
 				...curr,
 				type,
 				reference,
 				scale,
-				distance,
 				deltaDistance,
-				deltaDistanceScale,
+				stepDistance,
+				stepScale,
 			};
 		}, undefined),
 		map(({ reference, ...rest }): PinchEvent => rest),

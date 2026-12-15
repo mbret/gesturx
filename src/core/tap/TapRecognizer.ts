@@ -50,15 +50,15 @@ export class TapRecognizer
 				);
 
 				/**
-				 * Collects the presses until `multiTapThreshold` after a release
-				 * that no press followed: a press still down is part of the taps.
+				 * Collects the presses until `interval` after a release that no
+				 * press followed: a press still down is part of the taps.
 				 */
 				const bufferPointerDowns =
-					(multiTapThreshold: number) => (stream: Observable<PointerEvent>) =>
+					(interval: number) => (stream: Observable<PointerEvent>) =>
 						stream.pipe(
 							buffer(
 								merge(this.pointerDown$, this.pointerUp$).pipe(
-									debounceTime(multiTapThreshold),
+									debounceTime(interval),
 									filter((event) => event.type === "pointerup"),
 								),
 							),
@@ -72,10 +72,9 @@ export class TapRecognizer
 					exhaustMap((initialPointerEvent) => {
 						const { options } = this.configSubject.getValue();
 						const maxTaps = options?.maxTaps ?? 1;
-						const multiTapThreshold =
-							options?.multiTapThreshold ?? (maxTaps > 1 ? 300 : 0);
+						const interval = options?.interval ?? (maxTaps > 1 ? 300 : 0);
 
-						const { maximumPressTime = 150, tolerance = 10 } = options ?? {};
+						const { maxPressTime = 150, tolerance = 10 } = options ?? {};
 
 						const pointerDowns$ = merge(
 							of(initialPointerEvent),
@@ -83,7 +82,7 @@ export class TapRecognizer
 						).pipe(shareLatest());
 
 						const pointerDownsBuffered$ = pointerDowns$.pipe(
-							bufferPointerDowns(multiTapThreshold),
+							bufferPointerDowns(interval),
 						);
 
 						/**
@@ -98,12 +97,12 @@ export class TapRecognizer
 						);
 
 						/**
-						 * Exit condition for `maximumPressTime`
+						 * Exit condition for `maxPressTime`
 						 */
 						const hasFingersPressedForTooLong$ = pointerDowns$.pipe(
 							takeWhenPressedTooLong({
 								pointerRecord$: this.pointerRecord$,
-								timeout: maximumPressTime,
+								timeout: maxPressTime,
 							}),
 						);
 

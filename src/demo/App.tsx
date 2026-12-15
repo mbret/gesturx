@@ -14,31 +14,31 @@ import { useRecognizable } from "./useRecognizable.ts";
 
 export type Settings = {
 	maxTaps: number;
-	holdNumInputs: number;
-	holdPosThreshold: number;
+	holdFingers: number;
+	holdThreshold: number;
 	holdDelay: number;
-	panNumInputs: number;
-	panPosThreshold: number;
+	panFingers: number;
+	panThreshold: number;
 	panDelay: number;
 	panDirection: Direction;
-	pinchPosThreshold: number;
-	rotateNumInputs: number;
-	rotatePosThreshold: number;
+	pinchThreshold: number;
+	rotateFingers: number;
+	rotateThreshold: number;
 };
 
 function App() {
 	const [settings, setSettings] = useState<Settings>({
 		maxTaps: 3,
-		holdNumInputs: 1,
-		holdPosThreshold: 0,
+		holdFingers: 1,
+		holdThreshold: 0,
 		holdDelay: 500,
 		panDelay: 0,
-		panNumInputs: 1,
-		panPosThreshold: 15,
+		panFingers: 1,
+		panThreshold: 15,
 		panDirection: "all",
-		pinchPosThreshold: 15,
-		rotateNumInputs: 2,
-		rotatePosThreshold: 15,
+		pinchThreshold: 15,
+		rotateFingers: 2,
+		rotateThreshold: 15,
 	});
 	const { recognizable, containerRef } = useRecognizable();
 

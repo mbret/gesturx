@@ -91,32 +91,32 @@ describe("PinchRecognizer with a wheel", () => {
 		vi.advanceTimersByTime(PAUSE);
 
 		expect(events).toMatchObject([
-			{ type: "pinchStart", scale: 1, deltaDistanceScale: 1 },
+			{ type: "pinchStart", scale: 1, stepScale: 1 },
 			{
 				type: "pinchMove",
 				scale: expect.closeTo(scaleOf(-10)),
-				deltaDistanceScale: expect.closeTo(scaleOf(-10)),
+				stepScale: expect.closeTo(scaleOf(-10)),
 			},
 			{
 				type: "pinchMove",
 				scale: expect.closeTo(scaleOf(-20)),
-				deltaDistanceScale: expect.closeTo(scaleOf(-10)),
+				stepScale: expect.closeTo(scaleOf(-10)),
 			},
 			{
 				type: "pinchMove",
 				scale: expect.closeTo(scaleOf(-15)),
-				deltaDistanceScale: expect.closeTo(scaleOf(5)),
+				stepScale: expect.closeTo(scaleOf(5)),
 			},
 			// it ends where it got to
 			{
 				type: "pinchEnd",
 				scale: expect.closeTo(scaleOf(-15)),
-				deltaDistanceScale: 1,
+				stepScale: 1,
 			},
 		]);
 	});
 
-	it("compounds deltaDistanceScale into the scale", () => {
+	it("compounds stepScale into the scale", () => {
 		const recognizer = new PinchRecognizer({ container });
 		const { values: events } = record(recognizer.events$);
 
@@ -124,7 +124,7 @@ describe("PinchRecognizer with a wheel", () => {
 		vi.advanceTimersByTime(PAUSE);
 
 		const compounded = events.reduce(
-			(value, { deltaDistanceScale }) => value * deltaDistanceScale,
+			(value, { stepScale }) => value * stepScale,
 			1,
 		);
 
@@ -177,8 +177,8 @@ describe("PinchRecognizer with a wheel", () => {
 				center: cursor,
 				distance: 0,
 				deltaDistance: 0,
-				pointersAverageDistance: 0,
-				pointersAngle: 0,
+				stepDistance: 0,
+				rotation: 0,
 			});
 		}
 	});
@@ -212,7 +212,7 @@ describe("PinchRecognizer with a wheel", () => {
 			event: latest,
 			center: { x: 60, y: 50 },
 			deltaX: 10,
-			delay: 10 + PAUSE,
+			deltaTime: 10 + PAUSE,
 			velocityX: 0,
 			velocityY: 0,
 			overallVelocityX: 10 / (10 + PAUSE),
@@ -432,7 +432,7 @@ describe("PinchRecognizer with a wheel", () => {
 				{
 					type: "pinchEnd",
 					scale: expect.closeTo(scaleOf(-20)),
-					deltaDistanceScale: 1,
+					stepScale: 1,
 					velocityX: 0,
 					velocityY: 0,
 				},

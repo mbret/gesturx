@@ -255,7 +255,7 @@ describe.each<
 		2,
 	],
 ])("a %s that failWith stops", (_, create, fingers) => {
-	it("ends with the delay since its start event", async () => {
+	it("ends with the deltaTime since its start event", async () => {
 		const running$ = new BehaviorSubject(false);
 		const recognizer = create([{ running$ }]);
 		const stopped = { after: 0, before: 0 };
@@ -293,10 +293,10 @@ describe.each<
 
 		if (!end) return;
 
-		expect(end.delay).toBeGreaterThanOrEqual(stopped.after - end.startTime);
-		expect(end.delay).toBeLessThanOrEqual(stopped.before - end.startTime);
-		expect(end.overallVelocityX).toBeCloseTo(end.deltaX / end.delay);
-		expect(end.overallVelocityY).toBeCloseTo(end.deltaY / end.delay);
+		expect(end.deltaTime).toBeGreaterThanOrEqual(stopped.after - end.startTime);
+		expect(end.deltaTime).toBeLessThanOrEqual(stopped.before - end.startTime);
+		expect(end.overallVelocityX).toBeCloseTo(end.deltaX / end.deltaTime);
+		expect(end.overallVelocityY).toBeCloseTo(end.deltaY / end.deltaTime);
 	});
 });
 

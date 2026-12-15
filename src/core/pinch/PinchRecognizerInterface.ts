@@ -10,36 +10,40 @@ import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 export interface PinchEvent extends RecognizerEvent<PointerEvent | WheelEvent> {
 	type: "pinchStart" | "pinchMove" | "pinchEnd";
 	/**
-	 * Scale since the pinch started: the product of `deltaDistanceScale`. From
+	 * Scale since the pinch started: the product of `stepScale`. From
 	 * fingers, the average distance between them divided by the one at the
 	 * start. A finger touching or lifting doesn't change it.
 	 */
 	scale: number;
 	/**
-	 * Change in the average distance between the fingers since the pinch
-	 * started, in px. A finger touching or lifting doesn't change it. It is 0
+	 * The change of `distance` since the pinch started, in px: the sum of
+	 * `stepDistance`. A finger touching or lifting doesn't change it. It is 0
 	 * for a pinch from a wheel.
-	 */
-	distance: number;
-	/**
-	 * Change in the average distance between the fingers since the previous
-	 * event, in px. It is 0 for a pinch from a wheel.
 	 */
 	deltaDistance: number;
 	/**
-	 * Change in scale since the previous event. At a `pinchMove` from a wheel,
-	 * it is `Math.exp(-deltaY / 100)` of its `WheelEvent`, with `deltaY` in px.
-	 * It is 1 at `pinchStart` and `pinchEnd`.
+	 * The change of `distance` since the previous event, in px. It is 0 when
+	 * a finger touches or lifts, and for a pinch from a wheel.
 	 */
-	deltaDistanceScale: number;
+	stepDistance: number;
+	/**
+	 * The change of `scale` since the previous event: `scale` is their
+	 * product. At a `pinchMove` from a wheel, it is `Math.exp(-deltaY / 100)`
+	 * of its `WheelEvent`, with `deltaY` in px. It is 1 at `pinchStart` and
+	 * `pinchEnd`, and when a finger touches or lifts.
+	 */
+	stepScale: number;
 }
 
 export interface PinchRecognizerOptions {
 	/**
-	 * The distance that a finger moves before the pinch starts, in px. A
-	 * pinch from a wheel starts at its first event.
+	 * The distance that a finger moves before the pinch starts, in px. At 0,
+	 * the pinch starts when the second finger touches. A pinch from a wheel
+	 * starts at its first event.
+	 *
+	 * @default 0
 	 */
-	posThreshold?: number;
+	threshold?: number;
 	/**
 	 * Whether a `wheel` event with `ctrlKey` on the container pinches, as a
 	 * trackpad pinch sends, and a mouse wheel with the Ctrl key. The

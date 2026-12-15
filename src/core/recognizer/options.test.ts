@@ -122,7 +122,7 @@ const doubleTap = async () => {
 	await tap();
 	await waitFor(10);
 	await tap();
-	// the default multiTapThreshold of maxTaps 2 is 300 ms
+	// the default interval of maxTaps 2 is 300 ms
 	await waitFor(350);
 };
 
@@ -154,25 +154,25 @@ const recognizers: [string, AnyRecognizer, object, string[], () => unknown][] =
 			"PanRecognizer",
 			PanRecognizer,
 			{},
-			["posThreshold", "numInputs", "delay", "direction"],
+			["threshold", "fingers", "delay", "direction"],
 			() => drag([10, 40]),
 		],
 		[
 			"RotateRecognizer",
 			RotateRecognizer,
 			{},
-			["posThreshold", "numInputs"],
+			["threshold", "fingers"],
 			async () => {
 				await drag([10, 40]);
 				await turn([0, 5, 30, 60]);
 			},
 		],
-		["PinchRecognizer", PinchRecognizer, {}, ["posThreshold"], spread],
+		["PinchRecognizer", PinchRecognizer, {}, ["threshold"], spread],
 		[
 			"HoldRecognizer with delay 0",
 			HoldRecognizer,
 			{ delay: 0 },
-			["numInputs", "posThreshold"],
+			["fingers", "threshold"],
 			press,
 		],
 		// a delay of 0 makes two holds, a delay longer than the long press none
@@ -181,21 +181,21 @@ const recognizers: [string, AnyRecognizer, object, string[], () => unknown][] =
 			"TapRecognizer",
 			TapRecognizer,
 			{},
-			["maxTaps", "maximumPressTime", "tolerance"],
+			["maxTaps", "maxPressTime", "tolerance"],
 			tapThenSlide,
 		],
 		[
 			"TapRecognizer with maxTaps 2",
 			TapRecognizer,
 			{ maxTaps: 2 },
-			["multiTapThreshold"],
+			["interval"],
 			doubleTap,
 		],
 		[
 			"SwipeRecognizer",
 			SwipeRecognizer,
 			{},
-			["escapeVelocity", "direction"],
+			["minVelocity", "direction"],
 			swipe,
 		],
 	];
@@ -256,7 +256,7 @@ describe("update()", () => {
 	it("keeps the options it doesn't mention", async () => {
 		const recognizer = new PanRecognizer({
 			container,
-			options: { numInputs: 2 },
+			options: { fingers: 2 },
 		});
 
 		recognizer.update({ options: { delay: 0 } });
@@ -268,17 +268,17 @@ describe("update()", () => {
 	});
 
 	it.each<[string, AnyRecognizer, object, () => unknown]>([
-		["PanRecognizer", PanRecognizer, { numInputs: 2 }, () => drag([10, 40])],
+		["PanRecognizer", PanRecognizer, { fingers: 2 }, () => drag([10, 40])],
 		[
 			"RotateRecognizer",
 			RotateRecognizer,
-			{ numInputs: 3 },
+			{ fingers: 3 },
 			() => turn([0, 5, 30, 60]),
 		],
-		["PinchRecognizer", PinchRecognizer, { posThreshold: 1000 }, spread],
+		["PinchRecognizer", PinchRecognizer, { threshold: 1000 }, spread],
 		["HoldRecognizer", HoldRecognizer, { delay: 0 }, press],
 		["TapRecognizer", TapRecognizer, { maxTaps: 2 }, doubleTap],
-		["SwipeRecognizer", SwipeRecognizer, { escapeVelocity: 1000 }, swipe],
+		["SwipeRecognizer", SwipeRecognizer, { minVelocity: 1000 }, swipe],
 	])(
 		"keeps the options of a %s when passed options: undefined",
 		async (_, Recognizer, options, gesture) => {

@@ -9,9 +9,9 @@ type PointersUpdate = PointerRecord & { pointers: PointerEvent[] };
 /**
  * The start, moves and end of the gesture that begins with the latest update
  * of `update$`, which `update$` replays. The gesture ends when fewer than
- * `numInputs` fingers stay pressed, or when `end$` emits.
+ * `fingers` fingers stay pressed, or when `end$` emits.
  *
- * The gesture starts `delay` ms after a finger moves `posThreshold` from where
+ * The gesture starts `delay` ms after a finger moves `threshold` from where
  * it was at the first update, or from where it pressed after. At `delay` 0, it
  * starts in the update that passes the threshold. Else a timer starts it, and
  * so does an update at or after `delay`, before that update: a browser can
@@ -26,13 +26,13 @@ export const followPan = (
 	update$: Observable<PointersUpdate>,
 	end$: Observable<unknown>,
 	{
-		numInputs,
-		posThreshold,
+		fingers,
+		threshold,
 		delay,
 		direction,
 	}: {
-		numInputs: number;
-		posThreshold: number;
+		fingers: number;
+		threshold: number;
 		delay: number;
 		direction: Direction;
 	},
@@ -104,7 +104,7 @@ export const followPan = (
 
 				latest = update;
 
-				if (pointers.length < numInputs) {
+				if (pointers.length < fingers) {
 					end(update);
 				} else if (started) {
 					emit("move", update);
@@ -114,7 +114,7 @@ export const followPan = (
 					if (
 						origin &&
 						kind !== "release" &&
-						calculateAxisDistance(origin, event) >= posThreshold
+						calculateAxisDistance(origin, event) >= threshold
 					) {
 						const moved = directionOf(event.x - origin.x, event.y - origin.y);
 

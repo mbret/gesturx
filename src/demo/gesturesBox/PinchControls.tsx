@@ -20,7 +20,7 @@ export const PinchControls = ({
 	setSettings: (stateUpdate: (state: Settings) => Settings) => void;
 }) => {
 	const [event, setEvent] = useState<PinchEvent | undefined>(undefined);
-	const { pinchPosThreshold } = settings;
+	const { pinchThreshold } = settings;
 	const pinchRecognizer = recognizable.recognizers.find(
 		(recognizer): recognizer is PinchRecognizer =>
 			recognizer instanceof PinchRecognizer,
@@ -32,10 +32,10 @@ export const PinchControls = ({
 	useEffect(() => {
 		pinchRecognizer?.update({
 			options: {
-				posThreshold: pinchPosThreshold,
+				threshold: pinchThreshold,
 			},
 		});
-	}, [pinchRecognizer, pinchPosThreshold]);
+	}, [pinchRecognizer, pinchThreshold]);
 
 	useEffect(() => {
 		const sub = recognizable.events$.subscribe(({ event }) => {
@@ -61,18 +61,21 @@ export const PinchControls = ({
 		<ControlBox>
 			<Text fontSize="xs">scale: ×{(event?.scale ?? 1).toFixed(2)}</Text>
 			<Text fontSize="xs">
-				deltaDistanceScale: ×{(event?.deltaDistanceScale ?? 1).toFixed(3)}
+				stepScale: ×{(event?.stepScale ?? 1).toFixed(3)}
 			</Text>
-			<Text fontSize="xs">distance {(event?.distance ?? 0).toFixed(0)}px</Text>
-			<Field label="posThreshold (px)" mt={1}>
+			<Text fontSize="xs">distance: {(event?.distance ?? 0).toFixed(0)}px</Text>
+			<Text fontSize="xs">
+				deltaDistance: {(event?.deltaDistance ?? 0).toFixed(0)}px
+			</Text>
+			<Field label="threshold (px)" mt={1}>
 				<NumberInputRoot
-					defaultValue={settings.pinchPosThreshold.toString()}
+					defaultValue={settings.pinchThreshold.toString()}
 					min={0}
 					max={9999}
 					onValueChange={(e) => {
 						setSettings((state) => ({
 							...state,
-							pinchPosThreshold: Number.parseInt(e.value, 10),
+							pinchThreshold: Number.parseInt(e.value, 10),
 						}));
 					}}
 				>

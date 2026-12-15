@@ -184,7 +184,7 @@ export type RotateOptions = Fingers & {
 	 * The angle that the fingers turn around their center, in degrees. A
 	 * positive angle is clockwise.
 	 */
-	angle: number;
+	rotation: number;
 	/**
 	 * The time of the move, in ms.
 	 *
@@ -248,8 +248,8 @@ export interface Gestures {
 	 */
 	pinch(element: Element, options: PinchOptions): Promise<void>;
 	/**
-	 * The fingers press around `at`, turn around it by `angle` degrees, stop
-	 * for 50 ms, and lift.
+	 * The fingers press around `at`, turn around it by `rotation` degrees,
+	 * stop for 50 ms, and lift.
 	 */
 	rotate(element: Element, options: RotateOptions): Promise<void>;
 	/**
@@ -481,16 +481,16 @@ export const setupGestures = ({
 		},
 
 		rotate: async (element, options) => {
-			const { at = centerOf(element), angle, duration } = options;
+			const { at = centerOf(element), rotation, duration } = options;
 			const fingers = fingersOf(options, 2);
 
 			await moveInSteps(
 				element,
 				{
-					path: (progress) => fingersAround(at, fingers, angle * progress),
+					path: (progress) => fingersAround(at, fingers, rotation * progress),
 					duration,
 				},
-				Math.ceil(Math.abs(angle) / MAX_STEP_ANGLE),
+				Math.ceil(Math.abs(rotation) / MAX_STEP_ANGLE),
 			);
 		},
 
