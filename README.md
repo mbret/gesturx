@@ -632,14 +632,16 @@ To make a gesture of your own, extend `Recognizer`. The base class follows a ges
 
 The base class gives you protected members:
 
-- `pan$`: that gesture, as `RecognizerEvent`s with a `type` of `start`, `move` or `end`. `panStart$`, `panMove$` and `panEnd$` have the events of one type each, without `type`. They apply `failWith` as [failWith](#failwith) says: a gesture doesn't start while a source runs, and a source that starts during a gesture ends it with an `end` event.
-- `pointerEvent$`: each press in the container that `pointerTypes` and `buttons` accept, then the events of its pointer until the release of its button, also outside the container. It ignores `failWith`.
-- `pointerOff$`: the releases in `pointerEvent$`. A release is a `pointerup`, a `pointercancel`, a `contextmenu` whose default the page doesn't prevent, or a mouse or pen `pointermove` without the button of the press.
+- `pan$`: that gesture, as `RecognizerEvent`s with a `type` of `start`, `move` or `end`. `panStart$`, `panMove$` and `panEnd$` have the events of one type each, without `type`. They apply `failWith` as [failWith](#failwith) says. A gesture doesn't start while a source runs, and a source that starts during a gesture ends it with an `end` event.
+- `pointerEvent$`: the events of each pointer that `pointerTypes` and `buttons` accept. It starts at a press in the container, and ends at the release of its button, also outside the container. It ignores `failWith`.
+- `pointerOff$`: the releases in `pointerEvent$`. A release is a `pointerup` or a `pointercancel`. It is also a `contextmenu` whose default the page doesn't prevent, or a mouse or pen `pointermove` without the button of the press.
 - `pointerDown$`: the presses in `pointerEvent$`. A press is a `pointerdown`, or a mouse or pen `pointermove` that presses a button while another button stays pressed.
 - `pointerMove$`, `pointerUp$` and `pointerCancel$`: the events of `pointerEvent$` with that type. `pointerMove$` leaves out the presses and the releases.
-- `pointerRecord$`: the events of `pointerEvent$`, each in a `PointerRecord` with its `kind`: `"press"` for a press, `"release"` for a release, and `"move"` for the other events. `missedRelease` is `true` for the first move after a `pointerup` that the page didn't receive, as [Missed release](#missed-release) says. The kind comes from the button of the press of this recognizer. So two recognizers can see one event as different kinds.
+- `pointerRecord$`: the events of `pointerEvent$`, each in a `PointerRecord` with its `kind`. The kind is `"press"` for a press, `"release"` for a release, and `"move"` for the other events. `missedRelease` is `true` for the first move after a `pointerup` that the page didn't receive, as [Missed release](#missed-release) says. The kind comes from the button of the press of this recognizer. So two recognizers can see one event as different kinds.
 - `failWithActive$`: `true` while one of the `failWith` sources runs. For a gesture built on `pointerEvent$`, as a tap, drop your events while it is `true`. `pan$` applies `failWith` already.
-- `reportFingers(isEnd)`: an operator for your `events$` that reports in `running$` that a gesture runs, and in `state$` the fingers of its events, until an event for which `isEnd` returns `true`. It shares the events. Without it, `state$` stays 0 and `running$` stays `false`, so the recognizer blocks no other recognizer.
+- `configSubject`: a `BehaviorSubject` of the config. Read an option that the gesture settings don't hold with `this.configSubject.getValue().options`, as `SwipeRecognizer` reads `minVelocity` at each start of its gesture. Change the config with `update()` only.
+- `container$`: the container each time it changes, and `null` while the recognizer is detached. `pan$` ends its gesture before it emits. Switch on it to reset the state of your gesture.
+- `reportFingers(isEnd)`: an operator for your `events$`. It reports in `running$` that a gesture runs, and in `state$` the fingers of its events. It stops at the event for which `isEnd` returns `true`. It shares the events. Without it, `state$` stays 0 and `running$` stays `false`, so the recognizer blocks no other recognizer.
 
 The events of `pan$`, and the events that `reportFingers` shares, hold back an `update()` from their handlers, as [Updating a recognizer](#updating-a-recognizer) says. An `update()` from a handler of other events, as from `pointerEvent$` alone, applies at once.
 
@@ -699,7 +701,7 @@ drag.events$.subscribe(({ type, deltaX, deltaY }) => {
 });
 ```
 
-A `Recognizable` accepts a custom recognizer like the others. For a complete example, read [`SwipeRecognizer`](https://github.com/mbret/gesturx/blob/main/src/core/swipe/SwipeRecognizer.ts).
+A `Recognizable` accepts a custom recognizer like the others. For a complete example, read [`SwipeRecognizer`](https://github.com/mbret/gesturx/blob/5d4905b79797c53de637f164950bbb66fa17a8e0/src/core/swipe/SwipeRecognizer.ts).
 
 ## Testing your gestures
 
