@@ -44,6 +44,9 @@ describe("gesturx", () => {
 			"escapeVelocity",
 		);
 		expectTypeOf<gesturx.TapRecognizerOptions>().toHaveProperty("maxTaps");
+		expectTypeOf<gesturx.Direction>().toEqualTypeOf<
+			"all" | "horizontal" | "vertical"
+		>();
 		expectTypeOf<gesturx.RecognizerEvent>().toHaveProperty("pointers");
 		expectTypeOf<gesturx.RecognizableState>().toHaveProperty("fingers");
 	});

@@ -17,6 +17,7 @@ import {
 import { isPointerOffEvent, trackPointers } from "../utils/events.ts";
 import { shareLatest } from "../utils/operators.ts";
 import { omitUnset } from "../utils/utils.ts";
+import type { Direction } from "./direction.ts";
 import { followPan } from "./followPan.ts";
 import { filterPointerOff } from "./operators.ts";
 import type { RecognizerEvent } from "./RecognizerEvent.ts";
@@ -24,7 +25,7 @@ import { scanToRecognizerEvent } from "./scanToRecognizerEvent.ts";
 import { scheduleUpdate, shareDelivered } from "./updates.ts";
 import { getPointerEvents } from "./utils.ts";
 
-export type { RecognizerEvent };
+export type { Direction, RecognizerEvent };
 
 type PanConfig = {
 	posThreshold?: number;
@@ -34,12 +35,21 @@ type PanConfig = {
 	 * Default to 1
 	 */
 	numInputs?: number;
+	/**
+	 * The direction in which a finger must pass `posThreshold` to start the
+	 * gesture. If a finger passes it along the other axis first, the gesture
+	 * doesn't start until fewer than `numInputs` fingers stay pressed.
+	 *
+	 * @default "all"
+	 */
+	direction?: Direction;
 };
 
 const panSettingsOf = (panConfig: PanConfig = {}) => ({
 	numInputs: Math.max(1, panConfig.numInputs ?? 1),
 	posThreshold: Math.max(0, panConfig.posThreshold ?? 0),
 	delay: Math.max(0, panConfig.delay ?? 0),
+	direction: panConfig.direction ?? "all",
 });
 
 export interface FailWith {

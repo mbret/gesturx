@@ -1,13 +1,16 @@
 import { filter, type Observable } from "rxjs";
+import { type Direction, directionOf } from "../recognizer/direction.ts";
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 
 export const isRecognizedAsSwipe =
-	(escapeVelocity: number) => (stream: Observable<RecognizerEvent>) =>
+	(escapeVelocity: number, direction: Direction) =>
+	(stream: Observable<RecognizerEvent>) =>
 		stream.pipe(
-			filter((event) => {
-				return (
-					Math.abs(event.velocityX) >= escapeVelocity ||
-					Math.abs(event.velocityY) >= escapeVelocity
-				);
-			}),
+			filter(
+				({ velocityX, velocityY }) =>
+					Math.max(Math.abs(velocityX), Math.abs(velocityY)) >=
+						escapeVelocity &&
+					(direction === "all" ||
+						directionOf(velocityX, velocityY) === direction),
+			),
 		);

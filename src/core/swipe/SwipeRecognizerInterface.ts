@@ -1,4 +1,5 @@
 import type { Observable } from "rxjs";
+import type { Direction } from "../recognizer/direction.ts";
 import type { Recognizer, RecognizerConfig } from "../recognizer/Recognizer.ts";
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 
@@ -23,6 +24,15 @@ export interface SwipeRecognizerOptions {
 	 * @default 0.9
 	 */
 	escapeVelocity?: number;
+	/**
+	 * The direction of the swipes to recognize. With `"horizontal"`, the finger
+	 * must also lift faster on the x axis than on the y axis, so `angle` is
+	 * less than 45 degrees from the x axis. `"vertical"` does the same on the
+	 * y axis. A finger without speed swipes in no direction but `"all"`.
+	 *
+	 * @default "all"
+	 */
+	direction?: Direction;
 }
 
 export interface SwipeRecognizerInterface

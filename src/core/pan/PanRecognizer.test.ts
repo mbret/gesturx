@@ -1,4 +1,4 @@
-import { BehaviorSubject } from "rxjs";
+import { BehaviorSubject, map, merge } from "rxjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createContainer,
@@ -10,7 +10,11 @@ import {
 } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { type Point, sendPointer } from "../testing/index.ts";
-import { type PanEvent, PanRecognizer } from "./PanRecognizer.ts";
+import {
+	type PanEvent,
+	PanRecognizer,
+	type PanRecognizerOptions,
+} from "./PanRecognizer.ts";
 
 const mouse = { pointerType: "mouse" } as const;
 
@@ -337,6 +341,235 @@ describe("PanRecognizer", () => {
 			);
 
 			expect(events).toEqual([]);
+		});
+	});
+
+	describe("with a direction", () => {
+		const typesFor = async (options: PanRecognizerOptions, points: Point[]) => {
+			const recognizer = new PanRecognizer({ container, options });
+			const events = await eventsFor(recognizer.events$, () => drag(points));
+
+			return events.map(({ type }) => type);
+		};
+
+		it.each([
+			["horizontal" as const, { x: 16, y: 10 }, { x: 40, y: 10 }],
+			["vertical" as const, { x: 10, y: 16 }, { x: 10, y: 40 }],
+		])(
+			"%s, starts on a press that passes posThreshold on its axis first",
+			async (direction, first, then) => {
+				expect(
+					await typesFor({ direction }, [{ x: 0, y: 0 }, first, then]),
+				).toEqual(["panStart", "panMove", "panEnd"]);
+			},
+		);
+
+		it.each([
+			["horizontal" as const, { x: 10, y: 16 }, { x: 80, y: 16 }],
+			["vertical" as const, { x: 16, y: 10 }, { x: 16, y: 80 }],
+		])(
+			"%s, ignores a press that passes posThreshold on the other axis first",
+			async (direction, first, then) => {
+				// it then moves far on its axis, too late
+				expect(
+					await typesFor({ direction }, [{ x: 0, y: 0 }, first, then]),
+				).toEqual([]);
+			},
+		);
+
+		it.each([
+			["horizontal" as const, ["panStart", "panMove", "panEnd"]],
+			["vertical" as const, []],
+		])(
+			"%s, counts the axis on which the finger moved farther, if it passes posThreshold on both in one move",
+			async (direction, types) => {
+				expect(
+					await typesFor({ direction }, [
+						{ x: 0, y: 0 },
+						{ x: 30, y: 20 },
+						{ x: 60, y: 20 },
+					]),
+				).toEqual(types);
+			},
+		);
+
+		it("waits for the next move if the finger moved as far on both axes", async () => {
+			const recognizer = new PanRecognizer({
+				container,
+				options: { direction: "horizontal" },
+			});
+			const events = await eventsFor(recognizer.events$, () =>
+				drag([
+					{ x: 0, y: 0 },
+					{ x: 20, y: 20 },
+					{ x: 40, y: 25 },
+					{ x: 60, y: 25 },
+				]),
+			);
+
+			expect(events).toMatchObject([
+				{ type: "panStart", center: { x: 40, y: 25 } },
+				{ type: "panMove", deltaX: 20 },
+				{ type: "panEnd" },
+			]);
+		});
+
+		it("ignores the press until the fingers lift", async () => {
+			const recognizer = new PanRecognizer({
+				container,
+				options: { direction: "horizontal" },
+			});
+			const events = await eventsFor(recognizer.events$, async () => {
+				sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
+				await waitFor(5);
+				sendPointer(
+					container,
+					"pointermove",
+					{ x: 0, y: 20 },
+					{ pointerId: 1 },
+				);
+				await waitFor(5);
+				// a second finger that moves along the x axis doesn't start it either
+				sendPointer(
+					container,
+					"pointerdown",
+					{ x: 100, y: 0 },
+					{ pointerId: 2 },
+				);
+				await waitFor(5);
+				sendPointer(
+					container,
+					"pointermove",
+					{ x: 150, y: 0 },
+					{ pointerId: 2 },
+				);
+				await waitFor(5);
+				sendPointer(container, "pointerup", { x: 0, y: 20 }, { pointerId: 1 });
+				await waitFor(5);
+				sendPointer(
+					container,
+					"pointermove",
+					{ x: 200, y: 0 },
+					{ pointerId: 2 },
+				);
+				await waitFor(5);
+				sendPointer(container, "pointerup", { x: 200, y: 0 }, { pointerId: 2 });
+				await waitFor(5);
+				await drag(along(0, 50));
+			});
+
+			// only the drag after the fingers lifted
+			expect(events.map(({ type }) => type)).toEqual(["panStart", "panEnd"]);
+		});
+
+		it("doesn't start its delay for a press that moves along the other axis first", async () => {
+			const recognizer = new PanRecognizer({
+				container,
+				options: { direction: "horizontal", delay: 20 },
+			});
+			const events = await eventsFor(recognizer.events$, async () => {
+				sendPointer(container, "pointerdown", { x: 0, y: 0 });
+				await waitFor(5);
+				sendPointer(container, "pointermove", { x: 0, y: 20 });
+				await waitFor(5);
+				sendPointer(container, "pointermove", { x: 80, y: 20 });
+				await waitFor(60);
+				sendPointer(container, "pointermove", { x: 100, y: 20 });
+				await waitFor(5);
+				sendPointer(container, "pointerup", { x: 100, y: 20 });
+			});
+
+			expect(events).toEqual([]);
+		});
+
+		it("starts at the first move along its axis with posThreshold 0, not at the press", () => {
+			const recognizer = new PanRecognizer({
+				container,
+				options: { direction: "horizontal", posThreshold: 0 },
+			});
+			const events: PanEvent[] = [];
+			const subscription = recognizer.events$.subscribe((event) =>
+				events.push(event),
+			);
+
+			sendPointer(container, "pointerdown", { x: 100, y: 0 });
+			expect(events).toEqual([]);
+			sendPointer(container, "pointermove", { x: 101, y: 0 });
+			sendPointer(container, "pointerup", { x: 101, y: 0 });
+			subscription.unsubscribe();
+
+			expect(events).toMatchObject([
+				{ type: "panStart", center: { x: 101 } },
+				{ type: "panEnd" },
+			]);
+		});
+
+		it("follows both axes once it started", async () => {
+			const recognizer = new PanRecognizer({
+				container,
+				options: { direction: "horizontal" },
+			});
+			const events = await eventsFor(recognizer.events$, () =>
+				drag([
+					{ x: 0, y: 0 },
+					{ x: 20, y: 0 },
+					{ x: 20, y: 50 },
+				]),
+			);
+
+			expect(events).toMatchObject([
+				{ type: "panStart" },
+				{ type: "panMove", deltaX: 0, deltaY: 50 },
+				{ type: "panEnd", deltaX: 0, deltaY: 50 },
+			]);
+		});
+
+		it("can be set with update()", async () => {
+			const recognizer = new PanRecognizer({ container });
+			recognizer.update({ options: { direction: "vertical" } });
+			const events = await eventsFor(recognizer.events$, () =>
+				drag(along(0, 50, 100)),
+			);
+
+			expect(events).toEqual([]);
+		});
+
+		it("starts one of a horizontal and a vertical pan on the same element", async () => {
+			const horizontal = new PanRecognizer({
+				container,
+				options: { direction: "horizontal" },
+			});
+			const vertical = new PanRecognizer({
+				container,
+				options: { direction: "vertical" },
+			});
+			const events = await eventsFor(
+				merge(
+					horizontal.events$.pipe(map(({ type }) => `horizontal ${type}`)),
+					vertical.events$.pipe(map(({ type }) => `vertical ${type}`)),
+				),
+				async () => {
+					await drag([
+						{ x: 0, y: 0 },
+						{ x: 20, y: 5 },
+						{ x: 40, y: 60 },
+					]);
+					await drag([
+						{ x: 0, y: 0 },
+						{ x: 5, y: 20 },
+						{ x: 60, y: 40 },
+					]);
+				},
+			);
+
+			expect(events).toEqual([
+				"horizontal panStart",
+				"horizontal panMove",
+				"horizontal panEnd",
+				"vertical panStart",
+				"vertical panMove",
+				"vertical panEnd",
+			]);
 		});
 	});
 

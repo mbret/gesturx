@@ -35,13 +35,13 @@ export class SwipeRecognizer
 					withLatestFrom(this.failWithActive$),
 					filter(([, failWithActive]) => !failWithActive),
 					switchMap(() => {
-						const { escapeVelocity = 0.9 } =
+						const { escapeVelocity = 0.9, direction = "all" } =
 							this.configSubject.getValue().options ?? {};
 
 						return this.panEnd$.pipe(
 							// numInputs is 1, so only a container update, null included, ends the pan with a finger still pressed
 							filter((event) => !event.pointers.length),
-							isRecognizedAsSwipe(escapeVelocity),
+							isRecognizedAsSwipe(escapeVelocity, direction),
 							map((event) => ({
 								...event,
 								type: "swipe" as const,

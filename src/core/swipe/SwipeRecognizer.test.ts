@@ -9,8 +9,12 @@ import {
 } from "rxjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createContainer, eventsFor } from "../../tests/utils.ts";
-import { sendPointer } from "../testing/index.ts";
-import { type SwipeEvent, SwipeRecognizer } from "./SwipeRecognizer.ts";
+import { type Point, sendPointer } from "../testing/index.ts";
+import {
+	type SwipeEvent,
+	SwipeRecognizer,
+	type SwipeRecognizerOptions,
+} from "./SwipeRecognizer.ts";
 
 const mouse = { pointerType: "mouse" } as const;
 
@@ -386,4 +390,74 @@ describe("SwipeRecognizer with the speed at the release", () => {
 			expect(swipes).toHaveLength(count);
 		},
 	);
+});
+
+describe("SwipeRecognizer with a direction", () => {
+	/**
+	 * The swipes of a finger that presses at 0, 0, moves by `step` three times,
+	 * 16 ms apart, and lifts at the last move, on a fake `Date`.
+	 */
+	const swipesFor = (options: SwipeRecognizerOptions, step: Point) => {
+		const container = createContainer();
+		const recognizer = new SwipeRecognizer({ container, options });
+		const swipes: SwipeEvent[] = [];
+		const subscription = recognizer.events$.subscribe((event) =>
+			swipes.push(event),
+		);
+
+		// the speed comes from Date.now()
+		vi.useFakeTimers({ toFake: ["Date"] });
+
+		try {
+			sendPointer(container, "pointerdown", { x: 0, y: 0 });
+
+			for (const n of [1, 2, 3]) {
+				vi.advanceTimersByTime(16);
+				sendPointer(container, "pointermove", { x: step.x * n, y: step.y * n });
+			}
+
+			sendPointer(container, "pointerup", { x: step.x * 3, y: step.y * 3 });
+		} finally {
+			vi.useRealTimers();
+			subscription.unsubscribe();
+		}
+
+		return swipes;
+	};
+
+	it.each([
+		// 3 px/ms to the right
+		["horizontal" as const, { x: 48, y: 0 }, 1],
+		["vertical" as const, { x: 48, y: 0 }, 0],
+		// 3 px/ms down: a fast vertical flick
+		["horizontal" as const, { x: 0, y: 48 }, 0],
+		["vertical" as const, { x: 0, y: 48 }, 1],
+		// faster on the x axis, to the left and down
+		["horizontal" as const, { x: -48, y: 32 }, 1],
+		["vertical" as const, { x: -48, y: 32 }, 0],
+		// faster on the y axis, though 2 px/ms on the x axis passes escapeVelocity
+		["horizontal" as const, { x: 32, y: -48 }, 0],
+		["vertical" as const, { x: 32, y: -48 }, 1],
+		// as fast on both axes
+		["horizontal" as const, { x: 32, y: 32 }, 0],
+		["vertical" as const, { x: 32, y: 32 }, 0],
+		["all" as const, { x: 32, y: 32 }, 1],
+	])(
+		"%s, at a move of %o each 16 ms, gives %i swipe",
+		(direction, step, count) => {
+			expect(swipesFor({ direction }, step)).toHaveLength(count);
+		},
+	);
+
+	it("gives the angle of the speed", () => {
+		const [swipe] = swipesFor({ direction: "horizontal" }, { x: -48, y: 32 });
+
+		expect(swipe?.angle).toBeCloseTo((Math.atan2(2, -3) * 180) / Math.PI);
+	});
+
+	it("doesn't swipe without speed, even with an escapeVelocity of 0", () => {
+		expect(
+			swipesFor({ direction: "horizontal", escapeVelocity: 0 }, { x: 0, y: 0 }),
+		).toEqual([]);
+	});
 });

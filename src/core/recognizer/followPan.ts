@@ -1,6 +1,7 @@
 import { Observable, type Subscription, timer } from "rxjs";
 import { isPointerOffEvent } from "../utils/events.ts";
 import { calculateAxisDistance } from "../utils/geometry.ts";
+import { type Direction, directionOf } from "./direction.ts";
 
 /** The pressed pointers after an event, from `trackPointers`. */
 type PointersUpdate = { event: PointerEvent; pointers: PointerEvent[] };
@@ -15,6 +16,11 @@ type PointersUpdate = { event: PointerEvent; pointers: PointerEvent[] };
  * starts in the update that passes the threshold. Else a timer starts it, and
  * so does an update at or after `delay`, before that update: a browser can
  * hold back timers, as Chromium does for about 100 ms after a touch press.
+ *
+ * With a `direction` other than `"all"`, the finger that passes the threshold
+ * must have moved farther on the axis of `direction` than on the other axis.
+ * If it moved farther on the other axis, the gesture never starts. If it moved
+ * as far on both, the next update of a finger decides.
  */
 export const followPan = (
 	update$: Observable<PointersUpdate>,
@@ -23,7 +29,13 @@ export const followPan = (
 		numInputs,
 		posThreshold,
 		delay,
-	}: { numInputs: number; posThreshold: number; delay: number },
+		direction,
+	}: {
+		numInputs: number;
+		posThreshold: number;
+		delay: number;
+		direction: Direction;
+	},
 ) =>
 	new Observable<{
 		type: "start" | "move" | "end";
@@ -37,6 +49,8 @@ export const followPan = (
 		const origins = new Map<number, PointerEvent>();
 		/** The `timeStamp` from which the gesture starts, once a finger passed the threshold. */
 		let startsAt: number | undefined;
+		/** Whether a finger passed the threshold along the other axis than `direction`. */
+		let ignored = false;
 		let started = false;
 		let latest: PointersUpdate | undefined;
 		let delayTimer: Subscription | undefined;
@@ -87,7 +101,7 @@ export const followPan = (
 					end(update);
 				} else if (started) {
 					emit("move", update);
-				} else if (startsAt === undefined) {
+				} else if (startsAt === undefined && !ignored) {
 					const origin = origins.get(event.pointerId);
 
 					if (
@@ -95,12 +109,18 @@ export const followPan = (
 						!isPointerOffEvent(event) &&
 						calculateAxisDistance(origin, event) >= posThreshold
 					) {
-						startsAt = event.timeStamp + delay;
+						const moved = directionOf(event.x - origin.x, event.y - origin.y);
 
-						if (delay === 0) {
-							start();
-						} else {
-							delayTimer = timer(delay).subscribe(start);
+						if (direction === "all" || moved === direction) {
+							startsAt = event.timeStamp + delay;
+
+							if (delay === 0) {
+								start();
+							} else {
+								delayTimer = timer(delay).subscribe(start);
+							}
+						} else if (moved) {
+							ignored = true;
 						}
 					}
 				}
