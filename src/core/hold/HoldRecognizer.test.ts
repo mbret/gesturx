@@ -9,7 +9,10 @@ import {
 	waitFor,
 } from "../../tests/utils.ts";
 import { sendPointer, setupGestures } from "../testing/index.ts";
-import { HoldRecognizer } from "./HoldRecognizer.ts";
+import {
+	HoldRecognizer,
+	type HoldRecognizerOptions,
+} from "./HoldRecognizer.ts";
 
 describe("HoldRecognizer", () => {
 	let container = createContainer();
@@ -233,6 +236,91 @@ describe("HoldRecognizer", () => {
 			const events = await eventsFor(recognizer.events$, () => hold(150));
 
 			expect(events.map(({ type }) => type)).toEqual(["holdStart", "holdEnd"]);
+		});
+	});
+
+	describe("on fake timers", () => {
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		/** A recognizer with `options`, and the type of each of its events. */
+		const holdWith = (options: HoldRecognizerOptions) => {
+			const recognizer = new HoldRecognizer({ container, options });
+			const types: string[] = [];
+			const subscription = recognizer.events$.subscribe(({ type }) =>
+				types.push(type),
+			);
+
+			return { types, unsubscribe: () => subscription.unsubscribe() };
+		};
+
+		it("with a threshold, does not start for a press that doesn't move", () => {
+			const { types, unsubscribe } = holdWith({ threshold: 20, delay: 0 });
+
+			sendPointer(container, "pointerdown", { x: 100, y: 0 });
+			vi.advanceTimersByTime(100);
+			sendPointer(container, "pointermove", { x: 119, y: 0 });
+			vi.advanceTimersByTime(100);
+			sendPointer(container, "pointerup", { x: 119, y: 0 });
+
+			expect(types).toEqual([]);
+
+			unsubscribe();
+		});
+
+		it("with a threshold, starts when a finger moves that far", () => {
+			const { types, unsubscribe } = holdWith({ threshold: 20, delay: 0 });
+
+			sendPointer(container, "pointerdown", { x: 100, y: 0 });
+			vi.advanceTimersByTime(100);
+			sendPointer(container, "pointermove", { x: 120, y: 0 });
+
+			expect(types).toEqual(["holdStart"]);
+
+			sendPointer(container, "pointerup", { x: 120, y: 0 });
+
+			expect(types).toEqual(["holdStart", "holdEnd"]);
+
+			unsubscribe();
+		});
+
+		it("with a threshold, counts the delay from the move that passes it", () => {
+			const { types, unsubscribe } = holdWith({ threshold: 20, delay: 50 });
+
+			sendPointer(container, "pointerdown", { x: 100, y: 0 });
+			vi.advanceTimersByTime(100);
+			sendPointer(container, "pointermove", { x: 120, y: 0 });
+			vi.advanceTimersByTime(49);
+
+			expect(types).toEqual([]);
+
+			vi.advanceTimersByTime(1);
+
+			expect(types).toEqual(["holdStart"]);
+
+			unsubscribe();
+		});
+
+		it("with a delay, starts even if the finger moves before it ends", () => {
+			const { types, unsubscribe } = holdWith({ delay: 50 });
+
+			sendPointer(container, "pointerdown", { x: 100, y: 0 });
+			vi.advanceTimersByTime(10);
+			sendPointer(container, "pointermove", { x: 200, y: 0 });
+			vi.advanceTimersByTime(40);
+
+			expect(types).toEqual(["holdStart"]);
+
+			sendPointer(container, "pointerup", { x: 200, y: 0 });
+
+			expect(types).toEqual(["holdStart", "holdEnd"]);
+
+			unsubscribe();
 		});
 	});
 

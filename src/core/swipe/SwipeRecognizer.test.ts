@@ -366,6 +366,23 @@ describe("SwipeRecognizer with the speed at the release", () => {
 		expect(swipes).toMatchObject([{ angle: 0, velocityX: 0, velocityY: 0 }]);
 	});
 
+	it.each([
+		[0.9, 18, 1],
+		[0.85, 17, 0],
+	])(
+		"with the default minVelocity of 0.9 px/ms, a finger at %f px/ms (%i px every 20 ms) gives %i swipe",
+		async (_, step, count) => {
+			const moves = [1, 2, 3, 4, 5].map((i): [number, number] => [
+				20 * i,
+				step * i,
+			]);
+
+			const swipes = await swipesFor(moves, [100, step * 5]);
+
+			expect(swipes).toHaveLength(count);
+		},
+	);
+
 	it("doesn't swipe at a slow drag", async () => {
 		expect(await swipesFor(slowDrag, [416, 83])).toEqual([]);
 	});

@@ -7,6 +7,7 @@ import {
 	flickAfterSlowDrag,
 	onCircle,
 	stopAfterFastDrag,
+	typesFor,
 	waitFor,
 } from "../../tests/utils.ts";
 import { sendPointer, setupGestures } from "../testing/index.ts";
@@ -122,6 +123,83 @@ describe("RotateRecognizer", () => {
 		const events = await eventsFor(recognizer.events$, () => turn([0, 4, 8]));
 
 		expect(events).toEqual([]);
+	});
+
+	it("starts when a finger moves 15px", async () => {
+		const recognizer = new RotateRecognizer({ container });
+
+		const types = await typesFor(recognizer.events$, async () => {
+			sendPointer(
+				container,
+				"pointerdown",
+				{ x: 300, y: 200 },
+				{ pointerId: 1 },
+			);
+			sendPointer(
+				container,
+				"pointerdown",
+				{ x: 100, y: 200 },
+				{ pointerId: 2 },
+			);
+			await waitFor(5);
+			sendPointer(
+				container,
+				"pointermove",
+				{ x: 300, y: 215 },
+				{ pointerId: 1 },
+			);
+			await waitFor(5);
+			sendPointer(container, "pointerup", { x: 300, y: 215 }, { pointerId: 1 });
+			sendPointer(container, "pointerup", { x: 100, y: 200 }, { pointerId: 2 });
+		});
+
+		expect(types).toEqual(["rotateStart", "rotateEnd"]);
+	});
+
+	it("starts for a pinch that doesn't turn, with a rotation near 0", async () => {
+		const recognizer = new RotateRecognizer({ container });
+
+		const events = await eventsFor(recognizer.events$, async () => {
+			sendPointer(
+				container,
+				"pointerdown",
+				{ x: 180, y: 200 },
+				{ pointerId: 1 },
+			);
+			sendPointer(
+				container,
+				"pointerdown",
+				{ x: 220, y: 200 },
+				{ pointerId: 2 },
+			);
+
+			for (const spread of [10, 20, 30]) {
+				await waitFor(5);
+				sendPointer(
+					container,
+					"pointermove",
+					{ x: 180 - spread, y: 200 },
+					{ pointerId: 1 },
+				);
+				sendPointer(
+					container,
+					"pointermove",
+					{ x: 220 + spread, y: 200 },
+					{ pointerId: 2 },
+				);
+			}
+
+			await waitFor(5);
+			sendPointer(container, "pointerup", { x: 150, y: 200 }, { pointerId: 1 });
+			sendPointer(container, "pointerup", { x: 250, y: 200 }, { pointerId: 2 });
+		});
+
+		expect(events[0]?.type).toBe("rotateStart");
+		expect(events[events.length - 1]?.type).toBe("rotateEnd");
+
+		for (const { rotation } of events) {
+			expect(Math.abs(rotation)).toBeLessThan(1);
+		}
 	});
 
 	it("can require more fingers with the `fingers` option", async () => {
