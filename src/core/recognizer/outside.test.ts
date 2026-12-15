@@ -80,7 +80,10 @@ describe("Given a mouse drag that leaves the container", () => {
 	});
 
 	it("HoldRecognizer holds until the release outside", async () => {
-		const recognizer = new HoldRecognizer({ container });
+		const recognizer = new HoldRecognizer({
+			container,
+			options: { delay: 0 },
+		});
 
 		const events = await eventsFor(recognizer.events$, dragOutAndBack);
 

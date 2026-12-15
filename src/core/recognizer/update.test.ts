@@ -146,12 +146,14 @@ const typesFor = async (
 ) => (await eventsFor(recognizer.events$, gesture)).map(({ type }) => type);
 
 /**
- * Each recognizer with a gesture, options that would stop that gesture if
- * it used them, and its start, move and end events. A hold has no move.
+ * Each recognizer with the options it's created with, a gesture, options that
+ * would stop that gesture if it used them, and its start, move and end events.
+ * A hold has no move.
  */
 const gestures: [
 	string,
 	AnyRecognizer,
+	object,
 	Gesture,
 	object,
 	string,
@@ -161,6 +163,7 @@ const gestures: [
 	[
 		"PanRecognizer",
 		PanRecognizer,
+		{},
 		drag,
 		{ numInputs: 2 },
 		"panStart",
@@ -170,6 +173,7 @@ const gestures: [
 	[
 		"PinchRecognizer",
 		PinchRecognizer,
+		{},
 		spread,
 		{ posThreshold: 1000 },
 		"pinchStart",
@@ -179,6 +183,7 @@ const gestures: [
 	[
 		"RotateRecognizer",
 		RotateRecognizer,
+		{},
 		turn,
 		{ numInputs: 3 },
 		"rotateStart",
@@ -188,6 +193,8 @@ const gestures: [
 	[
 		"HoldRecognizer",
 		HoldRecognizer,
+		// starts at the press, so that the short press is a hold
+		{ delay: 0 },
 		press,
 		{ delay: 1000 },
 		"holdStart",
@@ -198,15 +205,16 @@ const gestures: [
 
 describe.each(gestures)(
 	"%s",
-	(_, Recognizer, gesture, options, start, move, end) => {
+	(_, Recognizer, created, gesture, options, start, move, end) => {
 		it("keeps a running gesture when its options are updated", async () => {
-			const expected = await typesFor(new Recognizer({ container }), () =>
-				gesture(container),
+			const expected = await typesFor(
+				new Recognizer({ container, options: created }),
+				() => gesture(container),
 			);
 
 			expect(expected).toContain(end);
 
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options: created });
 			const state = fingersOf(recognizer.state$);
 			let fingers: number | undefined;
 
@@ -224,10 +232,11 @@ describe.each(gestures)(
 		});
 
 		it("applies the updated options from the next gesture", async () => {
-			const expected = await typesFor(new Recognizer({ container }), () =>
-				gesture(container),
+			const expected = await typesFor(
+				new Recognizer({ container, options: created }),
+				() => gesture(container),
 			);
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options: created });
 
 			expect(
 				await typesFor(recognizer, async () => {
@@ -238,7 +247,7 @@ describe.each(gestures)(
 		});
 
 		it("ends a running gesture when its container is updated", async () => {
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options: created });
 			const state = fingersOf(recognizer.state$);
 			let fingers: number | undefined;
 
@@ -256,7 +265,7 @@ describe.each(gestures)(
 		});
 
 		it("ends its gesture when a start handler sets a new container", async () => {
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options: created });
 			const state = fingersOf(recognizer.state$);
 			const started = recognizer.events$.subscribe(({ type }) => {
 				if (type === start) recognizer.update({ container: other });
@@ -277,7 +286,7 @@ describe.each(gestures)(
 		});
 
 		it("ends its gesture when a state$ handler sets a new container at its start", async () => {
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options: created });
 			const started = recognizer.state$.subscribe(({ fingers }) => {
 				if (fingers) recognizer.update({ container: other });
 			});
@@ -292,7 +301,7 @@ describe.each(gestures)(
 		it.skipIf(!move)(
 			"ends its gesture after the move whose handler sets a new container",
 			async () => {
-				const recognizer = new Recognizer({ container });
+				const recognizer = new Recognizer({ container, options: created });
 				const moved = recognizer.events$.subscribe(({ type }) => {
 					if (type === move) recognizer.update({ container: other });
 				});
@@ -306,7 +315,7 @@ describe.each(gestures)(
 		);
 
 		it("ends a running gesture when it's detached", async () => {
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options: created });
 			const state = fingersOf(recognizer.state$);
 			let fingers: number | undefined;
 
@@ -326,10 +335,11 @@ describe.each(gestures)(
 		});
 
 		it("follows the gestures once attached again", async () => {
-			const expected = await typesFor(new Recognizer({ container }), () =>
-				gesture(container),
+			const expected = await typesFor(
+				new Recognizer({ container, options: created }),
+				() => gesture(container),
 			);
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options: created });
 
 			const types = await typesFor(recognizer, async () => {
 				recognizer.update({ container: null });
@@ -342,10 +352,11 @@ describe.each(gestures)(
 		});
 
 		it("follows the gestures on the updated container", async () => {
-			const expected = await typesFor(new Recognizer({ container }), () =>
-				gesture(container),
+			const expected = await typesFor(
+				new Recognizer({ container, options: created }),
+				() => gesture(container),
 			);
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options: created });
 
 			const types = await typesFor(recognizer, async () => {
 				await gesture(container, () => recognizer.update({ container: other }));
@@ -637,7 +648,10 @@ describe("A recognizer with reportFingers", () => {
 
 describe("An update from a handler of another recognizer", () => {
 	it("ends a hold whose start stops a pan that moves the hold", async () => {
-		const hold = new HoldRecognizer({ container, options: { numInputs: 2 } });
+		const hold = new HoldRecognizer({
+			container,
+			options: { numInputs: 2, delay: 0 },
+		});
 		const pan = new PanRecognizer({ container, failWith: [hold] });
 		const holdTypes: string[] = [];
 		const holds = hold.events$.subscribe(({ type }) => holdTypes.push(type));
@@ -826,7 +840,7 @@ describe("A held update() that throws", () => {
 describe("Recognizable", () => {
 	it("waits with all its recognizers for an update from a start handler", async () => {
 		const pan = new PanRecognizer();
-		const hold = new HoldRecognizer();
+		const hold = new HoldRecognizer({ options: { delay: 0 } });
 		const recognizable = new Recognizable({
 			recognizers: [pan, hold],
 			container,
@@ -856,7 +870,7 @@ describe("Recognizable", () => {
 
 	it("updates all its recognizers at once while an end handler's update waits", async () => {
 		const pan = new PanRecognizer();
-		const hold = new HoldRecognizer();
+		const hold = new HoldRecognizer({ options: { delay: 0 } });
 		const recognizable = new Recognizable({
 			recognizers: [pan, hold],
 			container,
@@ -892,13 +906,19 @@ describe("Recognizable", () => {
 			);
 		const expected = await typesOf(
 			new Recognizable({
-				recognizers: [new PanRecognizer(), new HoldRecognizer()],
+				recognizers: [
+					new PanRecognizer(),
+					new HoldRecognizer({ options: { delay: 0 } }),
+				],
 				container,
 			}),
 			() => drag(container),
 		);
 		const recognizable = new Recognizable({
-			recognizers: [new PanRecognizer(), new HoldRecognizer()],
+			recognizers: [
+				new PanRecognizer(),
+				new HoldRecognizer({ options: { delay: 0 } }),
+			],
 			container,
 		});
 
@@ -928,7 +948,7 @@ describe("Recognizable", () => {
 	it("gives the fields an end handler sets to all its recognizers", async () => {
 		const third = createContainer();
 		const pan = new PanRecognizer();
-		const hold = new HoldRecognizer();
+		const hold = new HoldRecognizer({ options: { delay: 0 } });
 		const recognizable = new Recognizable({
 			recognizers: [pan, hold],
 			container,
@@ -985,7 +1005,7 @@ describe("Recognizable", () => {
 	it("keeps a container set from an end handler for all its recognizers", async () => {
 		const third = createContainer();
 		const pan = new PanRecognizer();
-		const hold = new HoldRecognizer();
+		const hold = new HoldRecognizer({ options: { delay: 0 } });
 		const recognizable = new Recognizable({
 			recognizers: [pan, hold],
 			container,
@@ -1013,7 +1033,7 @@ describe("Recognizable", () => {
 
 	it("gives the fields of an end handler that the other fields run to all its recognizers", async () => {
 		const pan = new PanRecognizer();
-		const hold = new HoldRecognizer();
+		const hold = new HoldRecognizer({ options: { delay: 0 } });
 		const recognizable = new Recognizable({
 			recognizers: [pan, hold],
 			container,

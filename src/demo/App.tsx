@@ -31,7 +31,7 @@ function App() {
 		maxTaps: 3,
 		holdNumInputs: 1,
 		holdPosThreshold: 0,
-		holdDelay: 0,
+		holdDelay: 500,
 		panDelay: 0,
 		panNumInputs: 1,
 		panPosThreshold: 15,

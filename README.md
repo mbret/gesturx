@@ -355,13 +355,13 @@ swipe.events$.subscribe(({ angle }) => {
 
 ### Hold
 
-`HoldRecognizer` emits `holdStart` when fingers press, and `holdEnd` when they lift.
+`HoldRecognizer` emits `holdStart` when fingers stay pressed for `delay`, and `holdEnd` when they lift. By default, a press must last 500 ms, so a tap is no hold. With a `delay` of 0, the hold starts at the press.
 
-| Option         | Default | Meaning                                                                                                                                                                                                       |
-| -------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `delay`        | `0` ms  | The time that the fingers stay pressed before the hold starts. It counts from the press, or from the threshold when `posThreshold` is set. A release in that time cancels the hold. Moving doesn't cancel it. |
-| `numInputs`    | `1`     | The fingers it needs. The hold ends when fewer fingers stay pressed.                                                                                                                                          |
-| `posThreshold` | `0` px  | The distance that a finger moves before the hold starts.                                                                                                                                                      |
+| Option         | Default  | Meaning                                                                                                                                                                                                       |
+| -------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `delay`        | `500` ms | The time that the fingers stay pressed before the hold starts. It counts from the press, or from the threshold when `posThreshold` is set. A release in that time cancels the hold. Moving doesn't cancel it. |
+| `numInputs`    | `1`      | The fingers it needs. The hold ends when fewer fingers stay pressed.                                                                                                                                          |
+| `posThreshold` | `0` px   | The distance that a finger moves before the hold starts.                                                                                                                                                      |
 
 ```ts
 import { HoldRecognizer } from "gesturx";
@@ -375,6 +375,8 @@ hold.events$.subscribe(({ type }) => {
 	console.log(type === "holdStart" ? "long press" : "released");
 });
 ```
+
+On a touch screen, a long press can send a `contextmenu` before the hold starts. A `contextmenu` whose default the page doesn't prevent ends the press, so the hold doesn't start. See [contextmenu](#contextmenu).
 
 ## Events
 
@@ -693,7 +695,7 @@ it("follows a drag", async () => {
 | `to`          | pan, swipe                                    | Required                                     | Where the center of the fingers ends.                                                                                                                       |
 | `scale`       | pinch, trackpadPinch                          | Required                                     | The distance between the fingers at the end, divided by the one at the start. For a trackpad pinch, the `scale` of its `pinchEnd`.                          |
 | `angle`       | rotate                                        | Required                                     | The angle that the fingers turn, in degrees.                                                                                                                |
-| `duration`    | hold, pan, pinch, rotate, move, trackpadPinch | `500` ms for a hold, `300` ms for the others | The time that the fingers stay pressed, or that they move.                                                                                                  |
+| `duration`    | hold, pan, pinch, rotate, move, trackpadPinch | `600` ms for a hold, `300` ms for the others | The time that the fingers stay pressed, or that they move.                                                                                                  |
 | `velocity`    | swipe                                         | `2` px/ms                                    | The speed of the fingers along the move.                                                                                                                    |
 | `taps`        | tap                                           | `1`                                          | The number of presses.                                                                                                                                      |
 | `pressTime`   | tap                                           | `50` ms                                      | The time that each press lasts.                                                                                                                             |
@@ -784,7 +786,7 @@ Recognizers and events:
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | `Tap`: `tap`                                                       | `TapRecognizer`: `tap`                                                                                          |
 | `Tap` with `taps: 2`: `doubletap`                                  | `TapRecognizer` with `maxTaps: 2`: `tap` with `taps` of 2. It comes `multiTapThreshold` after the last release. |
-| `Press`: `press`, `pressup`                                        | `HoldRecognizer` with a `delay`: `holdStart`, `holdEnd`                                                         |
+| `Press`: `press`, `pressup`                                        | `HoldRecognizer`: `holdStart`, `holdEnd`                                                                        |
 | `Pan`: `panstart`, `panmove`, `panend`, `pancancel`                | `PanRecognizer`: `panStart`, `panMove`, `panEnd`                                                                |
 | `Pan`: `pan`                                                       | Every event of `PanRecognizer`                                                                                  |
 | `Pan`: `panleft`, `panright`, `panup`, `pandown`                   | No event. Read the sign of `velocityX` and `velocityY`.                                                         |
@@ -806,7 +808,7 @@ Options, with their defaults:
 | `Tap` `threshold`: `9` px                              | `tolerance`: `10` px, from the first press                                                                                                                                                                                              |
 | `Tap` `posThreshold`: `10` px                          | `tolerance` too                                                                                                                                                                                                                         |
 | `Tap` `pointers`: `1`                                  | No match. A tap has one finger.                                                                                                                                                                                                         |
-| `Press` `time`: `251` ms                               | `delay`: `0` ms                                                                                                                                                                                                                         |
+| `Press` `time`: `251` ms                               | `delay`: `500` ms. Pass `251` to wait as long as Hammer.js.                                                                                                                                                                             |
 | `Press` `threshold`: `9` px                            | No match. A move doesn't cancel a hold. Put a `PanRecognizer` in its `failWith`: a pan then drops a hold that didn't start, and ends a hold that started. See [failWith](#failwith).                                                    |
 | `Press` `pointers`: `1`                                | `numInputs`: `1`                                                                                                                                                                                                                        |
 | `Pan` `threshold`: `10` px                             | `posThreshold`: `15` px                                                                                                                                                                                                                 |

@@ -44,21 +44,24 @@ const FOLLOW_LISTENERS = 6;
 type AnyRecognizer = new (config: {
 	container: HTMLElement;
 	failWith?: FailWith[];
+	options?: object;
 }) => {
 	events$: Observable<unknown>;
 	update(config: { container?: HTMLElement | null; options?: object }): void;
 };
 
-const recognizers: [string, AnyRecognizer][] = [
-	["PanRecognizer", PanRecognizer],
-	["PinchRecognizer", PinchRecognizer],
-	["RotateRecognizer", RotateRecognizer],
-	["HoldRecognizer", HoldRecognizer],
-	["TapRecognizer", TapRecognizer],
-	["SwipeRecognizer", SwipeRecognizer],
+/** Each recognizer, and the options it's created with. */
+const recognizers: [string, AnyRecognizer, object][] = [
+	["PanRecognizer", PanRecognizer, {}],
+	["PinchRecognizer", PinchRecognizer, {}],
+	["RotateRecognizer", RotateRecognizer, {}],
+	// starts at the press, so that the presses below are holds
+	["HoldRecognizer", HoldRecognizer, { delay: 0 }],
+	["TapRecognizer", TapRecognizer, {}],
+	["SwipeRecognizer", SwipeRecognizer, {}],
 ];
 
-describe.each(recognizers)("%s", (_, Recognizer) => {
+describe.each(recognizers)("%s", (_, Recognizer, options) => {
 	let container = createContainer();
 	let listeners = countListeners(container).listeners;
 
@@ -78,7 +81,7 @@ describe.each(recognizers)("%s", (_, Recognizer) => {
 	};
 
 	it("removes its listeners once unsubscribed", async () => {
-		const recognizer = new Recognizer({ container });
+		const recognizer = new Recognizer({ container, options });
 		const subscription = recognizer.events$.subscribe();
 
 		await waitFor(1);
@@ -94,7 +97,7 @@ describe.each(recognizers)("%s", (_, Recognizer) => {
 		const document$ = countListeners(document);
 
 		try {
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options });
 			const subscription = recognizer.events$.subscribe();
 
 			await waitFor(1);
@@ -156,7 +159,7 @@ describe.each(recognizers)("%s", (_, Recognizer) => {
 		const document$ = countListeners(document);
 
 		try {
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options });
 			const subscription = recognizer.events$.subscribe();
 
 			await waitFor(1);
@@ -174,7 +177,7 @@ describe.each(recognizers)("%s", (_, Recognizer) => {
 	});
 
 	it("removes them after its options were updated", async () => {
-		const recognizer = new Recognizer({ container });
+		const recognizer = new Recognizer({ container, options });
 		const subscription = recognizer.events$.subscribe();
 
 		await waitFor(1);
@@ -192,7 +195,7 @@ describe.each(recognizers)("%s", (_, Recognizer) => {
 		const document$ = countListeners(document);
 
 		try {
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options });
 			const subscription = recognizer.events$.subscribe();
 
 			await waitFor(1);
@@ -217,7 +220,7 @@ describe.each(recognizers)("%s", (_, Recognizer) => {
 		const document$ = countListeners(document);
 
 		try {
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options });
 			const subscription = recognizer.events$.subscribe();
 
 			await waitFor(1);
@@ -240,7 +243,7 @@ describe.each(recognizers)("%s", (_, Recognizer) => {
 		const document$ = countListeners(document);
 
 		try {
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options });
 			const subscription = recognizer.events$.subscribe();
 
 			await waitFor(1);
@@ -260,7 +263,7 @@ describe.each(recognizers)("%s", (_, Recognizer) => {
 	});
 
 	it("listens for a new subscriber after update({ container: undefined })", async () => {
-		const recognizer = new Recognizer({ container });
+		const recognizer = new Recognizer({ container, options });
 
 		recognizer.update({ container: undefined });
 
@@ -279,7 +282,7 @@ describe.each(recognizers)("%s", (_, Recognizer) => {
 		const otherListeners = countListeners(other).listeners;
 
 		try {
-			const recognizer = new Recognizer({ container });
+			const recognizer = new Recognizer({ container, options });
 			const subscription = recognizer.events$.subscribe();
 
 			await waitFor(1);

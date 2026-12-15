@@ -106,12 +106,10 @@ describe("Given fake timers", () => {
 	});
 
 	describe("hold", () => {
-		it("presses for 500 ms", async () => {
-			const events = record(
-				new HoldRecognizer({ container, options: { delay: 400 } }).events$,
-			);
+		it("presses for 600 ms, longer than the default delay of a hold", async () => {
+			const events = record(new HoldRecognizer({ container }).events$);
 
-			expect(await durationOf(gestures.hold(container))).toBe(500);
+			expect(await durationOf(gestures.hold(container))).toBe(600);
 			expect(events).toMatchObject([
 				{ type: "holdStart", delay: 0 },
 				{ type: "holdEnd", delay: 100 },
@@ -458,7 +456,9 @@ describe("Given fake timers", () => {
 				"mouse",
 			],
 		])("reject %s", async (_, gesture, name) => {
-			const events = record(new HoldRecognizer({ container }).events$);
+			const events = record(
+				new HoldRecognizer({ container, options: { delay: 0 } }).events$,
+			);
 
 			await expect(gesture()).rejects.toThrow(
 				expect.objectContaining({
@@ -480,7 +480,9 @@ describe("Given real timers", () => {
 	});
 
 	it("waits with setTimeout", async () => {
-		const events = record(new HoldRecognizer({ container }).events$);
+		const events = record(
+			new HoldRecognizer({ container, options: { delay: 0 } }).events$,
+		);
 		const start = Date.now();
 
 		await gestures.hold(container, { duration: 30 });

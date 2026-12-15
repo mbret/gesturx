@@ -87,6 +87,15 @@ const press = async () => {
 	await waitFor(20);
 };
 
+/** A press of 20ms, then a press of 550ms, longer than the default delay of a hold. */
+const shortThenLongPress = async () => {
+	await press();
+	sendPointer(container, "pointerdown", { x: 0, y: 0 });
+	await waitFor(550);
+	sendPointer(container, "pointerup", { x: 0, y: 0 });
+	await waitFor(20);
+};
+
 /** A finger pressing at (x, 0), sliding `slide` px right, then lifting. */
 const tap = async ({ x = 0, slide = 0 } = {}) => {
 	sendPointer(container, "pointerdown", { x, y: 0 });
@@ -160,12 +169,14 @@ const recognizers: [string, AnyRecognizer, object, string[], () => unknown][] =
 		],
 		["PinchRecognizer", PinchRecognizer, {}, ["posThreshold"], spread],
 		[
-			"HoldRecognizer",
+			"HoldRecognizer with delay 0",
 			HoldRecognizer,
-			{},
-			["numInputs", "delay", "posThreshold"],
+			{ delay: 0 },
+			["numInputs", "posThreshold"],
 			press,
 		],
+		// a delay of 0 makes two holds, a delay longer than the long press none
+		["HoldRecognizer", HoldRecognizer, {}, ["delay"], shortThenLongPress],
 		[
 			"TapRecognizer",
 			TapRecognizer,
@@ -265,7 +276,7 @@ describe("update()", () => {
 			() => turn([0, 5, 30, 60]),
 		],
 		["PinchRecognizer", PinchRecognizer, { posThreshold: 1000 }, spread],
-		["HoldRecognizer", HoldRecognizer, { delay: 1000 }, press],
+		["HoldRecognizer", HoldRecognizer, { delay: 0 }, press],
 		["TapRecognizer", TapRecognizer, { maxTaps: 2 }, doubleTap],
 		["SwipeRecognizer", SwipeRecognizer, { escapeVelocity: 1000 }, swipe],
 	])(
