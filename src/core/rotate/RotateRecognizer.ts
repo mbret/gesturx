@@ -69,18 +69,14 @@ export class RotateRecognizer
 						);
 
 						const events$ = this.pan$.pipe(
-							scan<RecognizerPanEvent, RotatingEvent, undefined>(
-								(acc, current) => {
-									const angle = (acc?.angle ?? 0) + current.deltaPointersAngle;
-
-									return {
-										...acc,
-										...current,
-										angle,
-										deltaAngle: current.deltaPointersAngle,
-									};
-								},
-								undefined,
+							// the rotation starts with the gesture, where `pointersAngle` is 0
+							scan<RecognizerPanEvent, RotatingEvent>(
+								(previous, current) => ({
+									...current,
+									angle: current.pointersAngle,
+									deltaAngle: current.pointersAngle - previous.angle,
+								}),
+								latestEvent,
 							),
 							tap((event) => {
 								latestEvent = event;

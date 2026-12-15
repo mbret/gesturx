@@ -5,12 +5,11 @@ import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 export interface RotateEvent extends RecognizerEvent {
 	type: "rotateMove" | "rotateStart" | "rotateEnd";
 	/**
-	 * Current rotation angle
+	 * The angle that the fingers turned since the start, in degrees: the
+	 * `pointersAngle` of the event. A positive angle is clockwise.
 	 */
 	angle: number;
-	/**
-	 * Delta angle between events
-	 */
+	/** The angle that the fingers turned since the previous event, in degrees. */
 	deltaAngle: number;
 }
 

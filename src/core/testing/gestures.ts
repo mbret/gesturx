@@ -18,9 +18,10 @@ const FRAME_TIME = 16;
 const STOP_TIME = 50;
 
 /**
- * The largest turn of a step of a rotation, in degrees. The recognizers
- * measure a turn between two events modulo 180 degrees, and the fingers of a
- * step move one after the other.
+ * The largest turn of a step of a rotation, in degrees. The fingers of a step
+ * move one after the other, and the recognizers tell the whole turns apart
+ * from the angle at the previous event. So the fingers must turn less than
+ * half a turn between two events.
  */
 const MAX_STEP_ANGLE = 90;
 

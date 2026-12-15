@@ -1,5 +1,5 @@
 import { BehaviorSubject } from "rxjs";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createContainer,
 	dragAtTimes,
@@ -8,8 +8,8 @@ import {
 	stopAfterFastDrag,
 	waitFor,
 } from "../../tests/utils.ts";
-import { sendPointer } from "../testing/index.ts";
-import { RotateRecognizer } from "./RotateRecognizer.ts";
+import { sendPointer, setupGestures } from "../testing/index.ts";
+import { type RotateEvent, RotateRecognizer } from "./RotateRecognizer.ts";
 
 /** A point at `degrees` on a circle of radius 100 around (200, 200). */
 const onCircle = (degrees: number) => ({
@@ -226,6 +226,76 @@ describe("RotateRecognizer", () => {
 		}
 	});
 
+	describe("with fingers that move one after the other, as a browser sends them", () => {
+		const gestures = setupGestures({
+			advanceTimers: vi.advanceTimersByTimeAsync,
+		});
+
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
+
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		/** The events of a rotation without a threshold, while `gesture` runs. */
+		const eventsOf = async (gesture: () => Promise<void>) => {
+			const events: RotateEvent[] = [];
+			const subscription = new RotateRecognizer({
+				container,
+				options: { posThreshold: 0 },
+			}).events$.subscribe((event) => events.push(event));
+
+			await gesture();
+			subscription.unsubscribe();
+
+			return events;
+		};
+
+		it.each([2, 3, 4])(
+			"gives a whole turn of %s fingers in small steps as 360 degrees",
+			async (fingers) => {
+				// 72 steps of 5 degrees
+				const events = await eventsOf(() =>
+					gestures.rotate(container, {
+						angle: 360,
+						fingers,
+						duration: 72 * 16,
+					}),
+				);
+				const end = events[events.length - 1];
+
+				expect(end?.type).toBe("rotateEnd");
+				expect(end?.angle).toBeCloseTo(360);
+			},
+		);
+
+		it.each([2, 3, 4])(
+			"gives 0 again when %s fingers turn back to where they started",
+			async (fingers) => {
+				// 36 steps of 5 degrees to 180 degrees, and 36 back
+				const events = await eventsOf(() =>
+					gestures.move(container, {
+						path: (progress) =>
+							Array.from({ length: fingers }, (_, index) =>
+								onCircle(
+									180 * (1 - Math.abs(2 * progress - 1)) +
+										(360 * index) / fingers,
+								),
+							),
+						duration: 72 * 16,
+					}),
+				);
+				const angles = events.map(({ angle }) => angle);
+
+				expect(Math.max(...angles)).toBeCloseTo(180);
+				expect(events[events.length - 1]?.type).toBe("rotateEnd");
+				expect(events[events.length - 1]?.angle).toBeCloseTo(0);
+			},
+		);
+	});
+
 	describe("with failWith", () => {
 		it("does not start while it is active", async () => {
 			const running$ = new BehaviorSubject(false);
@@ -287,11 +357,11 @@ describe("RotateRecognizer", () => {
 			// the fingers didn't lift, so it gives no speed
 			expect(events[3]).toMatchObject({
 				deltaAngle: 0,
-				deltaPointersAngle: 0,
 				velocityX: 0,
 				velocityY: 0,
 			});
 			expect(events[3]?.angle).toBeCloseTo(30);
+			expect(events[3]?.pointersAngle).toBeCloseTo(30);
 		});
 	});
 });

@@ -39,13 +39,17 @@ export interface RecognizerEvent<Source extends UIEvent = PointerEvent> {
 	overallVelocityY: number;
 	startTime: number;
 	/**
-	 * The angle that the fingers turned around their center since the
-	 * previous event, in degrees. A finger near the center counts little.
+	 * The angle that the fingers turned around their center since the start
+	 * event, in degrees. A positive angle is clockwise. It is 0 at the start
+	 * event, and a finger that touches or lifts doesn't change it.
 	 *
-	 * @important
-	 * - It is 0 when the number of fingers changed.
+	 * A finger counts more the farther it is from the center, now and at the
+	 * last event that changed the fingers. While the same fingers stay, the
+	 * angle depends only on where they are and on the whole turns that they
+	 * made, not on the order in which they move. If they turn back, the angle
+	 * goes back too.
 	 */
-	deltaPointersAngle: number;
+	pointersAngle: number;
 	/**
 	 * Average distance between all pointers
 	 */
