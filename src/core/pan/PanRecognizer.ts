@@ -21,6 +21,12 @@ import type {
 
 export type { PanEvent, PanRecognizerOptions };
 
+/**
+ * Recognizes fingers that press and move. It emits `panStart`, then
+ * `panMove` at each move, then `panEnd`.
+ *
+ * @see https://github.com/mbret/gesturx#pan
+ */
 export class PanRecognizer extends Recognizer<PanRecognizerOptions, PanEvent> {
 	public events$: Observable<PanEvent>;
 

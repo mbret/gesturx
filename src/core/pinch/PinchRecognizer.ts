@@ -37,6 +37,12 @@ export type {
 	PinchRecognizerOptions,
 } from "./PinchRecognizerInterface.ts";
 
+/**
+ * Recognizes two or more fingers that move closer or apart, and a trackpad
+ * pinch. It emits `pinchStart`, `pinchMove` and `pinchEnd`.
+ *
+ * @see https://github.com/mbret/gesturx#pinch
+ */
 export class PinchRecognizer extends Recognizer<
 	PinchRecognizerOptions,
 	PinchEvent

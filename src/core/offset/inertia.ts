@@ -1,8 +1,9 @@
 import { clamp, type Interval, overshoot } from "./bounds.ts";
 
 /**
- * The move of a value on one axis after the fingers lift, from `from` to
- * `to` in `duration` ms. Its speed drops at a constant rate, to 0 at `to`.
+ * The move of a value on one axis after the release of the fingers, from
+ * `from` to `to` in `duration` ms. Its speed drops at a constant rate, to 0
+ * at `to`.
  */
 export interface Glide {
 	from: number;
@@ -45,6 +46,6 @@ export const glide = (
 	};
 };
 
-/** Where the glide is `time` ms after the fingers lift. */
+/** Where the glide is `time` ms after the release of the fingers. */
 export const glideAt = ({ from, to, duration }: Glide, time: number) =>
 	time >= duration ? to : to - (to - from) * (1 - time / duration) ** 2;

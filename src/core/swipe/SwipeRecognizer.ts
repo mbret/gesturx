@@ -16,6 +16,11 @@ import type {
 
 export type { SwipeEvent, SwipeRecognizerOptions };
 
+/**
+ * Recognizes a finger that releases after a fast move. It emits `swipe`.
+ *
+ * @see https://github.com/mbret/gesturx#swipe
+ */
 export class SwipeRecognizer extends Recognizer<
 	SwipeRecognizerOptions,
 	SwipeEvent

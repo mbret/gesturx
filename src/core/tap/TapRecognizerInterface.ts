@@ -1,10 +1,14 @@
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 
+/** An event of `TapRecognizer`. */
 export interface TapEvent extends RecognizerEvent {
+	/** `tap`, the only event of a tap. */
 	type: "tap";
+	/** The number of presses of the gesture, from 1 to `maxTaps`. */
 	taps: number;
 }
 
+/** The options of `TapRecognizer`. */
 export interface TapRecognizerOptions {
 	/**
 	 * The time in ms to wait after a release for one more press. A longer time
@@ -23,10 +27,8 @@ export interface TapRecognizerOptions {
 	maxPressTime?: number;
 
 	/**
-	 * Maximum number of taps allowed for the gesture. Going above will ignore the gesture.
-	 * Going below will register a gesture with the number of taps.
-	 *
-	 * For example you can allow single and double tap only by setting `2` as value.
+	 * The most taps in one gesture. A gesture with more taps is ignored. With
+	 * 2, the recognizer emits a single tap and a double tap: read `taps`.
 	 *
 	 * @default 1
 	 */

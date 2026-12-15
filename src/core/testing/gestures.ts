@@ -11,9 +11,9 @@ import { sendWheel } from "./sendWheel.ts";
 const FRAME_TIME = 16;
 
 /**
- * The time that the fingers stay still before they lift, when they stop.
+ * The time that the fingers stay still before their release, when they stop.
  * After 40 ms without a move, the recognizers count the fingers as stopped,
- * so the fingers lift without speed.
+ * so the fingers release without speed.
  */
 const STOP_TIME = 50;
 
@@ -46,15 +46,27 @@ export interface Fingers {
 /** Fingers, or a mouse or a pen, which has one pointer only. */
 export type Pointers =
 	| (Fingers & {
-			/** @default "touch" */
+			/**
+			 * The type of the pointers: `"touch"` for fingers.
+			 *
+			 * @default "touch"
+			 */
 			pointerType?: "touch";
 	  })
-	| { pointerType: "mouse" | "pen"; fingers?: 1; radius?: never };
+	| {
+			/** The type of the pointer: a mouse or a pen, which has one pointer. */
+			pointerType: "mouse" | "pen";
+			/** A mouse or a pen is one finger. */
+			fingers?: 1;
+			/** A mouse or a pen has no fingers around a center. */
+			radius?: never;
+	  };
 
+/** The options of `move()`. */
 export interface MoveOptions {
 	/**
 	 * Where the pointers stand at `progress`, from 0 at the press to 1 at the
-	 * lift. Give the same number of points at each progress: one for each
+	 * release. Give the same number of points at each progress: one for each
 	 * finger, or one for a mouse or a pen.
 	 */
 	path: (progress: number) => Point[];
@@ -65,16 +77,21 @@ export interface MoveOptions {
 	 */
 	duration?: number;
 	/**
-	 * Whether the pointers stop for 50 ms before they lift. Then they lift
-	 * without speed. Else they lift as they move.
+	 * Whether the pointers stop for 50 ms before their release. Then they
+	 * release without speed. Else they release as they move.
 	 *
 	 * @default true
 	 */
 	stop?: boolean;
-	/** @default "touch" */
+	/**
+	 * The type of the pointers. A mouse or a pen has one pointer.
+	 *
+	 * @default "touch"
+	 */
 	pointerType?: PointerType;
 }
 
+/** The options of `tap()`. */
 export interface TapOptions {
 	/**
 	 * Where the pointer presses.
@@ -100,10 +117,15 @@ export interface TapOptions {
 	 * @default 50
 	 */
 	interval?: number;
-	/** @default "touch" */
+	/**
+	 * The type of the pointer.
+	 *
+	 * @default "touch"
+	 */
 	pointerType?: PointerType;
 }
 
+/** The options of `hold()`. */
 export type HoldOptions = Pointers & {
 	/**
 	 * The center of the fingers.
@@ -119,6 +141,7 @@ export type HoldOptions = Pointers & {
 	duration?: number;
 };
 
+/** The options of `pan()`. */
 export type PanOptions = Pointers & {
 	/**
 	 * Where the center of the fingers starts.
@@ -136,6 +159,7 @@ export type PanOptions = Pointers & {
 	duration?: number;
 };
 
+/** The options of `swipe()`. */
 export type SwipeOptions = Pointers & {
 	/**
 	 * Where the center of the fingers starts.
@@ -153,6 +177,7 @@ export type SwipeOptions = Pointers & {
 	velocity?: number;
 };
 
+/** The options of `pinch()`. */
 export type PinchOptions = Fingers & {
 	/**
 	 * The center of the fingers.
@@ -173,6 +198,7 @@ export type PinchOptions = Fingers & {
 	duration?: number;
 };
 
+/** The options of `rotate()`. */
 export type RotateOptions = Fingers & {
 	/**
 	 * The center of the fingers.
@@ -193,6 +219,7 @@ export type RotateOptions = Fingers & {
 	duration?: number;
 };
 
+/** The options of `trackpadPinch()`. */
 export interface TrackpadPinchOptions {
 	/**
 	 * Where the cursor stands.
@@ -210,6 +237,7 @@ export interface TrackpadPinchOptions {
 	duration?: number;
 }
 
+/** The options of `setupGestures()`. */
 export interface SetupGesturesOptions {
 	/**
 	 * Lets `ms` pass between two steps of a gesture. By default, it waits with
@@ -221,48 +249,49 @@ export interface SetupGesturesOptions {
 
 /**
  * The gestures of a user. Each gesture presses its pointers on the element.
- * It resolves after they lift, and after the timers of 0 ms that their last
- * event started. The pointers move one step about every 16 ms. A gesture
- * rejects with a `RangeError` if an option is out of its range, as a negative
- * duration.
+ * It resolves after their release, and after the timers of 0 ms that their
+ * last event started. The pointers move one step about every 16 ms. A
+ * gesture rejects with a `RangeError` if an option is out of its range, as a
+ * negative duration.
  */
 export interface Gestures {
 	/** The pointer presses and releases `taps` times. */
 	tap(element: Element, options?: TapOptions): Promise<void>;
-	/** The fingers press, and lift after `duration`, without a move. */
+	/** The fingers press, and release after `duration`, without a move. */
 	hold(element: Element, options?: HoldOptions): Promise<void>;
 	/**
 	 * The fingers press at `from`, move to `to` at an even speed in
-	 * `duration`, stop for 50 ms, and lift. They lift without speed, so they
-	 * make no swipe.
+	 * `duration`, stop for 50 ms, and release. They release without speed, so
+	 * they make no swipe.
 	 */
 	pan(element: Element, options: PanOptions): Promise<void>;
 	/**
-	 * The fingers press at `from`, move to `to` at `velocity`, and lift as
+	 * The fingers press at `from`, move to `to` at `velocity`, and release as
 	 * they move.
 	 */
 	swipe(element: Element, options: SwipeOptions): Promise<void>;
 	/**
 	 * The fingers press around `at`, move apart or closer until their distance
-	 * is `scale` times the one at the start, stop for 50 ms, and lift.
+	 * is `scale` times the one at the start, stop for 50 ms, and release.
 	 */
 	pinch(element: Element, options: PinchOptions): Promise<void>;
 	/**
 	 * The fingers press around `at`, turn around it by `rotation` degrees,
-	 * stop for 50 ms, and lift.
+	 * stop for 50 ms, and release.
 	 */
 	rotate(element: Element, options: RotateOptions): Promise<void>;
 	/**
 	 * The fingers pinch on a trackpad, with the cursor at `at`. As in
 	 * Chromium, the trackpad sends a `wheel` event with `ctrlKey` at each step,
 	 * and their scales multiply to `scale`. It resolves 150 ms after the last
-	 * event, once the pinch from the wheel ends.
+	 * event, once the trackpad pinch ends.
 	 */
 	trackpadPinch(element: Element, options: TrackpadPinchOptions): Promise<void>;
 	/**
 	 * The pointers press at `path(0)`, move through `path` in `duration`, and
-	 * lift at `path(1)`. The other gestures are moves of this kind. Use it for
-	 * a gesture of your own, as a finger that stays while another one moves.
+	 * release at `path(1)`. The other gestures are moves of this kind. Use it
+	 * for a gesture of your own, as a finger that stays while another one
+	 * moves.
 	 */
 	move(element: Element, options: MoveOptions): Promise<void>;
 }

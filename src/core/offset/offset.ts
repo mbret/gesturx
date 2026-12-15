@@ -48,6 +48,7 @@ export interface OffsetBounds {
 	rotation?: Interval;
 }
 
+/** The options of `offset()`. */
 export interface OffsetOptions {
 	/**
 	 * The limits of the offset, or a function that returns them. The function
@@ -69,8 +70,8 @@ export interface OffsetOptions {
 	 */
 	rubberband?: number;
 	/**
-	 * Keeps `offsetX` and `offsetY` moving after the fingers lift, at the
-	 * speed that the fingers had. The speed drops at a constant
+	 * Keeps `offsetX` and `offsetY` moving after the release of the fingers,
+	 * at the speed that the fingers had. The speed drops at a constant
 	 * `deceleration`, until the offset stops. It doesn't go past a bound: it
 	 * slows down faster to stop there. An offset past a bound goes back to
 	 * it. A move comes at each animation frame, and the end event when the
@@ -91,6 +92,7 @@ export interface OffsetOptions {
 		  };
 }
 
+/** An event `E` of a gesture, with the offset fields that `offset()` adds. */
 export type OffsetEvent<E> = E & {
 	/**
 	 * Where the gestures moved the content on the x axis, in px: the `deltaX`
@@ -112,10 +114,10 @@ export type OffsetEvent<E> = E & {
 	 */
 	offsetRotation: number;
 	/**
-	 * `true` for the events that the inertia emits after the fingers lift: a
-	 * move at each animation frame, then the end event when the offset stops.
-	 * Their other fields are the ones of the end event when the fingers
-	 * lifted.
+	 * `true` for the events that the inertia emits after the release of the
+	 * fingers. It emits a move at each animation frame, then the end event
+	 * when the offset stops. Their other fields are the ones of the end event
+	 * at the release.
 	 */
 	inertia: boolean;
 };
@@ -134,7 +136,7 @@ const phaseOf = (type: string) =>
 
 /**
  * Keeps the deltas of the gestures across gestures, so that a gesture
- * continues where the previous one ended, and adds them to the events as
+ * continues where the previous one ended. It adds them to the events as
  * `offsetX`, `offsetY`, `offsetScale` and `offsetRotation`. Pipe it the events
  * of a pan, a pinch or a rotation, or of several recognizers whose gestures
  * never overlap. Each subscription keeps its own offset.
@@ -158,7 +160,7 @@ export const offset =
 			let current: Values = { x: 0, y: 0, scale: 1, rotation: 0 };
 			/** The offset at the start event of the gesture. */
 			let base = current;
-			/** The inertia after the fingers lift, and the end event it holds. */
+			/** The inertia after the release, and the end event it holds. */
 			let release: { end: E; frames: Subscription } | undefined;
 			let sourceComplete = false;
 
@@ -200,9 +202,10 @@ export const offset =
 			};
 
 			/**
-			 * Moves the offset on after the fingers lift, from where it shows. The
-			 * frames move what shows, and keep in `current` the offset that the
-			 * rubber band shows there, so that the next gesture starts there.
+			 * Moves the offset on after the release of the fingers, from where it
+			 * shows. The frames move what shows, and keep in `current` the offset
+			 * that the rubber band shows there, so that the next gesture starts
+			 * there.
 			 */
 			const startRelease = (end: E, values: Values) => {
 				const fromX = rubberband(values.x, bounds?.x, factor);

@@ -26,6 +26,13 @@ type RecognizableUpdate<T extends Recognizer<any, any>[]> = Partial<
 	Omit<RecognizableOptions<T>, "recognizers">
 >;
 
+/**
+ * Puts several recognizers on one element. Its `events$` emits the events of
+ * all its recognizers. Its config, in the constructor and in `update()`, goes
+ * to all of them.
+ *
+ * @see https://github.com/mbret/gesturx#recognizable
+ */
 // biome-ignore lint/suspicious/noExplicitAny: TODO
 export class Recognizable<T extends Recognizer<any, any>[]>
 	implements RecognizableInterface<T>

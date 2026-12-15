@@ -29,6 +29,12 @@ import type {
 
 export type { TapEvent, TapRecognizerOptions };
 
+/**
+ * Recognizes a finger that presses and releases quickly, one or more times.
+ * It emits `tap`, and `taps` counts the presses.
+ *
+ * @see https://github.com/mbret/gesturx#tap
+ */
 export class TapRecognizer extends Recognizer<TapRecognizerOptions, TapEvent> {
 	public events$: Observable<TapEvent>;
 
@@ -105,7 +111,7 @@ export class TapRecognizer extends Recognizer<TapRecognizerOptions, TapEvent> {
 
 						const takeUntil$ = merge(
 							this.failWithActive$.pipe(filter((active) => active)),
-							// a release that isn't a lift
+							// a pointercancel, a contextmenu or a missed release cancels the tap
 							this.pointerOff$.pipe(filter(({ type }) => type !== "pointerup")),
 							hasMoreThanOneActivePointer$,
 							clickedTooFarFromOriginalTap$,

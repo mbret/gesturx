@@ -1,10 +1,16 @@
 import type { Direction } from "../recognizer/direction.ts";
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 
+/** An event of `PanRecognizer`. */
 export interface PanEvent extends RecognizerEvent {
+	/**
+	 * `panStart` when the pan starts, `panMove` at each move, and `panEnd`
+	 * when it ends.
+	 */
 	type: "panStart" | "panMove" | "panEnd";
 }
 
+/** The options of `PanRecognizer`. */
 export interface PanRecognizerOptions {
 	/**
 	 * The distance that a finger moves before the pan starts, in px.
@@ -32,8 +38,8 @@ export interface PanRecognizerOptions {
 	 * the x axis before the y axis. Else the pan ignores the press until fewer
 	 * than `fingers` fingers stay pressed. `"vertical"` does the same on the
 	 * y axis. If a finger passes `threshold` on both axes in one move, the
-	 * axis on which it moved farther counts, and the next move decides if it
-	 * moved as far on both. The direction only decides whether the pan starts:
+	 * axis on which it moved farther counts. If it moved as far on both, the
+	 * next move decides. The direction only decides whether the pan starts:
 	 * `deltaX` and `deltaY` still follow both axes.
 	 *
 	 * @default "all"
