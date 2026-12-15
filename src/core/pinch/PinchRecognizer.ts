@@ -13,6 +13,7 @@ import {
 	tap,
 	withLatestFrom,
 } from "rxjs";
+import { failWithEnd } from "../recognizer/failWithEnd.ts";
 import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
 import { shareLatest } from "../utils/operators.ts";
 import type {
@@ -89,16 +90,11 @@ export class PinchRecognizer
 
 								/**
 								 * It ends where it got to: lifting a finger leaves too few
-								 * to measure the distance, and a failWith cancelling it
+								 * to measure the distance, and a failWith stopping it
 								 * moves none. So nothing changed since the latest event.
-								 * The fingers don't lift at a cancel, so it gives no speed.
 								 */
 								return {
-									...(endEvent ?? {
-										...latestEvent,
-										velocityX: 0,
-										velocityY: 0,
-									}),
+									...(endEvent ?? failWithEnd(latestEvent)),
 									type: "pinchEnd" as const,
 									scale: latestEvent.scale,
 									distance: latestEvent.distance,

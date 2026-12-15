@@ -262,6 +262,7 @@ describe("RotateRecognizer", () => {
 			// the fingers didn't lift, so it gives no speed
 			expect(events[3]).toMatchObject({
 				deltaAngle: 0,
+				deltaPointersAngle: 0,
 				velocityX: 0,
 				velocityY: 0,
 			});

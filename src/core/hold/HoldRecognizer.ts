@@ -5,10 +5,12 @@ import {
 	merge,
 	type Observable,
 	of,
+	startWith,
 	switchMap,
 	takeUntil,
 	withLatestFrom,
 } from "rxjs";
+import { failWithEnd } from "../recognizer/failWithEnd.ts";
 import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
 import { omitUnset } from "../utils/utils.ts";
 import type {
@@ -62,9 +64,12 @@ export class HoldRecognizer
 					takeUntil(failingActive$),
 				);
 
-				// cancelled by failWith: it ends where it started
+				// stopped by failWith: moving doesn't end a hold, so it ends where the fingers moved to
 				const trailingEndEventIfFailed$ = failingActive$.pipe(
-					map(() => ({ ...holdStartEvent, type: "holdEnd" as const })),
+					withLatestFrom(this.panMove$.pipe(startWith(holdStartEvent))),
+					map(([, latestEvent]) =>
+						failWithEnd({ ...latestEvent, type: "holdEnd" as const }),
+					),
 					takeUntil(this.panEnd$),
 				);
 

@@ -182,5 +182,39 @@ describe("HoldRecognizer", () => {
 
 			subscription.unsubscribe();
 		});
+
+		it("ends a hold that moved where its latest move left the finger", async () => {
+			const running$ = new BehaviorSubject(false);
+			const recognizer = new HoldRecognizer({
+				container,
+				failWith: [{ running$ }],
+			});
+
+			const events = await eventsFor(recognizer.events$, async () => {
+				sendPointer(container, "pointerdown", { x: 0, y: 0 });
+				await waitFor(5);
+				sendPointer(container, "pointermove", { x: 40, y: 30 });
+				await waitFor(5);
+				sendPointer(container, "pointermove", { x: 80, y: 60 });
+				await waitFor(5);
+				running$.next(true);
+				await waitFor(5);
+				sendPointer(container, "pointerup", { x: 80, y: 60 });
+			});
+
+			expect(events).toMatchObject([
+				{ type: "holdStart", deltaX: 0, deltaY: 0, center: { x: 0, y: 0 } },
+				{
+					type: "holdEnd",
+					deltaX: 80,
+					deltaY: 60,
+					center: { x: 80, y: 60 },
+					pointers: [{ x: 80, y: 60 }],
+					// the finger didn't lift
+					velocityX: 0,
+					velocityY: 0,
+				},
+			]);
+		});
 	});
 });

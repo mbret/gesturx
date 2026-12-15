@@ -385,7 +385,7 @@ describe("PanRecognizer", () => {
 			expect(events).toMatchObject([
 				{ type: "panStart" },
 				{ type: "panMove", deltaX: 10 },
-				// repeats the latest event, with no speed, then nothing more
+				// on the latest event, with no speed, then nothing more
 				{ type: "panEnd", deltaX: 10, velocityX: 0, velocityY: 0 },
 			]);
 		});
