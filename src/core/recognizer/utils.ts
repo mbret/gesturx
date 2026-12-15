@@ -1,5 +1,4 @@
-import { EMPTY, fromEvent, merge, mergeMap, of } from "rxjs";
-import { followPointer, isPrimaryButtonPress } from "../utils/events.ts";
+import { followPresses } from "../utils/events.ts";
 
 /**
  * Each press of the primary button in `container`, then the events of its
@@ -12,22 +11,9 @@ export const getPointerEvents = ({
 	container: HTMLElement;
 	afterEventReceived: (event: PointerEvent) => PointerEvent;
 }) =>
-	fromEvent<PointerEvent>(container, "pointerdown").pipe(
-		mergeMap((event) => {
-			const pointerDown = afterEventReceived(event);
-
-			if (!isPrimaryButtonPress(pointerDown)) {
-				return EMPTY;
-			}
-
-			return merge(
-				of(pointerDown),
-				followPointer({
-					// the document of the press, as the container can move to another one
-					document: container.ownerDocument,
-					pointerId: event.pointerId,
-					afterEventReceived,
-				}),
-			);
-		}),
-	);
+	followPresses({
+		target: container,
+		// the document of the press, as the container can move to another one
+		document: container.ownerDocument,
+		afterEventReceived,
+	});

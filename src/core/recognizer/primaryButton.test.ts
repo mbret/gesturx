@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createContainer, eventsFor } from "../../tests/utils.ts";
+import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
 import { sendPointer } from "../testing/index.ts";
@@ -135,6 +136,198 @@ describe("Given a press of a button other than the primary one", () => {
 	});
 });
 
+/** The other buttons that can stay pressed, with their `pointerType`. */
+const otherButtons: [string, "mouse" | "pen", number, number][] = [
+	["the middle button of a mouse", "mouse", MIDDLE, 4],
+	["the barrel button of a pen", "pen", PEN_BARREL, 2],
+];
+
+/**
+ * While another button stays pressed, the browser sends a `pointermove`, not a
+ * `pointerdown`, for the press of the primary button.
+ *
+ * @see https://w3c.github.io/pointerevents/#chorded-button-interactions
+ */
+describe("Given a press of the primary button while another button stays pressed", () => {
+	const pressOther = (
+		target: HTMLElement,
+		pointerType: "mouse" | "pen",
+		other: number,
+		otherButtons: number,
+	) =>
+		sendPointer(
+			target,
+			"pointerdown",
+			{ x: 100, y: 0 },
+			{ pointerType, button: other, buttons: otherButtons },
+		);
+
+	const pressPrimary = (
+		target: HTMLElement,
+		pointerType: "mouse" | "pen",
+		otherButtons: number,
+	) =>
+		sendPointer(
+			target,
+			"pointermove",
+			{ x: 100, y: 0 },
+			{ pointerType, button: PRIMARY, buttons: 1 | otherButtons },
+		);
+
+	it.each(otherButtons)(
+		"PanRecognizer pans from that press, with %s pressed",
+		async (_, pointerType, other, otherButtons) => {
+			const container = createContainer();
+			const recognizer = new PanRecognizer({ container });
+
+			const events = await eventsFor(recognizer.events$, async () => {
+				pressOther(container, pointerType, other, otherButtons);
+				await waitFor(5);
+				pressPrimary(container, pointerType, otherButtons);
+
+				for (const x of [140, 180]) {
+					await waitFor(5);
+					sendPointer(
+						container,
+						"pointermove",
+						{ x, y: 0 },
+						{ pointerType, buttons: 1 | otherButtons },
+					);
+				}
+
+				await waitFor(5);
+				sendPointer(
+					container,
+					"pointermove",
+					{ x: 180, y: 0 },
+					{ pointerType, button: PRIMARY, buttons: otherButtons },
+				);
+				await waitFor(5);
+				sendPointer(
+					container,
+					"pointerup",
+					{ x: 180, y: 0 },
+					{ pointerType, button: other },
+				);
+			});
+
+			expect(events.map(({ type }) => type)).toEqual([
+				"panStart",
+				"panMove",
+				"panEnd",
+			]);
+			expect(events.map(({ deltaX }) => deltaX)).toEqual([0, 40, 40]);
+		},
+	);
+
+	it.each(otherButtons)(
+		"HoldRecognizer holds from that press, with %s pressed",
+		async (_, pointerType, other, otherButtons) => {
+			const container = createContainer();
+			const recognizer = new HoldRecognizer({ container });
+			let press: PointerEvent | undefined;
+
+			const events = await eventsFor(recognizer.events$, async () => {
+				pressOther(container, pointerType, other, otherButtons);
+				await waitFor(5);
+				press = pressPrimary(container, pointerType, otherButtons);
+				await waitFor(5);
+				sendPointer(
+					container,
+					"pointerup",
+					{ x: 100, y: 0 },
+					{ pointerType, buttons: 0 },
+				);
+			});
+
+			expect(events.map(({ type }) => type)).toEqual(["holdStart", "holdEnd"]);
+			expect(events[0]?.event).toBe(press);
+		},
+	);
+
+	it("PanRecognizer follows one pan when the next move repeats the button of that press, as in WebKit", async () => {
+		const container = createContainer();
+		const recognizer = new PanRecognizer({ container });
+		const mouse = { pointerType: "mouse" } as const;
+
+		const events = await eventsFor(recognizer.events$, async () => {
+			pressOther(container, "mouse", MIDDLE, 4);
+			await waitFor(5);
+			pressPrimary(container, "mouse", 4);
+			await waitFor(5);
+			sendPointer(
+				container,
+				"pointermove",
+				{ x: 140, y: 0 },
+				{ ...mouse, button: PRIMARY, buttons: 5 },
+			);
+			await waitFor(5);
+			sendPointer(
+				container,
+				"pointermove",
+				{ x: 180, y: 0 },
+				{ ...mouse, buttons: 5 },
+			);
+			await waitFor(5);
+			sendPointer(
+				container,
+				"pointermove",
+				{ x: 180, y: 0 },
+				{ ...mouse, button: PRIMARY, buttons: 4 },
+			);
+			await waitFor(5);
+			sendPointer(
+				container,
+				"pointerup",
+				{ x: 180, y: 0 },
+				{ ...mouse, button: MIDDLE, buttons: 0 },
+			);
+		});
+
+		expect(events.map(({ type, event }) => [type, event.clientX])).toEqual([
+			["panStart", 140],
+			["panMove", 180],
+			["panEnd", 180],
+		]);
+		expect(events.map(({ deltaX }) => deltaX)).toEqual([0, 40, 40]);
+	});
+
+	it("PanRecognizer ignores a move with the primary button pressed earlier, outside", async () => {
+		const container = createContainer();
+		const outside = createContainer();
+		const recognizer = new PanRecognizer({ container });
+
+		const events = await eventsFor(recognizer.events$, async () => {
+			sendPointer(
+				outside,
+				"pointerdown",
+				{ x: 0, y: 0 },
+				{ pointerType: "mouse" },
+			);
+			await waitFor(5);
+
+			for (const x of [100, 140, 180]) {
+				sendPointer(
+					container,
+					"pointermove",
+					{ x, y: 0 },
+					{ pointerType: "mouse" },
+				);
+				await waitFor(5);
+			}
+
+			sendPointer(
+				container,
+				"pointerup",
+				{ x: 180, y: 0 },
+				{ pointerType: "mouse" },
+			);
+		});
+
+		expect(events).toEqual([]);
+	});
+});
+
 /**
  * While another button stays pressed, the browser sends a `pointermove`, not a
  * `pointerup`, for the release of the primary button.
@@ -142,10 +335,7 @@ describe("Given a press of a button other than the primary one", () => {
  * @see https://w3c.github.io/pointerevents/#chorded-button-interactions
  */
 describe("Given a drag whose primary button is released while another button stays pressed", () => {
-	it.each<[string, "mouse" | "pen", number, number]>([
-		["the middle button of a mouse", "mouse", MIDDLE, 4],
-		["the barrel button of a pen", "pen", PEN_BARREL, 2],
-	])(
+	it.each(otherButtons)(
 		"PanRecognizer ends the pan at that release, as at a pointerup, with %s pressed",
 		async (_, pointerType, other, otherButtons) => {
 			const container = createContainer();
