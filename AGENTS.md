@@ -9,10 +9,17 @@ Run these before you push:
 - `npm run check`: Biome.
 - `npx tsc`: the type check, test files included.
 - `npm test`: Vitest with happy-dom.
+- `npm run test:browser`: Vitest in Chromium, Firefox and WebKit, with real input. Install the browsers first: `npx playwright install --with-deps --only-shell chromium firefox webkit`.
 - `npm run check:readme`: the type check of the examples in `README.md`.
 - `npm run build`: the demo build.
 - `npm run build:lib`: the published build. It needs Node 24 or later. `.nvmrc` sets Node 26.
 - `npm run check:package`: the types of the packed package, after `npm run build:lib`.
+
+## Tests
+
+- Write a test in a `*.test.ts` file. Vitest runs it in happy-dom, with events that the test dispatches.
+- Write a test in a `*.browser.test.ts` file when it needs a real browser: its input, its timers or its default actions, such as a scroll. Vitest runs it in the three browsers.
+- In a browser test, send the input with the helpers of `src/tests/browser/input.ts`. The mouse works in every browser, and touch works in Chromium only. Run a touch test only where `hasTouch` is true, with `it.runIf(hasTouch)` or `pointerTypes`.
 
 ## Documentation
 
