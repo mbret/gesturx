@@ -432,7 +432,7 @@ The package exports these types:
 - The config of every recognizer: `RecognizerConfig`, and `FailWith` for a source of `failWith`.
 - The values of `pointerTypes` and `buttons`: `PointerType` and `PointerButton`.
 - The values of `state$`: `RecognizerState` for a recognizer, and `RecognizableState` for a `Recognizable`.
-- For a custom recognizer: `RecognizerPanEvent` and `PointerRecord`. See [Custom gestures](#custom-gestures).
+- For a custom recognizer: `GestureSettings`, `RecognizerPanEvent` and `PointerRecord`. See [Custom gestures](#custom-gestures).
 
 ## offset
 
@@ -618,7 +618,9 @@ pan.update({ options: { threshold: 30 } });
 
 ## Custom gestures
 
-To make a gesture of your own, extend `Recognizer`. The second argument of `super()` sets `fingers`, `threshold`, `delay` and `direction` for the gesture that the base class follows, as the options of a pan do. The base class gives you protected members:
+To make a gesture of your own, extend `Recognizer`. The base class follows a gesture of the fingers, as the one of a pan. Override `gestureSettings(options)` to set it from your options: it returns `fingers`, `threshold`, `delay` and `direction`, which mean what they mean for a pan, as a `GestureSettings`. The base class calls it at each press with the current options, so `update({ options })` applies from the next gesture. The options that it gets have no option set to `undefined` or `NaN`. Without an override, the gesture has one finger and starts at the press.
+
+The base class gives you protected members:
 
 - `panStart$`, `panMove$` and `panEnd$`: that gesture, as `RecognizerEvent`s. `pan$` has all of them, with a `type` of `start`, `move` or `end`.
 - `pointerEvent$`: each press in the container that `pointerTypes` and `buttons` accept, then the events of its pointer until the release of its button, also outside the container.
@@ -634,6 +636,7 @@ The events of `pan$`, and the events that `reportFingers` shares, hold back an `
 ```ts
 import { filter, map, type Observable, withLatestFrom } from "rxjs";
 import {
+	type GestureSettings,
 	Recognizer,
 	type RecognizerConfig,
 	type RecognizerEvent,
@@ -643,11 +646,19 @@ interface TwoFingerDragEvent extends RecognizerEvent {
 	type: "twoFingerDrag";
 }
 
-class TwoFingerDragRecognizer extends Recognizer<object, TwoFingerDragEvent> {
+interface TwoFingerDragOptions {
+	/** The distance in px that a finger moves before the drag starts. */
+	threshold?: number;
+}
+
+class TwoFingerDragRecognizer extends Recognizer<
+	TwoFingerDragOptions,
+	TwoFingerDragEvent
+> {
 	public events$: Observable<TwoFingerDragEvent>;
 
-	constructor(config?: RecognizerConfig<object>) {
-		super(config, { fingers: 2, threshold: 10 });
+	constructor(config?: RecognizerConfig<TwoFingerDragOptions>) {
+		super(config);
 
 		this.events$ = this.panMove$.pipe(
 			withLatestFrom(this.failWithActive$),
@@ -655,10 +666,17 @@ class TwoFingerDragRecognizer extends Recognizer<object, TwoFingerDragEvent> {
 			map(([event]) => ({ ...event, type: "twoFingerDrag" as const })),
 		);
 	}
+
+	protected override gestureSettings({
+		threshold = 10,
+	}: TwoFingerDragOptions = {}): GestureSettings {
+		return { fingers: 2, threshold };
+	}
 }
 
 const drag = new TwoFingerDragRecognizer({
 	container: document.getElementById("app")!,
+	options: { threshold: 20 },
 });
 
 drag.events$.subscribe(({ deltaX, deltaY }) => {

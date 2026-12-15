@@ -22,7 +22,11 @@ import {
 	withLatestFrom,
 } from "rxjs";
 import { failWithEnd } from "../recognizer/failWithEnd.ts";
-import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
+import {
+	type GestureSettings,
+	Recognizer,
+	type RecognizerConfig,
+} from "../recognizer/Recognizer.ts";
 import { scanToRecognizerEvent } from "../recognizer/scanToRecognizerEvent.ts";
 import { followWheel } from "./followWheel.ts";
 import type {
@@ -50,10 +54,7 @@ export class PinchRecognizer extends Recognizer<
 	public events$: Observable<PinchEvent>;
 
 	constructor(config?: RecognizerConfig<PinchRecognizerOptions>) {
-		super(config, {
-			threshold: config?.options?.threshold,
-			fingers: 2,
-		});
+		super(config);
 
 		/**
 		 * The starts of the gestures of `gesture$` while no `failWith` source
@@ -156,7 +157,9 @@ export class PinchRecognizer extends Recognizer<
 		);
 	}
 
-	public update(options: RecognizerConfig<PinchRecognizerOptions>) {
-		super.update(options, { threshold: options.options?.threshold });
+	protected override gestureSettings({
+		threshold,
+	}: PinchRecognizerOptions = {}): GestureSettings {
+		return { fingers: 2, threshold };
 	}
 }

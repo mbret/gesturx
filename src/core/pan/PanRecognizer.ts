@@ -12,8 +12,11 @@ import {
 	withLatestFrom,
 } from "rxjs";
 import { failWithEnd } from "../recognizer/failWithEnd.ts";
-import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
-import { omitUnset } from "../utils/utils.ts";
+import {
+	type GestureSettings,
+	Recognizer,
+	type RecognizerConfig,
+} from "../recognizer/Recognizer.ts";
 import type {
 	PanEvent,
 	PanRecognizerOptions,
@@ -31,10 +34,7 @@ export class PanRecognizer extends Recognizer<PanRecognizerOptions, PanEvent> {
 	public events$: Observable<PanEvent>;
 
 	constructor(config?: RecognizerConfig<PanRecognizerOptions>) {
-		super(config, {
-			threshold: 15,
-			...omitUnset(config?.options),
-		});
+		super(config);
 
 		const panStart$ = this.panStart$.pipe(
 			map((event) => ({
@@ -91,7 +91,9 @@ export class PanRecognizer extends Recognizer<PanRecognizerOptions, PanEvent> {
 		);
 	}
 
-	public update(config: RecognizerConfig<PanRecognizerOptions>) {
-		super.update(config, config.options);
+	protected override gestureSettings(
+		options: PanRecognizerOptions = {},
+	): GestureSettings {
+		return { threshold: 15, ...options };
 	}
 }

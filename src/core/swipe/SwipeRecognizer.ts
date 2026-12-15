@@ -28,10 +28,7 @@ export class SwipeRecognizer extends Recognizer<
 	public events$: Observable<SwipeEvent>;
 
 	constructor(config?: RecognizerConfig<SwipeRecognizerOptions>) {
-		super(config, {
-			threshold: 0,
-			fingers: 1,
-		});
+		super(config);
 
 		this.events$ = this.container$.pipe(
 			switchMap(() => {
@@ -62,9 +59,5 @@ export class SwipeRecognizer extends Recognizer<
 				);
 			}),
 		);
-	}
-
-	public update(config: RecognizerConfig<SwipeRecognizerOptions>) {
-		super.update(config);
 	}
 }

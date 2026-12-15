@@ -11,8 +11,11 @@ import {
 	withLatestFrom,
 } from "rxjs";
 import { failWithEnd } from "../recognizer/failWithEnd.ts";
-import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
-import { omitUnset } from "../utils/utils.ts";
+import {
+	type GestureSettings,
+	Recognizer,
+	type RecognizerConfig,
+} from "../recognizer/Recognizer.ts";
 import type {
 	HoldEvent,
 	HoldRecognizerOptions,
@@ -32,13 +35,8 @@ export class HoldRecognizer extends Recognizer<
 > {
 	public events$: Observable<HoldEvent>;
 
-	constructor(options: RecognizerConfig<HoldRecognizerOptions> = {}) {
-		super(options, {
-			fingers: 1,
-			delay: 500,
-			threshold: 0,
-			...omitUnset(options.options),
-		});
+	constructor(config?: RecognizerConfig<HoldRecognizerOptions>) {
+		super(config);
 
 		const start$ = this.panStart$.pipe(
 			withLatestFrom(this.failWithActive$),
@@ -84,7 +82,9 @@ export class HoldRecognizer extends Recognizer<
 		);
 	}
 
-	public update(options: RecognizerConfig<HoldRecognizerOptions>) {
-		super.update(options, options.options);
+	protected override gestureSettings(
+		options: HoldRecognizerOptions = {},
+	): GestureSettings {
+		return { delay: 500, ...options };
 	}
 }

@@ -13,12 +13,12 @@ import {
 } from "rxjs";
 import { failWithEnd } from "../recognizer/failWithEnd.ts";
 import {
+	type GestureSettings,
 	Recognizer,
 	type RecognizerConfig,
 	type RecognizerPanEvent,
 } from "../recognizer/Recognizer.ts";
 import { shareLatest } from "../utils/operators.ts";
-import { omitUnset } from "../utils/utils.ts";
 import type {
 	RotateEvent,
 	RotateRecognizerOptions,
@@ -40,12 +40,8 @@ export class RotateRecognizer extends Recognizer<
 > {
 	public events$: Observable<RotateEvent>;
 
-	constructor(config: RecognizerConfig<RotateRecognizerOptions> = {}) {
-		super(config, {
-			fingers: 2,
-			threshold: 15,
-			...omitUnset(config.options),
-		});
+	constructor(config?: RecognizerConfig<RotateRecognizerOptions>) {
+		super(config);
 
 		this.events$ = this.container$.pipe(
 			switchMap(() => {
@@ -119,7 +115,9 @@ export class RotateRecognizer extends Recognizer<
 		);
 	}
 
-	public update(options: RecognizerConfig<RotateRecognizerOptions>) {
-		super.update(options, options.options);
+	protected override gestureSettings(
+		options: RotateRecognizerOptions = {},
+	): GestureSettings {
+		return { fingers: 2, threshold: 15, ...options };
 	}
 }
