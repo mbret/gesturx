@@ -1,9 +1,11 @@
+import { WHEEL_PAUSE } from "../pinch/wheelPause.ts";
 import {
 	type Point,
 	type PointerEventType,
 	type PointerType,
 	sendPointer,
 } from "./sendPointer.ts";
+import { sendWheel } from "./sendWheel.ts";
 
 /** The time between two moves, as on a screen that refreshes at 60 Hz. */
 const FRAME_TIME = 16;
@@ -190,6 +192,23 @@ export type RotateOptions = Fingers & {
 	duration?: number;
 };
 
+export interface TrackpadPinchOptions {
+	/**
+	 * Where the cursor stands.
+	 *
+	 * @default the center of the element
+	 */
+	at?: Point;
+	/** The scale at the end: the product of the scales of the events. */
+	scale: number;
+	/**
+	 * The time from the touch of the fingers to the last event, in ms.
+	 *
+	 * @default 300
+	 */
+	duration?: number;
+}
+
 export interface SetupGesturesOptions {
 	/**
 	 * Lets `ms` pass between two steps of a gesture. By default, it waits with
@@ -232,6 +251,13 @@ export interface Gestures {
 	 * for 50 ms, and lift.
 	 */
 	rotate(element: Element, options: RotateOptions): Promise<void>;
+	/**
+	 * The fingers pinch on a trackpad, with the cursor at `at`. As in
+	 * Chromium, the trackpad sends a `wheel` event with `ctrlKey` at each step,
+	 * and their scales multiply to `scale`. It resolves 150 ms after the last
+	 * event, once the pinch from the wheel ends.
+	 */
+	trackpadPinch(element: Element, options: TrackpadPinchOptions): Promise<void>;
 	/**
 	 * The pointers press at `path(0)`, move through `path` in `duration`, and
 	 * lift at `path(1)`. The other gestures are moves of this kind. Use it for
@@ -465,6 +491,27 @@ export const setupGestures = ({
 				},
 				Math.ceil(Math.abs(angle) / MAX_STEP_ANGLE),
 			);
+		},
+
+		trackpadPinch: async (
+			element,
+			{ at = centerOf(element), scale, duration = 300 },
+		) => {
+			checkTime("duration", duration);
+			check(scale > 0, `scale must be more than 0, not ${scale}`);
+
+			const count = Math.max(Math.round(duration / FRAME_TIME), 1);
+			const timeOf = (step: number) => Math.round((duration * step) / count);
+			// Chromium sends a pinch that scales by `s` as a `deltaY` of `-100 * ln(s)` px
+			const deltaY = (-100 * Math.log(scale)) / count;
+
+			// the fingers touch at 0, and send no event before they move
+			for (let step = 1; step <= count; step++) {
+				await wait(timeOf(step) - timeOf(step - 1));
+				sendWheel(element, at, { deltaY });
+			}
+
+			await wait(WHEEL_PAUSE);
 		},
 
 		move: (element, options) => moveInSteps(element, options),
