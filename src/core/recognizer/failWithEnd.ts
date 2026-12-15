@@ -4,8 +4,8 @@ import type { RecognizerEvent } from "./RecognizerEvent.ts";
 /**
  * The end event of a gesture that a `failWith` source stops: its latest
  * event, at the current time. Nothing moved or lifted since that event, so
- * the deltas, `center` and `pointers` stay, the fingers didn't turn, and it
- * gives no speed.
+ * the deltas, `pointersAngle`, `center` and `pointers` stay, and it gives no
+ * speed.
  */
 export const failWithEnd = <Event extends RecognizerEvent<UIEvent>>(
 	latest: Event,
@@ -21,6 +21,5 @@ export const failWithEnd = <Event extends RecognizerEvent<UIEvent>>(
 		velocityY: 0,
 		overallVelocityX,
 		overallVelocityY,
-		deltaPointersAngle: 0,
 	};
 };

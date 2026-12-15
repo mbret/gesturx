@@ -178,7 +178,7 @@ describe("PinchRecognizer with a wheel", () => {
 				distance: 0,
 				deltaDistance: 0,
 				pointersAverageDistance: 0,
-				deltaPointersAngle: 0,
+				pointersAngle: 0,
 			});
 		}
 	});

@@ -43,7 +43,7 @@ const gestureEvent = <T extends string>(
 	startTime: 0,
 	overallVelocityX: 0,
 	overallVelocityY: 0,
-	deltaPointersAngle: 0,
+	pointersAngle: 0,
 	pointersAverageDistance: 0,
 });
 
