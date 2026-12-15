@@ -40,6 +40,7 @@ semantic-release publishes from `main`. It reads the commits with the Convention
 - `feat:` publishes a minor version.
 - A `!` after the type, as in `feat!:`, or a `BREAKING CHANGE:` footer publishes a major version.
 - `docs:`, `test:`, `build:`, `ci:`, `refactor:` and `chore:` publish nothing.
+- Merge a pull request with a merge commit, so that semantic-release reads the type of each commit. A squash merge of several commits gives one commit with the title of the pull request, which has no type, so it publishes nothing.
 
 ## Breaking changes
 
