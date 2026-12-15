@@ -229,6 +229,7 @@ describe.each<
 			events$: Observable<
 				RecognizerEvent<PointerEvent | WheelEvent> & { type: string }
 			>;
+			running$: Observable<boolean>;
 		},
 		number,
 	]
@@ -331,6 +332,103 @@ describe.each<
 		expect(types[0]).toMatch(/Start$/);
 		expect(types.filter((type) => type.endsWith("End"))).toHaveLength(1);
 		expect(types[types.length - 1]).toMatch(/End$/);
+	});
+
+	it("ends after its start event, for every subscriber, when the start handler starts a source", async () => {
+		const running$ = new BehaviorSubject(false);
+		const recognizer = create([{ running$ }]);
+		const running: boolean[] = [];
+		const watching = recognizer.running$.subscribe((value) =>
+			running.push(value),
+		);
+		const handled: string[] = [];
+		const opening = recognizer.events$.subscribe(({ type }) => {
+			handled.push(type);
+
+			if (type.endsWith("Start")) running$.next(true);
+		});
+
+		const types = await typesFor(recognizer.events$, async () => {
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
+
+			if (fingers === 2) {
+				sendPointer(
+					container,
+					"pointerdown",
+					{ x: 0, y: 100 },
+					{ pointerId: 2 },
+				);
+			}
+
+			for (const x of [20, 40, 60]) {
+				await waitFor(5);
+				sendPointer(container, "pointermove", { x, y: 0 }, { pointerId: 1 });
+			}
+
+			await waitFor(5);
+			sendPointer(container, "pointerup", { x: 60, y: 0 }, { pointerId: 1 });
+			sendPointer(container, "pointerup", { x: 0, y: 100 }, { pointerId: 2 });
+		});
+
+		opening.unsubscribe();
+		watching.unsubscribe();
+
+		expect(handled).toEqual([
+			expect.stringMatching(/Start$/),
+			expect.stringMatching(/End$/),
+		]);
+		expect(types).toEqual(handled);
+		expect(running).toEqual([false, true, false]);
+	});
+
+	it("ends after its start event when the start handler starts a source, then releases the fingers", async () => {
+		const running$ = new BehaviorSubject(false);
+		const recognizer = create([{ running$ }]);
+		const running: boolean[] = [];
+		const watching = recognizer.running$.subscribe((value) =>
+			running.push(value),
+		);
+		const handled: string[] = [];
+		const opening = recognizer.events$.subscribe(({ type }) => {
+			handled.push(type);
+
+			if (type.endsWith("Start")) {
+				running$.next(true);
+				// the gesture completes before the start event returns
+				sendPointer(container, "pointerup", { x: 60, y: 0 }, { pointerId: 1 });
+				sendPointer(container, "pointerup", { x: 0, y: 100 }, { pointerId: 2 });
+			}
+		});
+
+		const types = await typesFor(recognizer.events$, async () => {
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
+
+			if (fingers === 2) {
+				sendPointer(
+					container,
+					"pointerdown",
+					{ x: 0, y: 100 },
+					{ pointerId: 2 },
+				);
+			}
+
+			for (const x of [20, 40, 60]) {
+				await waitFor(5);
+				sendPointer(container, "pointermove", { x, y: 0 }, { pointerId: 1 });
+			}
+
+			await waitFor(5);
+		});
+
+		opening.unsubscribe();
+		watching.unsubscribe();
+
+		expect(handled).toEqual([
+			expect.stringMatching(/Start$/),
+			expect.stringMatching(/End$/),
+		]);
+		expect(types).toEqual(handled);
+		expect(running).toEqual([false, true, false]);
 	});
 });
 

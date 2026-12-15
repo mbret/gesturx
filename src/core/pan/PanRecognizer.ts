@@ -1,17 +1,4 @@
-import {
-	filter,
-	first,
-	map,
-	merge,
-	type Observable,
-	of,
-	share,
-	switchMap,
-	takeUntil,
-	tap,
-	withLatestFrom,
-} from "rxjs";
-import { failWithEnd } from "../recognizer/failWithEnd.ts";
+import { map, type Observable } from "rxjs";
 import {
 	type GestureSettings,
 	Recognizer,
@@ -23,6 +10,12 @@ import type {
 } from "./PanRecognizerInterface.ts";
 
 export type { PanEvent, PanRecognizerOptions };
+
+const panTypes = {
+	start: "panStart",
+	move: "panMove",
+	end: "panEnd",
+} as const satisfies Record<string, PanEvent["type"]>;
 
 /**
  * Recognizes fingers that press and move. It emits `panStart`, then
@@ -36,57 +29,8 @@ export class PanRecognizer extends Recognizer<PanRecognizerOptions, PanEvent> {
 	constructor(config?: RecognizerConfig<PanRecognizerOptions>) {
 		super(config);
 
-		const panStart$ = this.panStart$.pipe(
-			map((event) => ({
-				type: "panStart" as const,
-				...event,
-			})),
-			withLatestFrom(this.failWithActive$),
-			filter(([, failWithActive]) => !failWithActive),
-			map(([event]) => event),
-			share(),
-		);
-
-		const panEnd$ = this.panEnd$.pipe(
-			map((event) => ({
-				type: "panEnd" as const,
-				...event,
-			})),
-			share(),
-		);
-
-		const panMove$ = this.panMove$.pipe(
-			map((event) => ({
-				type: "panMove" as const,
-				...event,
-			})),
-		);
-
-		this.events$ = panStart$.pipe(
-			switchMap((panStartEvent) => {
-				let latestEvent: PanEvent = panStartEvent;
-
-				const panStarted$ = of(panStartEvent);
-
-				const failingActive$ = this.failWithActive$.pipe(
-					filter((isActive) => isActive),
-					first(),
-				);
-
-				const events$ = merge(panStarted$, panMove$, panEnd$).pipe(
-					tap((event) => {
-						latestEvent = event;
-					}),
-					takeUntil(failingActive$),
-				);
-
-				const trailingEndEventIfFailed$ = failingActive$.pipe(
-					map(() => failWithEnd({ ...latestEvent, type: "panEnd" as const })),
-					takeUntil(panEnd$),
-				);
-
-				return merge(events$, trailingEndEventIfFailed$);
-			}),
+		this.events$ = this.pan$.pipe(
+			map(({ type, ...event }) => ({ ...event, type: panTypes[type] })),
 			this.reportFingers((event) => event.type === "panEnd"),
 		);
 	}

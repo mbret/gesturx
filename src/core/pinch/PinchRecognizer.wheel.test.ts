@@ -438,6 +438,33 @@ describe("PinchRecognizer with a wheel", () => {
 				},
 			]);
 		});
+
+		it("ends a pinch from a wheel after its start event, for every subscriber, when the start handler starts a source", () => {
+			const running$ = new BehaviorSubject(false);
+			const recognizer = new PinchRecognizer({
+				container,
+				failWith: [{ running$ }],
+			});
+			const handled: string[] = [];
+
+			subscriptions.push(
+				recognizer.events$.subscribe(({ type }) => {
+					handled.push(type);
+
+					if (type === "pinchStart") running$.next(true);
+				}),
+			);
+
+			const { values: events } = record(recognizer.events$);
+			const { values: running } = record(recognizer.running$);
+
+			pinchWithWheel([-10, -10]);
+			vi.advanceTimersByTime(PAUSE);
+
+			expect(handled).toEqual(["pinchStart", "pinchEnd"]);
+			expect(types(events)).toEqual(handled);
+			expect(running).toEqual([false, true, false]);
+		});
 	});
 
 	describe("with fingers", () => {

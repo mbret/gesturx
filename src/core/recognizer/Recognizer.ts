@@ -6,7 +6,9 @@ import {
 	exhaustMap,
 	filter,
 	finalize,
+	ignoreElements,
 	map,
+	merge,
 	type Observable,
 	of,
 	Subject,
@@ -24,6 +26,7 @@ import {
 } from "../utils/events.ts";
 import { shareLatest } from "../utils/operators.ts";
 import { omitUnset } from "../utils/utils.ts";
+import { applyFailWith } from "./applyFailWith.ts";
 import type { Direction } from "./direction.ts";
 import { followPan } from "./followPan.ts";
 import type { RecognizerEvent } from "./RecognizerEvent.ts";
@@ -184,7 +187,12 @@ export abstract class Recognizer<
 	/**
 	 * The gesture that the base class follows, with a `type` of `start`,
 	 * `move` or `end`. `gestureSettings()` sets its `fingers`, `threshold`,
-	 * `delay` and `direction`. It ignores `failWith`.
+	 * `delay` and `direction`. It applies `failWith`: a gesture doesn't start
+	 * while a source runs, and a source that starts during a gesture ends it
+	 * at once with an end event. If the source starts in a handler of an event
+	 * of the gesture, the end event comes after that event. The fingers of a
+	 * gesture that `failWith` dropped or ended start no other gesture until
+	 * fewer fingers than it needs stay pressed.
 	 */
 	protected pan$: Observable<RecognizerPanEvent>;
 	/** The start events of `pan$`. */
@@ -264,8 +272,9 @@ export abstract class Recognizer<
 	abstract events$: Observable<Event>;
 
 	/**
-	 * `true` while one of the `failWith` sources runs. The streams of the base
-	 * class ignore `failWith`, so drop your events while it is `true`.
+	 * `true` while one of the `failWith` sources runs. It emits the current
+	 * value when subscribed, then each change. `pan$` applies `failWith`
+	 * already: read it for a gesture built on `pointerEvent$`, as a tap.
 	 */
 	protected failWithActive$: Observable<boolean>;
 
@@ -294,9 +303,11 @@ export abstract class Recognizer<
 
 	/**
 	 * The settings of the gesture that `pan$` follows, from the current
-	 * `options`. The base class reads them at each press, so new options
-	 * apply from the next gesture. `options` has no option set to `undefined`
-	 * or `NaN`. The defaults are the ones of `GestureSettings`.
+	 * `options`. The base class calls it at each pointer event while no gesture
+	 * runs, and a gesture keeps the settings that it had when its fingers
+	 * pressed. So new options apply from the next gesture. `options` has no
+	 * option set to `undefined` or `NaN`. The defaults are the ones of
+	 * `GestureSettings`.
 	 */
 	protected gestureSettings(_options: Options | undefined): GestureSettings {
 		return {};
@@ -373,28 +384,35 @@ export abstract class Recognizer<
 		const currentSettings = () =>
 			settingsOf(this.gestureSettings(this.configSubject.getValue().options));
 
-		this.pan$ = this.container$.pipe(
-			switchMap(() => {
-				const trackPointers$ = trackPointers(this.pointerRecord$).pipe(
-					shareLatest(),
-				);
+		this.pan$ = merge(
+			// reads the sources while pan$ has a subscriber, so that a gesture knows at its start whether one runs
+			this.failWithActive$.pipe(ignoreElements()),
+			this.container$.pipe(
+				switchMap(() => {
+					const trackPointers$ = trackPointers(this.pointerRecord$).pipe(
+						shareLatest(),
+					);
 
-				return trackPointers$.pipe(
-					filter(
-						({ pointers }) => pointers.length >= currentSettings().fingers,
-					),
-					// trackPointers$ replays the update that gave the gesture its fingers
-					exhaustMap(() =>
-						followPan(
-							trackPointers$,
-							this.containerChanging,
-							currentSettings(),
-						).pipe(scanToRecognizerEvent),
-					),
-				);
-			}),
-			shareDelivered(),
-		);
+					return trackPointers$.pipe(
+						// trackPointers$ replays the update that gave the gesture its fingers
+						exhaustMap(({ pointers }) => {
+							const settings = currentSettings();
+
+							return pointers.length < settings.fingers
+								? EMPTY
+								: followPan(
+										trackPointers$,
+										this.containerChanging,
+										settings,
+									).pipe(
+										scanToRecognizerEvent,
+										applyFailWith(this.failWithActive$),
+									);
+						}),
+					);
+				}),
+			),
+		).pipe(shareDelivered());
 
 		this.panStart$ = this.pan$.pipe(
 			filter((event) => event.type === "start"),
