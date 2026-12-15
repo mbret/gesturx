@@ -1,5 +1,6 @@
 import { map, merge } from "rxjs";
 import { describe, expect, it } from "vitest";
+import { server } from "vitest/browser";
 import {
 	createContainer,
 	drag,
@@ -171,6 +172,34 @@ it("a pan with the right button pans with a right drag, if the page prevents the
 	expect(typesOf(events)).toEqual(fullPan);
 	expect(events[0]?.event.buttons).toBe(2);
 });
+
+/** The browser opens the context menu at the release of the button on Windows. */
+it.runIf(server.platform !== "win32")(
+	"a pan with the right button ends at the contextmenu of the press, if the page doesn't prevent it",
+	async () => {
+		const container = createContainer();
+		const contextmenus: Event[] = [];
+
+		container.addEventListener("contextmenu", (event) =>
+			contextmenus.push(event),
+		);
+
+		const pan = new PanRecognizer({ container, buttons: ["secondary"] });
+
+		const events = await eventsFor(pan.events$, () =>
+			mouse([
+				{ at: 0, type: "move", x: 100, y: 100 },
+				{ at: 0, type: "down", button: "right" },
+				{ at: 20, type: "move", x: 140, y: 100 },
+				{ at: 40, type: "move", x: 180, y: 100 },
+				{ at: 60, type: "up", button: "right" },
+			]),
+		);
+
+		expect(contextmenus).toHaveLength(1);
+		expect(events).toEqual([]);
+	},
+);
 
 describe("Given a pan with touch only", () => {
 	it("ignores a mouse drag", async () => {
