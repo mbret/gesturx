@@ -145,7 +145,7 @@ const recognizers: [string, AnyRecognizer, object, string[], () => unknown][] =
 			"PanRecognizer",
 			PanRecognizer,
 			{},
-			["posThreshold", "numInputs", "delay"],
+			["posThreshold", "numInputs", "delay", "direction"],
 			() => drag([10, 40]),
 		],
 		[
@@ -180,7 +180,13 @@ const recognizers: [string, AnyRecognizer, object, string[], () => unknown][] =
 			["multiTapThreshold"],
 			doubleTap,
 		],
-		["SwipeRecognizer", SwipeRecognizer, {}, ["escapeVelocity"], swipe],
+		[
+			"SwipeRecognizer",
+			SwipeRecognizer,
+			{},
+			["escapeVelocity", "direction"],
+			swipe,
+		],
 	];
 
 /** The type, and the taps of a tap, of each event that `gesture` gives. */

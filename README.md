@@ -69,6 +69,16 @@ gesturx sets no style on a container. Give it `touch-action: none` from your CSS
 }
 ```
 
+`none` stops every scroll and zoom of the browser on the element. If the page must still scroll over the element, give the pans and swipes a `direction`, and let the browser scroll on the other axis:
+
+| Gestures on the element                                                            | `touch-action` |
+| ---------------------------------------------------------------------------------- | -------------- |
+| Any gesture                                                                        | `none`         |
+| A pan or a swipe with `direction: "horizontal"`, in a page that scrolls vertically | `pan-y`        |
+| A pan or a swipe with `direction: "vertical"`, in a page that scrolls horizontally | `pan-x`        |
+
+With `pan-y`, the browser scrolls the page when a finger moves vertically first. It then sends `pointercancel`, which ends the gesture of that finger. A pan with `direction: "horizontal"` ignores such a press, so it doesn't start before the browser takes the finger.
+
 Recognition starts when `events$` has a subscriber and a container is set. It stops when you unsubscribe, or when you set `container: null`.
 
 ## Recognizable
@@ -103,7 +113,7 @@ subscription.unsubscribe();
 
 ## Recognizers
 
-A recognizer also works alone, on any element. Its container needs `touch-action: none` too, as [Quick start](#quick-start) says.
+A recognizer also works alone, on any element. Its container needs a `touch-action` too, as [Quick start](#quick-start) says.
 
 ```ts
 import { PanRecognizer } from "gesturx";
@@ -177,13 +187,20 @@ tap.events$.subscribe(({ taps }) => {
 
 `PanRecognizer` follows fingers that press and move. It emits `panStart`, then `panMove` at each move, then `panEnd`.
 
-| Option         | Default | Meaning                                                                                             |
-| -------------- | ------- | --------------------------------------------------------------------------------------------------- |
-| `posThreshold` | `15` px | The distance that a finger moves before the pan starts.                                             |
-| `delay`        | `0` ms  | The time to wait after the threshold before the pan starts. A release in that time cancels the pan. |
-| `numInputs`    | `1`     | The fingers it needs. The pan ends when fewer fingers stay pressed.                                 |
+| Option         | Default | Meaning                                                                                              |
+| -------------- | ------- | ---------------------------------------------------------------------------------------------------- |
+| `posThreshold` | `15` px | The distance that a finger moves before the pan starts.                                              |
+| `delay`        | `0` ms  | The time to wait after the threshold before the pan starts. A release in that time cancels the pan.  |
+| `numInputs`    | `1`     | The fingers it needs. The pan ends when fewer fingers stay pressed.                                  |
+| `direction`    | `"all"` | The direction in which a finger must move to start the pan: `"horizontal"`, `"vertical"` or `"all"`. |
 
 At `panEnd`, `velocityX` and `velocityY` give the speed of the fingers when they lift. The `inertia` of [offset](#offset) uses them to continue the move.
+
+With `direction: "horizontal"`, the pan starts only if a finger passes `posThreshold` on the x axis before the y axis. Otherwise the pan ignores the press until fewer than `numInputs` fingers stay pressed. `"vertical"` does the same on the y axis. If a finger passes `posThreshold` on both axes in one move, the axis on which it moved farther counts. If it moved as far on both, the next move decides. So with a `posThreshold` of 0, a pan with a direction starts at the first move, not at the press.
+
+The direction only decides whether the pan starts. `deltaX` and `deltaY` still follow both axes, so read the one of your axis.
+
+To lock a pan to the axis of its first move, as in a table that scrolls on both axes, put a horizontal and a vertical `PanRecognizer` with the same `posThreshold` on the element. A press then starts one of them at most.
 
 ```ts
 import { PanRecognizer } from "gesturx";
@@ -195,6 +212,24 @@ const pan = new PanRecognizer({
 
 pan.events$.subscribe(({ type, deltaX, deltaY }) => {
 	console.log(type, deltaX, deltaY);
+});
+```
+
+A swiper in a page that scrolls vertically, with `touch-action: pan-y` on the element:
+
+```ts
+import { PanRecognizer } from "gesturx";
+
+const slides = document.getElementById("slides")!;
+slides.style.touchAction = "pan-y";
+
+const pan = new PanRecognizer({
+	container: slides,
+	options: { direction: "horizontal" },
+});
+
+pan.events$.subscribe(({ deltaX }) => {
+	slides.style.transform = `translateX(${deltaX}px)`;
 });
 ```
 
@@ -256,11 +291,14 @@ rotate.events$.subscribe(({ angle }) => {
 
 `SwipeRecognizer` emits `swipe` when a finger lifts after a fast move.
 
-| Option           | Default     | Meaning                                                                        |
-| ---------------- | ----------- | ------------------------------------------------------------------------------ |
-| `escapeVelocity` | `0.9` px/ms | The speed on the x axis or the y axis that the finger must have when it lifts. |
+| Option           | Default     | Meaning                                                                            |
+| ---------------- | ----------- | ---------------------------------------------------------------------------------- |
+| `escapeVelocity` | `0.9` px/ms | The speed on the x axis or the y axis that the finger must have when it lifts.     |
+| `direction`      | `"all"`     | The direction of the swipes to recognize: `"horizontal"`, `"vertical"` or `"all"`. |
 
 The speed is the one of the release, as `velocityX` and `velocityY` give it on every end event: over the last 100 ms before the finger lifts. A finger that stops for more than 40 ms before it lifts has a speed of 0, so a fast move that stops is no swipe. The event adds `angle`, the direction of that speed in degrees: 0 is right, 90 is down, -90 is up, and 180 or -180 is left. A slow drag to the right that ends in a quick flick to the left therefore gives a swipe to the left. With an `escapeVelocity` of 0, a finger without speed also swipes, and its `angle` is 0.
+
+With `direction: "horizontal"`, the finger must also lift faster on the x axis than on the y axis, so `angle` is less than 45 degrees from the x axis. A fast vertical flick is then no swipe, even if its speed on the x axis passes `escapeVelocity`. `"vertical"` does the same on the y axis. A finger without speed swipes in no direction but `"all"`.
 
 ```ts
 import { SwipeRecognizer } from "gesturx";
@@ -323,7 +361,7 @@ The events of every recognizer have these fields:
 
 A tap is one event, so its `startTime` is the time it is reported, and its `delay`, deltas and velocities are 0.
 
-The package exports the types of the events (`TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent` and their base `RecognizerEvent`), of the options (`TapRecognizerOptions` and the others), and `RecognizableState`.
+The package exports the types of the events (`TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent` and their base `RecognizerEvent`), of the options (`TapRecognizerOptions` and the others, and `Direction`), and `RecognizableState`.
 
 ## offset
 
@@ -472,7 +510,7 @@ pan.update({ options: { posThreshold: 30 } });
 
 ## Custom gestures
 
-To make a gesture of your own, extend `Recognizer`. The second argument of `super()` sets `numInputs`, `posThreshold` and `delay` for the gesture that the base class follows. The base class gives you protected members:
+To make a gesture of your own, extend `Recognizer`. The second argument of `super()` sets `numInputs`, `posThreshold`, `delay` and `direction` for the gesture that the base class follows, as the options of a pan do. The base class gives you protected members:
 
 - `panStart$`, `panMove$` and `panEnd$`: that gesture, as `RecognizerEvent`s. `pan$` has all of them, with a `type` of `start`, `move` or `end`.
 - `pointerEvent$`: each press of the primary button in the container, then the events of its pointer until its release, also outside the container.
@@ -660,34 +698,34 @@ Recognizers and events:
 
 Options, with their defaults:
 
-| Hammer.js                                              | gesturx                                                                                                                                                                              |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `Tap` `taps`: `1`                                      | `maxTaps`: `1`. It is the most taps, not the taps needed. Read `taps` for the count.                                                                                                 |
-| `Tap` `interval`: `300` ms                             | `multiTapThreshold`: `300` ms with `maxTaps` of 2 or more                                                                                                                            |
-| `Tap` `time`: `250` ms                                 | `maximumPressTime`: `150` ms                                                                                                                                                         |
-| `Tap` `threshold`: `9` px                              | `tolerance`: `10` px, from the first press                                                                                                                                           |
-| `Tap` `posThreshold`: `10` px                          | `tolerance` too                                                                                                                                                                      |
-| `Tap` `pointers`: `1`                                  | No match. A tap has one finger.                                                                                                                                                      |
-| `Press` `time`: `251` ms                               | `delay`: `0` ms                                                                                                                                                                      |
-| `Press` `threshold`: `9` px                            | No match. A move doesn't cancel a hold. Put a `PanRecognizer` in its `failWith`: a pan then drops a hold that didn't start, and ends a hold that started. See [failWith](#failwith). |
-| `Press` `pointers`: `1`                                | `numInputs`: `1`                                                                                                                                                                     |
-| `Pan` `threshold`: `10` px                             | `posThreshold`: `15` px                                                                                                                                                              |
-| `Pan` `pointers`: `1`                                  | `numInputs`: `1`                                                                                                                                                                     |
-| `Pan` `direction`: all, horizontal in `new Hammer()`   | No match yet: a pan starts in all directions. [#248](https://github.com/mbret/gesturx/issues/248) adds it.                                                                           |
-| `Swipe` `velocity`: `0.3` px/ms                        | `escapeVelocity`: `0.9` px/ms. Hammer.js reads the average speed since the press. gesturx reads the speed when the finger lifts.                                                     |
-| `Swipe` `threshold`: `10` px                           | No match. A swipe needs speed, not distance.                                                                                                                                         |
-| `Swipe` `direction`: all, horizontal in `new Hammer()` | No match yet: a swipe goes in all directions. [#248](https://github.com/mbret/gesturx/issues/248) adds it.                                                                           |
-| `Swipe` `pointers`: `1`                                | No match. A swipe accepts any number of fingers.                                                                                                                                     |
-| `Pinch` `threshold`: `0`                               | `posThreshold`: `0` px. It is the distance that a finger moves, not a scale.                                                                                                         |
-| `Pinch` `pointers`: `2`                                | No match. A pinch accepts two fingers or more.                                                                                                                                       |
-| `Rotate` `threshold`: `0` degrees                      | `posThreshold`: `15` px. It is the distance that a finger moves, not an angle.                                                                                                       |
-| `Rotate` `pointers`: `2`                               | `numInputs`: `2`                                                                                                                                                                     |
-| `event`, on every recognizer                           | Not needed. Each recognizer has its own `events$`.                                                                                                                                   |
-| `enable`, on every recognizer                          | Unsubscribe from `events$`, or set `container: null`. To block a recognizer for a time, give it a `failWith` source, as in [failWith](#failwith).                                    |
-| `recognizeWith`                                        | Not needed. Recognizers run together unless `failWith` blocks them.                                                                                                                  |
-| `requireFailure`                                       | `failWith`. It drops the blocked gesture, and doesn't wait for the other one to fail. For a tap that waits for a double tap, use one `TapRecognizer` with `maxTaps: 2`.              |
-| `touchAction`: `compute`                               | No match. Set `touch-action` in your CSS. [#248](https://github.com/mbret/gesturx/issues/248) adds the values for a container in a page that scrolls.                                |
-| `cssProps`                                             | No match. Set the CSS properties in your CSS.                                                                                                                                        |
+| Hammer.js                                              | gesturx                                                                                                                                                                                                                                 |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Tap` `taps`: `1`                                      | `maxTaps`: `1`. It is the most taps, not the taps needed. Read `taps` for the count.                                                                                                                                                    |
+| `Tap` `interval`: `300` ms                             | `multiTapThreshold`: `300` ms with `maxTaps` of 2 or more                                                                                                                                                                               |
+| `Tap` `time`: `250` ms                                 | `maximumPressTime`: `150` ms                                                                                                                                                                                                            |
+| `Tap` `threshold`: `9` px                              | `tolerance`: `10` px, from the first press                                                                                                                                                                                              |
+| `Tap` `posThreshold`: `10` px                          | `tolerance` too                                                                                                                                                                                                                         |
+| `Tap` `pointers`: `1`                                  | No match. A tap has one finger.                                                                                                                                                                                                         |
+| `Press` `time`: `251` ms                               | `delay`: `0` ms                                                                                                                                                                                                                         |
+| `Press` `threshold`: `9` px                            | No match. A move doesn't cancel a hold. Put a `PanRecognizer` in its `failWith`: a pan then drops a hold that didn't start, and ends a hold that started. See [failWith](#failwith).                                                    |
+| `Press` `pointers`: `1`                                | `numInputs`: `1`                                                                                                                                                                                                                        |
+| `Pan` `threshold`: `10` px                             | `posThreshold`: `15` px                                                                                                                                                                                                                 |
+| `Pan` `pointers`: `1`                                  | `numInputs`: `1`                                                                                                                                                                                                                        |
+| `Pan` `direction`: all, horizontal in `new Hammer()`   | `direction`: `"all"`. Pass `"horizontal"` as in `new Hammer()`. If the finger moves vertically first, Hammer.js still starts a horizontal pan once it moves `threshold` on the x axis. gesturx ignores that press, as [Pan](#pan) says. |
+| `Swipe` `velocity`: `0.3` px/ms                        | `escapeVelocity`: `0.9` px/ms. Hammer.js reads the average speed since the press. gesturx reads the speed when the finger lifts.                                                                                                        |
+| `Swipe` `threshold`: `10` px                           | No match. A swipe needs speed, not distance.                                                                                                                                                                                            |
+| `Swipe` `direction`: all, horizontal in `new Hammer()` | `direction`: `"all"`. Pass `"horizontal"` as in `new Hammer()`. Hammer.js reads the direction of the move since the press. gesturx reads the direction of the speed when the finger lifts.                                              |
+| `Swipe` `pointers`: `1`                                | No match. A swipe accepts any number of fingers.                                                                                                                                                                                        |
+| `Pinch` `threshold`: `0`                               | `posThreshold`: `0` px. It is the distance that a finger moves, not a scale.                                                                                                                                                            |
+| `Pinch` `pointers`: `2`                                | No match. A pinch accepts two fingers or more.                                                                                                                                                                                          |
+| `Rotate` `threshold`: `0` degrees                      | `posThreshold`: `15` px. It is the distance that a finger moves, not an angle.                                                                                                                                                          |
+| `Rotate` `pointers`: `2`                               | `numInputs`: `2`                                                                                                                                                                                                                        |
+| `event`, on every recognizer                           | Not needed. Each recognizer has its own `events$`.                                                                                                                                                                                      |
+| `enable`, on every recognizer                          | Unsubscribe from `events$`, or set `container: null`. To block a recognizer for a time, give it a `failWith` source, as in [failWith](#failwith).                                                                                       |
+| `recognizeWith`                                        | Not needed. Recognizers run together unless `failWith` blocks them.                                                                                                                                                                     |
+| `requireFailure`                                       | `failWith`. It drops the blocked gesture, and doesn't wait for the other one to fail. For a tap that waits for a double tap, use one `TapRecognizer` with `maxTaps: 2`.                                                                 |
+| `touchAction`: `compute`                               | No match. Set `touch-action` in your CSS, from the table in [Quick start](#quick-start). For a horizontal pan or swipe, `compute` gives `pan-y`, as that table does.                                                                    |
+| `cssProps`                                             | No match. Set the CSS properties in your CSS.                                                                                                                                                                                           |
 
 Event fields:
 
@@ -756,6 +794,7 @@ export class CarouselComponent {
 - Angular subscribes to the output for each `(appSwipe)` binding. That subscription starts the recognizer.
 - When Angular destroys the element, `outputFromObservable` unsubscribes with `takeUntilDestroyed`. This stops the recognizer and removes its listeners.
 - The directive sets `touch-action: none`, as `HammerModule` did by default. `HammerModule` turns on pinch and rotate, and Hammer.js sets `none` on an element with a pinch or a rotation.
+- For a carousel in a page that scrolls, create the recognizer with `options: { direction: "horizontal" }`, and set `touch-action: pan-y`, as in [Quick start](#quick-start). The page then scrolls on a vertical move over the carousel.
 - Write a directive for each recognizer that your templates use. Several directives on one element work together.
 - To set options from the template, add an input, and pass it to `update()` in an `effect()`.
 - When you subscribe to `events$` in your code, stop the subscription with `takeUntilDestroyed()`.
