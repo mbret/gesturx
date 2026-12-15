@@ -4,25 +4,15 @@ on:
     branches: main
 
 # Only the release job gets the rights to publish to npm and to write to the repository.
-# The test and build jobs run the dev dependencies, so they get read access only.
+# The ci and build jobs run the dev dependencies, so they get read access only.
 permissions: {}
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  # Every check of a pull request, on the merged main: pull requests that passed CI one by one can fail together.
+  ci:
+    uses: ./.github/workflows/ci.yml
     permissions:
       contents: read # for checkout
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          package-manager-cache: false # no dependency cache in the workflow that publishes
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
 
   build:
     runs-on: ubuntu-latest
@@ -51,7 +41,7 @@ jobs:
           retention-days: 1
 
   release:
-    needs: [test, build]
+    needs: [ci, build]
     runs-on: ubuntu-latest
     environment: release # the npm trusted publisher and the branch rule of this environment limit publishing to main
     permissions:
@@ -72,7 +62,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
         run: npm audit signatures
-      # Download by ID, not by name: code in the test job can delete the artifact and upload another one with the same name.
+      # Download by ID, not by name: code in the ci jobs can delete the artifact and upload another one with the same name.
       - uses: actions/download-artifact@v8
         with:
           artifact-ids: ${{ needs.build.outputs.dist-artifact-id }}
