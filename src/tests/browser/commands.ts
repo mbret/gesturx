@@ -1,7 +1,7 @@
 /// <reference types="@vitest/browser-playwright" />
 
 import type { BrowserCommand, BrowserCommandContext } from "vitest/node";
-import type { Point } from "../utils.ts";
+import type { Point } from "../../core/testing/index.ts";
 
 /** A step of a gesture, `at` ms after the first step. */
 export type Timed<T> = T & { at: number };
