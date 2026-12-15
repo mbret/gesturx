@@ -5,10 +5,10 @@ import {
 	dragAtTimes,
 	eventsFor,
 	flickAfterSlowDrag,
-	sendPointer,
 	stopAfterFastDrag,
 	waitFor,
 } from "../../tests/utils.ts";
+import { sendPointer } from "../testing/index.ts";
 import { RotateRecognizer } from "./RotateRecognizer.ts";
 
 /** A point at `degrees` on a circle of radius 100 around (200, 200). */
@@ -32,21 +32,25 @@ describe("RotateRecognizer", () => {
 		const [start = 0, ...steps] = angles;
 		const end = steps[steps.length - 1] ?? start;
 
-		sendPointer(container, "pointerdown", onCircle(start), 1);
+		sendPointer(container, "pointerdown", onCircle(start), { pointerId: 1 });
 		await waitFor(5);
-		sendPointer(container, "pointerdown", onCircle(start + 180), 2);
+		sendPointer(container, "pointerdown", onCircle(start + 180), {
+			pointerId: 2,
+		});
 
 		for (const angle of steps) {
 			await waitFor(5);
-			sendPointer(container, "pointermove", onCircle(angle), 1);
+			sendPointer(container, "pointermove", onCircle(angle), { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointermove", onCircle(angle + 180), 2);
+			sendPointer(container, "pointermove", onCircle(angle + 180), {
+				pointerId: 2,
+			});
 		}
 
 		await waitFor(5);
-		sendPointer(container, "pointerup", onCircle(end), 1);
+		sendPointer(container, "pointerup", onCircle(end), { pointerId: 1 });
 		await waitFor(5);
-		sendPointer(container, "pointerup", onCircle(end + 180), 2);
+		sendPointer(container, "pointerup", onCircle(end + 180), { pointerId: 2 });
 	};
 
 	it("needs two fingers", async () => {
@@ -170,23 +174,43 @@ describe("RotateRecognizer", () => {
 		const recognizer = new RotateRecognizer({ container });
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendPointer(container, "pointerdown", { x: 0, y: 100 }, 1);
+			sendPointer(container, "pointerdown", { x: 0, y: 100 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointerdown", { x: 100, y: 100 }, 2);
+			sendPointer(
+				container,
+				"pointerdown",
+				{ x: 100, y: 100 },
+				{ pointerId: 2 },
+			);
 			await waitFor(5);
-			sendPointer(container, "pointermove", { x: 0, y: 120 }, 1);
+			sendPointer(container, "pointermove", { x: 0, y: 120 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointermove", { x: 100, y: 120 }, 2);
+			sendPointer(
+				container,
+				"pointermove",
+				{ x: 100, y: 120 },
+				{ pointerId: 2 },
+			);
 			await waitFor(5);
-			sendPointer(container, "pointerdown", { x: 50, y: 120 }, 3);
+			sendPointer(
+				container,
+				"pointerdown",
+				{ x: 50, y: 120 },
+				{ pointerId: 3 },
+			);
 			await waitFor(5);
-			sendPointer(container, "pointermove", { x: 50, y: 121 }, 3);
+			sendPointer(
+				container,
+				"pointermove",
+				{ x: 50, y: 121 },
+				{ pointerId: 3 },
+			);
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 0, y: 120 }, 1);
+			sendPointer(container, "pointerup", { x: 0, y: 120 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 100, y: 120 }, 2);
+			sendPointer(container, "pointerup", { x: 100, y: 120 }, { pointerId: 2 });
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 50, y: 121 }, 3);
+			sendPointer(container, "pointerup", { x: 50, y: 121 }, { pointerId: 3 });
 		});
 
 		const withThirdFinger = events.findIndex(
@@ -238,19 +262,19 @@ describe("RotateRecognizer", () => {
 			});
 
 			const events = await eventsFor(recognizer.events$, async () => {
-				sendPointer(container, "pointerdown", onCircle(0), 1);
+				sendPointer(container, "pointerdown", onCircle(0), { pointerId: 1 });
 				await waitFor(5);
-				sendPointer(container, "pointerdown", onCircle(180), 2);
+				sendPointer(container, "pointerdown", onCircle(180), { pointerId: 2 });
 				await waitFor(5);
-				sendPointer(container, "pointermove", onCircle(30), 1);
+				sendPointer(container, "pointermove", onCircle(30), { pointerId: 1 });
 				await waitFor(5);
-				sendPointer(container, "pointermove", onCircle(210), 2);
+				sendPointer(container, "pointermove", onCircle(210), { pointerId: 2 });
 				await waitFor(5);
 				running$.next(true);
-				sendPointer(container, "pointermove", onCircle(60), 1);
+				sendPointer(container, "pointermove", onCircle(60), { pointerId: 1 });
 				await waitFor(5);
-				sendPointer(container, "pointerup", onCircle(60), 1);
-				sendPointer(container, "pointerup", onCircle(210), 2);
+				sendPointer(container, "pointerup", onCircle(60), { pointerId: 1 });
+				sendPointer(container, "pointerup", onCircle(210), { pointerId: 2 });
 			});
 
 			expect(events.map(({ type }) => type)).toEqual([

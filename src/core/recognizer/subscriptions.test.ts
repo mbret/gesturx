@@ -1,19 +1,16 @@
 import { BehaviorSubject, Observable } from "rxjs";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-	createContainer,
-	eventsFor,
-	sendMouse,
-	sendPointer,
-	waitFor,
-} from "../../tests/utils.ts";
+import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
 import { RotateRecognizer } from "../rotate/RotateRecognizer.ts";
 import { SwipeRecognizer } from "../swipe/SwipeRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
+import { sendPointer } from "../testing/index.ts";
 import { type FailWith, Recognizer } from "./Recognizer.ts";
+
+const mouse = { pointerType: "mouse" } as const;
 
 /** Counts the listeners added to `target` and not removed since. */
 const countListeners = (target: EventTarget) => {
@@ -72,11 +69,11 @@ describe.each(recognizers)("%s", (_, Recognizer) => {
 
 	/** Two fingers pressed, the second one moving. They stay pressed. */
 	const pressTwoFingers = async () => {
-		sendPointer(container, "pointerdown", { x: 100, y: 0 }, 1);
+		sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 1 });
 		await waitFor(5);
-		sendPointer(container, "pointerdown", { x: 200, y: 0 }, 2);
+		sendPointer(container, "pointerdown", { x: 200, y: 0 }, { pointerId: 2 });
 		await waitFor(5);
-		sendPointer(container, "pointermove", { x: 250, y: 50 }, 2);
+		sendPointer(container, "pointermove", { x: 250, y: 50 }, { pointerId: 2 });
 		await waitFor(5);
 	};
 
@@ -120,20 +117,25 @@ describe.each(recognizers)("%s", (_, Recognizer) => {
 
 			// two fingers
 			await pressTwoFingers();
-			sendPointer(container, "pointerup", { x: 250, y: 50 }, 2);
-			sendPointer(container, "pointerup", { x: 100, y: 0 }, 1);
+			sendPointer(container, "pointerup", { x: 250, y: 50 }, { pointerId: 2 });
+			sendPointer(container, "pointerup", { x: 100, y: 0 }, { pointerId: 1 });
 			await waitFor(20);
 
 			// mouse drags released without a pointerup
 			for (const release of [
-				() => sendMouse(container, "pointercancel", { x: 100, y: 0 }),
-				() => sendMouse(container, "contextmenu", { x: 100, y: 0 }),
+				() => sendPointer(container, "pointercancel", { x: 100, y: 0 }, mouse),
+				() => sendPointer(container, "contextmenu", { x: 100, y: 0 }, mouse),
 				() =>
-					sendMouse(container, "pointermove", { x: 150, y: 0 }, { buttons: 0 }),
+					sendPointer(
+						container,
+						"pointermove",
+						{ x: 150, y: 0 },
+						{ ...mouse, buttons: 0 },
+					),
 			]) {
-				sendMouse(container, "pointerdown", { x: 0, y: 0 });
+				sendPointer(container, "pointerdown", { x: 0, y: 0 }, mouse);
 				await waitFor(5);
-				sendMouse(container, "pointermove", { x: 100, y: 0 });
+				sendPointer(container, "pointermove", { x: 100, y: 0 }, mouse);
 				await waitFor(5);
 				release();
 				await waitFor(20);
@@ -310,14 +312,14 @@ describe("with failWith", () => {
 	});
 
 	const pinch = async () => {
-		sendPointer(container, "pointerdown", { x: 100, y: 0 }, 1);
+		sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 1 });
 		await waitFor(5);
-		sendPointer(container, "pointerdown", { x: 200, y: 0 }, 2);
+		sendPointer(container, "pointerdown", { x: 200, y: 0 }, { pointerId: 2 });
 		await waitFor(5);
-		sendPointer(container, "pointermove", { x: 250, y: 0 }, 2);
+		sendPointer(container, "pointermove", { x: 250, y: 0 }, { pointerId: 2 });
 		await waitFor(5);
-		sendPointer(container, "pointerup", { x: 250, y: 0 }, 2);
-		sendPointer(container, "pointerup", { x: 100, y: 0 }, 1);
+		sendPointer(container, "pointerup", { x: 250, y: 0 }, { pointerId: 2 });
+		sendPointer(container, "pointerup", { x: 100, y: 0 }, { pointerId: 1 });
 	};
 
 	it("still knows a failWith recognizer runs after an update", async () => {
@@ -501,7 +503,7 @@ describe("when subscribed again right after an unsubscribe", () => {
 		const subscription = recognizer.events$.subscribe();
 
 		await waitFor(1);
-		sendPointer(container, "pointerdown", { x: 100, y: 100 }, 1);
+		sendPointer(container, "pointerdown", { x: 100, y: 100 }, { pointerId: 1 });
 		await waitFor(5);
 
 		subscription.unsubscribe();
@@ -516,16 +518,26 @@ describe("when subscribed again right after an unsubscribe", () => {
 		await unsubscribeWithAFingerPressed(recognizer);
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendPointer(container, "pointerdown", { x: 200, y: 100 }, 2);
+			sendPointer(
+				container,
+				"pointerdown",
+				{ x: 200, y: 100 },
+				{ pointerId: 2 },
+			);
 
 			for (const x of [230, 260, 290]) {
 				await waitFor(8);
-				sendPointer(container, "pointermove", { x, y: x - 100 }, 2);
+				sendPointer(
+					container,
+					"pointermove",
+					{ x, y: x - 100 },
+					{ pointerId: 2 },
+				);
 			}
 
 			await waitFor(8);
-			sendPointer(container, "pointerup", { x: 290, y: 190 }, 2);
-			sendPointer(container, "pointerup", { x: 100, y: 100 }, 1);
+			sendPointer(container, "pointerup", { x: 290, y: 190 }, { pointerId: 2 });
+			sendPointer(container, "pointerup", { x: 100, y: 100 }, { pointerId: 1 });
 		});
 
 		// it only knows the second finger, and needs two
@@ -542,17 +554,17 @@ describe("when subscribed again right after an unsubscribe", () => {
 		const pointers = recognizer.pointers$.subscribe();
 
 		await waitFor(1);
-		sendPointer(container, "pointerdown", { x: 100, y: 100 }, 1);
+		sendPointer(container, "pointerdown", { x: 100, y: 100 }, { pointerId: 1 });
 		await waitFor(5);
 
 		const events = await eventsFor(recognizer.events$, async () => {
 			for (const x of [130, 160, 200]) {
 				await waitFor(8);
-				sendPointer(container, "pointermove", { x, y: 100 }, 1);
+				sendPointer(container, "pointermove", { x, y: 100 }, { pointerId: 1 });
 			}
 
 			await waitFor(8);
-			sendPointer(container, "pointerup", { x: 200, y: 100 }, 1);
+			sendPointer(container, "pointerup", { x: 200, y: 100 }, { pointerId: 1 });
 		});
 
 		pointers.unsubscribe();
@@ -568,11 +580,11 @@ describe("when subscribed again right after an unsubscribe", () => {
 		const events = await eventsFor(recognizer.events$, async () => {
 			for (const x of [130, 160, 200]) {
 				await waitFor(8);
-				sendPointer(container, "pointermove", { x, y: 100 }, 1);
+				sendPointer(container, "pointermove", { x, y: 100 }, { pointerId: 1 });
 			}
 
 			await waitFor(8);
-			sendPointer(container, "pointerup", { x: 200, y: 100 }, 1);
+			sendPointer(container, "pointerup", { x: 200, y: 100 }, { pointerId: 1 });
 		});
 
 		expect(events).toEqual([]);

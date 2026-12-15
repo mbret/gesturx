@@ -5,14 +5,14 @@ import {
 	dragAtTimes,
 	eventsFor,
 	flickAfterSlowDrag,
-	type Point,
-	sendMouse,
-	sendPointer,
 	stopAfterFastDrag,
 	waitFor,
 } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
+import { type Point, sendPointer } from "../testing/index.ts";
 import { type PanEvent, PanRecognizer } from "./PanRecognizer.ts";
+
+const mouse = { pointerType: "mouse" } as const;
 
 describe("PanRecognizer", () => {
 	let container = createContainer();
@@ -28,15 +28,17 @@ describe("PanRecognizer", () => {
 	const drag = async (points: Point[], id = 1) => {
 		const [start = { x: 0, y: 0 }, ...moves] = points;
 
-		sendPointer(container, "pointerdown", start, id);
+		sendPointer(container, "pointerdown", start, { pointerId: id });
 
 		for (const point of moves) {
 			await waitFor(5);
-			sendPointer(container, "pointermove", point, id);
+			sendPointer(container, "pointermove", point, { pointerId: id });
 		}
 
 		await waitFor(5);
-		sendPointer(container, "pointerup", moves[moves.length - 1] ?? start, id);
+		sendPointer(container, "pointerup", moves[moves.length - 1] ?? start, {
+			pointerId: id,
+		});
 	};
 
 	const along = (...xs: number[]) => xs.map((x) => ({ x, y: 0 }));
@@ -126,19 +128,19 @@ describe("PanRecognizer", () => {
 		const recognizer = new PanRecognizer({ container });
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendPointer(container, "pointerdown", { x: 0, y: 0 }, 1);
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointermove", { x: 50, y: 0 }, 1);
+			sendPointer(container, "pointermove", { x: 50, y: 0 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointermove", { x: 60, y: 0 }, 1);
+			sendPointer(container, "pointermove", { x: 60, y: 0 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointerdown", { x: 200, y: 0 }, 2);
+			sendPointer(container, "pointerdown", { x: 200, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
-			sendPointer(container, "pointermove", { x: 210, y: 0 }, 2);
+			sendPointer(container, "pointermove", { x: 210, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 60, y: 0 }, 1);
+			sendPointer(container, "pointerup", { x: 60, y: 0 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 210, y: 0 }, 2);
+			sendPointer(container, "pointerup", { x: 210, y: 0 }, { pointerId: 2 });
 		});
 
 		expect(events).toMatchObject([
@@ -158,15 +160,15 @@ describe("PanRecognizer", () => {
 		const recognizer = new PanRecognizer({ container });
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendPointer(container, "pointerdown", { x: 0, y: 0 }, 1);
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointermove", { x: 50, y: 0 }, 1);
+			sendPointer(container, "pointermove", { x: 50, y: 0 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointerdown", { x: 200, y: 0 }, 2);
+			sendPointer(container, "pointerdown", { x: 200, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
-			sendPointer(container, "contextmenu", { x: 50, y: 0 }, 1);
+			sendPointer(container, "contextmenu", { x: 50, y: 0 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 200, y: 0 }, 2);
+			sendPointer(container, "pointerup", { x: 200, y: 0 }, { pointerId: 2 });
 		});
 
 		expect(events).toMatchObject([
@@ -237,15 +239,20 @@ describe("PanRecognizer", () => {
 					vi.useFakeTimers({ toFake: ["Date"] });
 
 					try {
-						sendMouse(container, "pointerdown", { x: 0, y: 0 });
+						sendPointer(container, "pointerdown", { x: 0, y: 0 }, mouse);
 
 						for (const x of [40, 80, 120]) {
 							vi.advanceTimersByTime(20);
-							sendMouse(container, "pointermove", { x, y: 0 });
+							sendPointer(container, "pointermove", { x, y: 0 }, mouse);
 						}
 
 						vi.advanceTimersByTime(10);
-						sendMouse(container, type, { x: 120, y: 0 }, { buttons });
+						sendPointer(
+							container,
+							type,
+							{ x: 120, y: 0 },
+							{ ...mouse, buttons },
+						);
 					} finally {
 						vi.useRealTimers();
 					}
@@ -284,13 +291,13 @@ describe("PanRecognizer", () => {
 
 	describe("with numInputs", () => {
 		const twoFingerDrag = async () => {
-			sendPointer(container, "pointerdown", { x: 0, y: 0 }, 1);
-			sendPointer(container, "pointerdown", { x: 100, y: 0 }, 2);
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
+			sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
-			sendPointer(container, "pointermove", { x: 50, y: 0 }, 1);
+			sendPointer(container, "pointermove", { x: 50, y: 0 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 50, y: 0 }, 1);
-			sendPointer(container, "pointerup", { x: 100, y: 0 }, 2);
+			sendPointer(container, "pointerup", { x: 50, y: 0 }, { pointerId: 1 });
+			sendPointer(container, "pointerup", { x: 100, y: 0 }, { pointerId: 2 });
 		};
 
 		it("does not start with fewer fingers", async () => {
@@ -457,10 +464,20 @@ describe("PanRecognizer", () => {
 			const holding = hold.events$.subscribe();
 
 			const events = await eventsFor(recognizer.events$, async () => {
-				sendPointer(holdContainer, "pointerdown", { x: 0, y: 0 }, 9);
+				sendPointer(
+					holdContainer,
+					"pointerdown",
+					{ x: 0, y: 0 },
+					{ pointerId: 9 },
+				);
 				await waitFor(5);
 				await drag(along(0, 50));
-				sendPointer(holdContainer, "pointerup", { x: 0, y: 0 }, 9);
+				sendPointer(
+					holdContainer,
+					"pointerup",
+					{ x: 0, y: 0 },
+					{ pointerId: 9 },
+				);
 				await waitFor(5);
 				await drag(along(0, 50));
 			});

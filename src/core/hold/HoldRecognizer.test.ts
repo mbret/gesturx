@@ -5,10 +5,10 @@ import {
 	dragAtTimes,
 	eventsFor,
 	flickAfterSlowDrag,
-	sendPointer,
 	stopAfterFastDrag,
 	waitFor,
 } from "../../tests/utils.ts";
+import { sendPointer } from "../testing/index.ts";
 import { HoldRecognizer } from "./HoldRecognizer.ts";
 
 describe("HoldRecognizer", () => {
@@ -21,13 +21,23 @@ describe("HoldRecognizer", () => {
 	/** Fingers `ids` pressed together, released after `duration`. */
 	const hold = async (duration: number, ids = [1]) => {
 		for (const id of ids) {
-			sendPointer(container, "pointerdown", { x: id * 100, y: 0 }, id);
+			sendPointer(
+				container,
+				"pointerdown",
+				{ x: id * 100, y: 0 },
+				{ pointerId: id },
+			);
 		}
 
 		await waitFor(duration);
 
 		for (const id of ids) {
-			sendPointer(container, "pointerup", { x: id * 100, y: 0 }, id);
+			sendPointer(
+				container,
+				"pointerup",
+				{ x: id * 100, y: 0 },
+				{ pointerId: id },
+			);
 		}
 	};
 

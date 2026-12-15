@@ -1,11 +1,6 @@
 import { BehaviorSubject, type Observable } from "rxjs";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-	createContainer,
-	eventsFor,
-	sendPointer,
-	waitFor,
-} from "../../tests/utils.ts";
+import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
@@ -13,6 +8,7 @@ import { Recognizable } from "../recognizable/Recognizable.ts";
 import { RotateRecognizer } from "../rotate/RotateRecognizer.ts";
 import { SwipeRecognizer } from "../swipe/SwipeRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
+import { sendPointer } from "../testing/index.ts";
 
 let container = createContainer();
 
@@ -45,37 +41,41 @@ const turn = async (angles: number[]) => {
 	const [start = 0, ...steps] = angles;
 	const end = steps[steps.length - 1] ?? start;
 
-	sendPointer(container, "pointerdown", onCircle(start), 1);
+	sendPointer(container, "pointerdown", onCircle(start), { pointerId: 1 });
 	await waitFor(5);
-	sendPointer(container, "pointerdown", onCircle(start + 180), 2);
+	sendPointer(container, "pointerdown", onCircle(start + 180), {
+		pointerId: 2,
+	});
 
 	for (const angle of steps) {
 		await waitFor(5);
-		sendPointer(container, "pointermove", onCircle(angle), 1);
+		sendPointer(container, "pointermove", onCircle(angle), { pointerId: 1 });
 		await waitFor(5);
-		sendPointer(container, "pointermove", onCircle(angle + 180), 2);
+		sendPointer(container, "pointermove", onCircle(angle + 180), {
+			pointerId: 2,
+		});
 	}
 
 	await waitFor(5);
-	sendPointer(container, "pointerup", onCircle(end), 1);
-	sendPointer(container, "pointerup", onCircle(end + 180), 2);
+	sendPointer(container, "pointerup", onCircle(end), { pointerId: 1 });
+	sendPointer(container, "pointerup", onCircle(end + 180), { pointerId: 2 });
 	await waitFor(20);
 };
 
 /** Two fingers 100px apart spreading to 200px. */
 const spread = async () => {
-	sendPointer(container, "pointerdown", { x: 100, y: 0 }, 1);
+	sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 1 });
 	await waitFor(5);
-	sendPointer(container, "pointerdown", { x: 200, y: 0 }, 2);
+	sendPointer(container, "pointerdown", { x: 200, y: 0 }, { pointerId: 2 });
 
 	for (const x of [250, 300]) {
 		await waitFor(5);
-		sendPointer(container, "pointermove", { x, y: 0 }, 2);
+		sendPointer(container, "pointermove", { x, y: 0 }, { pointerId: 2 });
 	}
 
 	await waitFor(5);
-	sendPointer(container, "pointerup", { x: 300, y: 0 }, 2);
-	sendPointer(container, "pointerup", { x: 100, y: 0 }, 1);
+	sendPointer(container, "pointerup", { x: 300, y: 0 }, { pointerId: 2 });
+	sendPointer(container, "pointerup", { x: 100, y: 0 }, { pointerId: 1 });
 	await waitFor(20);
 };
 

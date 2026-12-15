@@ -5,12 +5,7 @@ import {
 	Subject,
 } from "rxjs";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-	createContainer,
-	eventsFor,
-	sendPointer,
-	waitFor,
-} from "../../tests/utils.ts";
+import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
@@ -18,6 +13,7 @@ import { Recognizable } from "../recognizable/Recognizable.ts";
 import { RotateRecognizer } from "../rotate/RotateRecognizer.ts";
 import { SwipeRecognizer } from "../swipe/SwipeRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
+import { sendPointer } from "../testing/index.ts";
 import type { FailWith, RecognizerEvent } from "./Recognizer.ts";
 
 let container = createContainer();
@@ -55,9 +51,20 @@ const holdSource = () => {
 
 	return {
 		source,
-		press: () => sendPointer(sourceContainer, "pointerdown", { x: 0, y: 0 }, 9),
+		press: () =>
+			sendPointer(
+				sourceContainer,
+				"pointerdown",
+				{ x: 0, y: 0 },
+				{ pointerId: 9 },
+			),
 		release: async () => {
-			sendPointer(sourceContainer, "pointerup", { x: 0, y: 0 }, 9);
+			sendPointer(
+				sourceContainer,
+				"pointerup",
+				{ x: 0, y: 0 },
+				{ pointerId: 9 },
+			);
 			await waitFor(5);
 		},
 		unsubscribe: () => subscription.unsubscribe(),
@@ -134,15 +141,25 @@ describe("failWith", () => {
 
 		const types = await typesFor(recognizer.events$, async () => {
 			// the pan runs, until the hold stops it
-			sendPointer(panContainer, "pointerdown", { x: 0, y: 0 }, 8);
+			sendPointer(
+				panContainer,
+				"pointerdown",
+				{ x: 0, y: 0 },
+				{ pointerId: 8 },
+			);
 			await waitFor(5);
-			sendPointer(panContainer, "pointermove", { x: 40, y: 0 }, 8);
+			sendPointer(
+				panContainer,
+				"pointermove",
+				{ x: 40, y: 0 },
+				{ pointerId: 8 },
+			);
 			await waitFor(5);
 			press();
 			await waitFor(5);
 			await drag(container);
 			await release();
-			sendPointer(panContainer, "pointerup", { x: 40, y: 0 }, 8);
+			sendPointer(panContainer, "pointerup", { x: 40, y: 0 }, { pointerId: 8 });
 		});
 
 		panning.unsubscribe();
@@ -174,9 +191,19 @@ describe("failWith", () => {
 			await waitFor(5);
 			sendPointer(container, "pointermove", { x: 40, y: 0 });
 			await waitFor(5);
-			sendPointer(sourceContainer, "pointerdown", { x: 0, y: 0 }, 9);
+			sendPointer(
+				sourceContainer,
+				"pointerdown",
+				{ x: 0, y: 0 },
+				{ pointerId: 9 },
+			);
 			await waitFor(5);
-			sendPointer(sourceContainer, "pointerup", { x: 0, y: 0 }, 9);
+			sendPointer(
+				sourceContainer,
+				"pointerup",
+				{ x: 0, y: 0 },
+				{ pointerId: 9 },
+			);
 			sendPointer(container, "pointerup", { x: 40, y: 0 });
 		});
 
@@ -225,15 +252,20 @@ describe.each<
 		const stopped = { after: 0, before: 0 };
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendPointer(container, "pointerdown", { x: 0, y: 0 }, 1);
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
 
 			if (fingers === 2) {
-				sendPointer(container, "pointerdown", { x: 0, y: 100 }, 2);
+				sendPointer(
+					container,
+					"pointerdown",
+					{ x: 0, y: 100 },
+					{ pointerId: 2 },
+				);
 			}
 
 			for (const x of [20, 40]) {
 				await waitFor(5);
-				sendPointer(container, "pointermove", { x, y: 0 }, 1);
+				sendPointer(container, "pointermove", { x, y: 0 }, { pointerId: 1 });
 			}
 
 			// long after the latest move
@@ -242,8 +274,8 @@ describe.each<
 			running$.next(true);
 			stopped.before = Date.now();
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 40, y: 0 }, 1);
-			sendPointer(container, "pointerup", { x: 0, y: 100 }, 2);
+			sendPointer(container, "pointerup", { x: 40, y: 0 }, { pointerId: 1 });
+			sendPointer(container, "pointerup", { x: 0, y: 100 }, { pointerId: 2 });
 		});
 
 		const end = events[events.length - 1];

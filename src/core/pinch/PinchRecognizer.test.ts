@@ -4,10 +4,10 @@ import {
 	dragAtTimes,
 	eventsFor,
 	flickAfterSlowDrag,
-	sendPointer,
 	stopAfterFastDrag,
 	waitFor,
 } from "../../tests/utils.ts";
+import { sendPointer } from "../testing/index.ts";
 import { PinchRecognizer } from "./PinchRecognizer.ts";
 
 describe("PinchRecognizer", () => {
@@ -24,21 +24,21 @@ describe("PinchRecognizer", () => {
 	const pinch = async (xs: number[]) => {
 		const [start = 200, ...moves] = xs;
 
-		sendPointer(container, "pointerdown", { x: 100, y: 0 }, 1);
+		sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 1 });
 		await waitFor(5);
-		sendPointer(container, "pointerdown", { x: start, y: 0 }, 2);
+		sendPointer(container, "pointerdown", { x: start, y: 0 }, { pointerId: 2 });
 
 		for (const x of moves) {
 			await waitFor(5);
-			sendPointer(container, "pointermove", { x, y: 0 }, 2);
+			sendPointer(container, "pointermove", { x, y: 0 }, { pointerId: 2 });
 		}
 
 		await waitFor(5);
 		const end = moves[moves.length - 1] ?? start;
 
-		sendPointer(container, "pointerup", { x: end, y: 0 }, 2);
+		sendPointer(container, "pointerup", { x: end, y: 0 }, { pointerId: 2 });
 		await waitFor(5);
-		sendPointer(container, "pointerup", { x: 100, y: 0 }, 1);
+		sendPointer(container, "pointerup", { x: 100, y: 0 }, { pointerId: 1 });
 	};
 
 	it("needs two fingers", async () => {
@@ -147,29 +147,34 @@ describe("PinchRecognizer", () => {
 		 * apart, and lift.
 		 */
 		const pinchWithAThirdFinger = async (thirdFingerMove: number) => {
-			sendPointer(container, "pointerdown", { x: 100, y: 0 }, 1);
+			sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointerdown", { x: 200, y: 0 }, 2);
+			sendPointer(container, "pointerdown", { x: 200, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
-			sendPointer(container, "pointermove", { x: 300, y: 0 }, 2);
+			sendPointer(container, "pointermove", { x: 300, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
 
 			const third = { x: 200, y: 100 + thirdFingerMove };
 
-			sendPointer(container, "pointerdown", { x: 200, y: 100 }, 3);
+			sendPointer(
+				container,
+				"pointerdown",
+				{ x: 200, y: 100 },
+				{ pointerId: 3 },
+			);
 			await waitFor(5);
 			if (thirdFingerMove) {
-				sendPointer(container, "pointermove", third, 3);
+				sendPointer(container, "pointermove", third, { pointerId: 3 });
 				await waitFor(5);
 			}
-			sendPointer(container, "pointerup", third, 3);
+			sendPointer(container, "pointerup", third, { pointerId: 3 });
 			await waitFor(5);
 
-			sendPointer(container, "pointermove", { x: 310, y: 0 }, 2);
+			sendPointer(container, "pointermove", { x: 310, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 310, y: 0 }, 2);
+			sendPointer(container, "pointerup", { x: 310, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 100, y: 0 }, 1);
+			sendPointer(container, "pointerup", { x: 100, y: 0 }, { pointerId: 1 });
 		};
 
 		it("keeps the scale and distance it reached, and continues from there", async () => {

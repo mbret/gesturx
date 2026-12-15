@@ -1,12 +1,8 @@
 import { BehaviorSubject } from "rxjs";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-	createContainer,
-	eventsFor,
-	sendPointer,
-	waitFor,
-} from "../../tests/utils.ts";
+import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { RotateRecognizer } from "../rotate/RotateRecognizer.ts";
+import { sendPointer } from "../testing/index.ts";
 import { PinchRecognizer } from "./PinchRecognizer.ts";
 
 describe("PinchRecognizer with failWith", () => {
@@ -18,15 +14,15 @@ describe("PinchRecognizer with failWith", () => {
 
 	/** Two fingers 100px apart, the second moving 50px further, then released. */
 	const pinch = async () => {
-		sendPointer(container, "pointerdown", { x: 100, y: 0 }, 1);
+		sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 1 });
 		await waitFor(5);
-		sendPointer(container, "pointerdown", { x: 200, y: 0 }, 2);
+		sendPointer(container, "pointerdown", { x: 200, y: 0 }, { pointerId: 2 });
 		await waitFor(5);
-		sendPointer(container, "pointermove", { x: 250, y: 0 }, 2);
+		sendPointer(container, "pointermove", { x: 250, y: 0 }, { pointerId: 2 });
 		await waitFor(5);
-		sendPointer(container, "pointerup", { x: 250, y: 0 }, 2);
+		sendPointer(container, "pointerup", { x: 250, y: 0 }, { pointerId: 2 });
 		await waitFor(5);
-		sendPointer(container, "pointerup", { x: 100, y: 0 }, 1);
+		sendPointer(container, "pointerup", { x: 100, y: 0 }, { pointerId: 1 });
 	};
 
 	it("does not start while it is active", async () => {
@@ -72,17 +68,17 @@ describe("PinchRecognizer with failWith", () => {
 		});
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendPointer(container, "pointerdown", { x: 100, y: 0 }, 1);
+			sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointerdown", { x: 200, y: 0 }, 2);
+			sendPointer(container, "pointerdown", { x: 200, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
-			sendPointer(container, "pointermove", { x: 250, y: 0 }, 2);
+			sendPointer(container, "pointermove", { x: 250, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
 			running$.next(true);
-			sendPointer(container, "pointermove", { x: 300, y: 0 }, 2);
+			sendPointer(container, "pointermove", { x: 300, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 300, y: 0 }, 2);
-			sendPointer(container, "pointerup", { x: 100, y: 0 }, 1);
+			sendPointer(container, "pointerup", { x: 300, y: 0 }, { pointerId: 2 });
+			sendPointer(container, "pointerup", { x: 100, y: 0 }, { pointerId: 1 });
 		});
 
 		expect(events.map(({ type }) => type)).toEqual([
@@ -100,16 +96,16 @@ describe("PinchRecognizer with failWith", () => {
 		});
 
 		const events = await eventsFor(recognizer.events$, async () => {
-			sendPointer(container, "pointerdown", { x: 100, y: 0 }, 1);
+			sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 1 });
 			await waitFor(5);
-			sendPointer(container, "pointerdown", { x: 200, y: 0 }, 2);
+			sendPointer(container, "pointerdown", { x: 200, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
-			sendPointer(container, "pointermove", { x: 250, y: 0 }, 2);
+			sendPointer(container, "pointermove", { x: 250, y: 0 }, { pointerId: 2 });
 			await waitFor(5);
 			running$.next(true);
 			await waitFor(5);
-			sendPointer(container, "pointerup", { x: 250, y: 0 }, 2);
-			sendPointer(container, "pointerup", { x: 100, y: 0 }, 1);
+			sendPointer(container, "pointerup", { x: 250, y: 0 }, { pointerId: 2 });
+			sendPointer(container, "pointerup", { x: 100, y: 0 }, { pointerId: 1 });
 		});
 
 		expect(events).toMatchObject([
@@ -147,14 +143,39 @@ describe("PinchRecognizer with failWith", () => {
 
 		const events = await eventsFor(recognizer.events$, async () => {
 			// two fingers, one moving past the rotate's 15px threshold
-			sendPointer(rotateContainer, "pointerdown", { x: 0, y: 0 }, 8);
-			sendPointer(rotateContainer, "pointerdown", { x: 100, y: 0 }, 9);
+			sendPointer(
+				rotateContainer,
+				"pointerdown",
+				{ x: 0, y: 0 },
+				{ pointerId: 8 },
+			);
+			sendPointer(
+				rotateContainer,
+				"pointerdown",
+				{ x: 100, y: 0 },
+				{ pointerId: 9 },
+			);
 			await waitFor(5);
-			sendPointer(rotateContainer, "pointermove", { x: 100, y: 30 }, 9);
+			sendPointer(
+				rotateContainer,
+				"pointermove",
+				{ x: 100, y: 30 },
+				{ pointerId: 9 },
+			);
 			await waitFor(5);
 			await pinch();
-			sendPointer(rotateContainer, "pointerup", { x: 100, y: 30 }, 9);
-			sendPointer(rotateContainer, "pointerup", { x: 0, y: 0 }, 8);
+			sendPointer(
+				rotateContainer,
+				"pointerup",
+				{ x: 100, y: 30 },
+				{ pointerId: 9 },
+			);
+			sendPointer(
+				rotateContainer,
+				"pointerup",
+				{ x: 0, y: 0 },
+				{ pointerId: 8 },
+			);
 			await waitFor(5);
 			await pinch();
 		});
