@@ -15,6 +15,7 @@ Try the gestures in the [demo](https://gesturx.vercel.app/).
 - [failWith](#failwith)
 - [Updating a recognizer](#updating-a-recognizer)
 - [Custom gestures](#custom-gestures)
+- [Testing your gestures](#testing-your-gestures)
 - [Notes](#notes)
 
 ## Installation
@@ -432,6 +433,112 @@ drag.events$.subscribe(({ deltaX, deltaY }) => {
 
 A `Recognizable` accepts a custom recognizer like the others. For a complete example, read [`SwipeRecognizer`](https://github.com/mbret/gesturx/blob/main/src/core/swipe/SwipeRecognizer.ts).
 
+## Testing your gestures
+
+`gesturx/testing` dispatches the pointer events of a user on an element, so that your tests can check your gestures. It works in happy-dom and in browsers, with real or fake timers, and it doesn't depend on a test runner.
+
+```ts
+import { type PanEvent, PanRecognizer } from "gesturx";
+import { setupGestures } from "gesturx/testing";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+beforeEach(() => {
+	vi.useFakeTimers();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
+});
+
+it("follows a drag", async () => {
+	const gestures = setupGestures({
+		advanceTimers: vi.advanceTimersByTimeAsync,
+	});
+	const card = document.createElement("div");
+	document.body.append(card);
+
+	const events: PanEvent[] = [];
+	new PanRecognizer({ container: card }).events$.subscribe((event) => {
+		events.push(event);
+	});
+
+	await gestures.pan(card, { from: { x: 0, y: 0 }, to: { x: 100, y: 0 } });
+
+	expect(events[0]).toMatchObject({ type: "panStart" });
+	expect(events[events.length - 1]).toMatchObject({
+		type: "panEnd",
+		center: { x: 100, y: 0 },
+	});
+});
+```
+
+`setupGestures()` returns the gestures below. Each gesture presses its pointers on the element. It resolves after they lift, and after the timers of 0 ms that their last event started. So the events of the gesture are there when it resolves. A tap whose `multiTapThreshold` is above 0, as with a `maxTaps` of 2 or more, comes `multiTapThreshold` after the last release: let that time pass before you read it.
+
+| Gesture                    | What the pointers do                                                                                                                                                    |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tap(element, options?)`   | The pointer presses and releases `taps` times.                                                                                                                          |
+| `hold(element, options?)`  | The fingers press, and lift after `duration`, without a move.                                                                                                           |
+| `pan(element, options)`    | The fingers press at `from`, move to `to` at an even speed in `duration`, stop for 50 ms, and lift. They lift without speed, so they make no swipe.                     |
+| `swipe(element, options)`  | The fingers press at `from`, move to `to` at `velocity`, and lift as they move.                                                                                         |
+| `pinch(element, options)`  | The fingers press around `at`, move apart or closer until their distance is `scale` times the one at the start, stop for 50 ms, and lift.                               |
+| `rotate(element, options)` | The fingers press around `at`, turn around it by `angle` degrees, stop for 50 ms, and lift. A positive angle is clockwise.                                              |
+| `move(element, options)`   | The pointers press at `path(0)`, move through `path` in `duration`, and lift at `path(1)`. The other gestures are moves of this kind. Use it for a gesture of your own. |
+
+| Option        | Gestures                        | Default                                      | Meaning                                                                                                                                                     |
+| ------------- | ------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `at`          | tap, hold, pinch, rotate        | The center of the element                    | Where the pointer presses, or the center of the fingers.                                                                                                    |
+| `from`        | pan, swipe                      | The center of the element                    | Where the center of the fingers starts.                                                                                                                     |
+| `path`        | move                            | Required                                     | A function from the progress of the move, 0 at the press and 1 at the lift, to the points of the pointers. Give the same number of points at each progress. |
+| `stop`        | move                            | `true`                                       | Whether the pointers stop for 50 ms before they lift, so that they lift without speed. Else they lift as they move.                                         |
+| `to`          | pan, swipe                      | Required                                     | Where the center of the fingers ends.                                                                                                                       |
+| `scale`       | pinch                           | Required                                     | The distance between the fingers at the end, divided by the one at the start.                                                                               |
+| `angle`       | rotate                          | Required                                     | The angle that the fingers turn, in degrees.                                                                                                                |
+| `duration`    | hold, pan, pinch, rotate, move  | `500` ms for a hold, `300` ms for the others | The time that the fingers stay pressed, or that they move.                                                                                                  |
+| `velocity`    | swipe                           | `2` px/ms                                    | The speed of the fingers along the move.                                                                                                                    |
+| `taps`        | tap                             | `1`                                          | The number of presses.                                                                                                                                      |
+| `pressTime`   | tap                             | `50` ms                                      | The time that each press lasts.                                                                                                                             |
+| `interval`    | tap                             | `50` ms                                      | The time from a release to the next press.                                                                                                                  |
+| `fingers`     | hold, pan, swipe, pinch, rotate | `2` for a pinch and a rotation, else `1`     | The number of fingers.                                                                                                                                      |
+| `radius`      | hold, pan, swipe, pinch, rotate | `50` px                                      | The distance from each finger to their center, with 2 fingers or more.                                                                                      |
+| `pointerType` | tap, hold, pan, swipe, move     | `"touch"`                                    | `"touch"`, `"mouse"` or `"pen"`. A mouse or a pen has one pointer, so it takes no `fingers`.                                                                |
+
+- The center of an element comes from `getBoundingClientRect()`. happy-dom has no layout, so the center is `{ x: 0, y: 0 }` there. Give `at` or `from`, or mock `getBoundingClientRect()`.
+- The pointers move one step about every 16 ms, as on a screen that refreshes at 60 Hz. A rotation also turns 90 degrees or less in each step.
+- With 2 fingers or more, the first finger stands on the right of their center, and the others follow it clockwise, at equal angles. The `pointerId` of the first finger is 1, of the next one 2, and so on. The first finger is the primary one.
+- A gesture starts after its threshold, so the `deltaX` and `deltaY` of a pan, or the `angle` of a rotation, are smaller than the move of the fingers. See `posThreshold`.
+- The gestures send pointer events only: no mouse, touch or click events.
+- A gesture rejects with a `RangeError` if an option is out of its range, as a negative `duration` or a `velocity` of 0.
+
+### Timers
+
+By default, a gesture waits with `setTimeout` between its steps. A timer can fire late, so the durations and the speeds are not exact.
+
+With fake timers, give `setupGestures()` the function that advances them, as `advanceTimers`. Else a gesture waits forever. In Vitest, give `vi.advanceTimersByTimeAsync`, and in Jest, `jest.advanceTimersByTimeAsync`. The recognizers read the time from `Date.now()`, so fake `Date` too. `vi.useFakeTimers()` and `jest.useFakeTimers()` do it by default. The durations and the speeds are then exact.
+
+### sendPointer
+
+`sendPointer(target, type, point, init?)` dispatches one pointer event at `point`, in client coordinates, and returns it. Use it for the steps that the gestures don't do, as a finger that presses during a pan, or a `pointercancel`. `type` is `pointerdown`, `pointermove`, `pointerup`, `pointercancel`, `pointerleave` or `contextmenu`.
+
+```ts
+import { sendPointer } from "gesturx/testing";
+
+const container = document.getElementById("app")!;
+
+sendPointer(container, "pointerdown", { x: 0, y: 0 });
+sendPointer(container, "pointermove", { x: 40, y: 0 });
+sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 2 });
+sendPointer(container, "pointercancel", { x: 40, y: 0 });
+```
+
+`init` sets the other fields of the event, as `pointerType` or `shiftKey`. The fields that it leaves out are those of a finger:
+
+- `pointerType` is `"touch"`, and `pointerId` is 1. `isPrimary` is `true` for the `pointerId` 1 only.
+- `button` is 0 for `pointerdown` and `pointerup`, 2 for `contextmenu`, and -1 for the others, which press no button.
+- `buttons` is 1, the primary button, except 0 for `pointerup` and `pointercancel`. `pressure` is 0.5 while a button is pressed, else 0.
+- The event bubbles and leaves a shadow root, except `pointerleave`.
+
+Send the `pointerdown` on the element that the pointer presses. A recognizer reads the other events of that pointer on the document, so send them on any element of the page.
+
 ## Notes
 
 ### Start of a gesture
@@ -456,7 +563,7 @@ If another button stays pressed when the primary button is released, the browser
 
 If the page doesn't receive the `pointerup` of a mouse or a pen, the next move of that pointer without the primary button pressed ends its gesture, and a tap fails. The end event references that `pointermove`. As for a `pointercancel`, `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. A new press of that pointer ends the gesture as a `pointercancel` does, then starts a new one.
 
-So each move of a pressed mouse or pen must have the primary button in its `buttons`, as in a browser. Set `buttons` in the mouse and pen events that your tests dispatch.
+So each move of a pressed mouse or pen must have the primary button in its `buttons`, as in a browser. The events of [`gesturx/testing`](#testing-your-gestures) have it.
 
 ## License
 
