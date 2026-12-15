@@ -1,4 +1,5 @@
 export * from "./hold/HoldRecognizer.ts";
+export * from "./offset/offset.ts";
 export * from "./pan/PanRecognizer.ts";
 export * from "./pinch/PinchRecognizer.ts";
 export * from "./recognizable/Recognizable.ts";

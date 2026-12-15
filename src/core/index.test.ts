@@ -15,6 +15,16 @@ describe("gesturx", () => {
 		expect(gesturx).toHaveProperty(name, expect.any(Function));
 	});
 
+	it("exports the offset operator and its types", () => {
+		expect(gesturx).toHaveProperty("offset", expect.any(Function));
+		// only tsc checks the types, as part of npm run build
+		expectTypeOf<gesturx.OffsetOptions>().toHaveProperty("inertia");
+		expectTypeOf<gesturx.OffsetBounds>().toHaveProperty("scale");
+		expectTypeOf<gesturx.OffsetEvent<gesturx.PanEvent>>().toHaveProperty(
+			"offsetX",
+		);
+	});
+
 	it("exports the type of the hold events", () => {
 		// only tsc checks it, as part of npm run build
 		expectTypeOf<gesturx.HoldEvent["type"]>().toEqualTypeOf<
