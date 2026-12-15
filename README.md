@@ -15,6 +15,7 @@ To replace Hammer.js, or the `HammerModule` that Angular 22 removed, read [From 
 - [Recognizers](#recognizers): [Tap](#tap), [Pan](#pan), [Pinch](#pinch), [Rotate](#rotate), [Swipe](#swipe), [Hold](#hold)
 - [Events](#events)
 - [offset](#offset): keep the move across gestures, in bounds, with inertia
+- [Pointer types and buttons](#pointer-types-and-buttons)
 - [failWith](#failwith)
 - [Updating a recognizer](#updating-a-recognizer)
 - [Custom gestures](#custom-gestures)
@@ -108,6 +109,7 @@ subscription.unsubscribe();
 - `events$` emits `{ event, recognizer }` for the events of all its recognizers.
 - `state$` emits `{ fingers }`: the most fingers that one of its recognizers recognizes at that moment.
 - `update({ container })` sets the element on all its recognizers, and `update({ container: null })` detaches them. Set the options of each recognizer on the recognizer itself.
+- `pointerTypes` and `buttons`, in its constructor or in `update()`, apply to all its recognizers. See [Pointer types and buttons](#pointer-types-and-buttons).
 - Give each recognizer to one `Recognizable` only, because each `Recognizable` writes its config to its recognizers.
 - Overlapping elements with their own recognizers can recognize the same gesture.
 
@@ -142,6 +144,8 @@ Every recognizer takes the same config in its constructor and in `update()`:
 | `container`          | The element to listen on. `null` detaches the recognizer.                                                                                                                                   |
 | `options`            | The options of the recognizer, listed in its section below.                                                                                                                                 |
 | `failWith`           | Recognizers that block this one while they run. See [failWith](#failwith).                                                                                                                  |
+| `pointerTypes`       | The pointer types whose press starts a gesture. Default: all of them. See [Pointer types and buttons](#pointer-types-and-buttons).                                                          |
+| `buttons`            | The mouse and pen buttons whose press starts a gesture. Default: the primary one. See [Pointer types and buttons](#pointer-types-and-buttons).                                              |
 | `afterEventReceived` | A function that changes each pointer event before the recognizer reads it. The recognizer tells a release, and a press that comes as a `pointermove`, from the event that the browser gave. |
 
 Every recognizer has:
@@ -151,7 +155,7 @@ Every recognizer has:
 - `running$`: `true` while it recognizes a gesture, as `state$` tells. See [failWith](#failwith).
 - `update(config)`: see [Updating a recognizer](#updating-a-recognizer).
 
-Only the primary button starts a gesture: a finger, a pen tip or a left click. A right click, a middle click or a pen eraser starts nothing. Its press starts the gesture and its release ends it, also while another button stays pressed. See [Another button pressed](#another-button-pressed).
+By default, only the primary button starts a gesture: a finger, a pen tip or a left click. A right click, a middle click or a pen eraser starts nothing. To change that, see [Pointer types and buttons](#pointer-types-and-buttons). The press of an accepted button starts the gesture, and the release of that button ends it, also while another button stays pressed. See [Another button pressed](#another-button-pressed).
 
 A recognizer follows a pointer pressed in its container until its release, also outside the container. It listens to the `pointerdown`, `pointermove`, `pointerup` and `pointercancel` of that pointer on the document, in the capture phase, before any element does. An element that stops their propagation doesn't hide them. To hide a press from a recognizer, stop the propagation of its `pointerdown` in an element of the container. For a press while another button stays pressed, stop the propagation of its `pointermove`.
 
@@ -361,7 +365,7 @@ The events of every recognizer have these fields:
 
 A tap is one event, so its `startTime` is the time it is reported, and its `delay`, deltas and velocities are 0.
 
-The package exports the types of the events (`TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent` and their base `RecognizerEvent`), of the options (`TapRecognizerOptions` and the others, and `Direction`), and `RecognizableState`.
+The package exports the types of the events (`TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent` and their base `RecognizerEvent`), of the options (`TapRecognizerOptions` and the others, and `Direction`), of the values of `pointerTypes` and `buttons` (`PointerType` and `PointerButton`), and `RecognizableState`.
 
 ## offset
 
@@ -445,6 +449,41 @@ With `inertia`, the offset keeps moving after the fingers lift, at the speed tha
 
 The package exports the types `OffsetOptions`, `OffsetBounds` and `OffsetEvent`.
 
+## Pointer types and buttons
+
+Two keys of the config choose the presses that start a gesture:
+
+- `pointerTypes`: the pointer types, among `"mouse"`, `"pen"` and `"touch"`. Default: all of them.
+- `buttons`: the mouse and pen buttons, among `"primary"`, `"middle"`, `"secondary"` and `"eraser"`. Default: `["primary"]`.
+
+The primary button is the left button of a mouse or the tip of a pen. The secondary button is the right button of a mouse or the barrel button of a pen.
+
+```ts
+import { PanRecognizer } from "gesturx";
+
+const canvas = document.getElementById("canvas")!;
+
+// no context menu, so that the right button can pan
+canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+
+// a finger, the middle button or the right button pans, and a left drag starts nothing
+const pan = new PanRecognizer({
+	container: canvas,
+	buttons: ["middle", "secondary"],
+});
+
+pan.events$.subscribe(({ deltaX, deltaY }) => {
+	console.log(deltaX, deltaY);
+});
+```
+
+- A press that they don't accept starts nothing. It isn't a finger of a gesture, so it doesn't cancel a tap or add a finger to a pinch.
+- A touch has no buttons, so `buttons` doesn't filter it. Use `pointerTypes` to leave touch out, or to keep touch only. With `pointerTypes: ["touch"]`, a finger pans and a mouse drag still selects text.
+- An accepted button starts a gesture also while another button stays pressed, and the release of that button ends it. See [Another button pressed](#another-button-pressed).
+- For the secondary button, prevent the default of `contextmenu`, as in the example. On macOS and Linux, the context menu opens at the press, and ends the gesture. See [contextmenu](#contextmenu).
+- They read the press as `afterEventReceived` changed it. The gesture still ends at the release of the button that the browser's press gave.
+- Pass them to a `Recognizable` to set them on all its recognizers.
+
 ## failWith
 
 `failWith` blocks a recognizer while other recognizers run:
@@ -500,9 +539,10 @@ pan.update({ options: { posThreshold: 30 } });
 
 - The options that you don't pass keep their values. `options: undefined` keeps all of them.
 - An option passed as `undefined` or `NaN` keeps its value too.
-- `container`, `failWith` or `afterEventReceived` passed as `undefined` keep their values. Pass `container: null` to detach the recognizer, and `failWith: []` to remove `failWith`.
+- `container`, `failWith`, `pointerTypes`, `buttons` or `afterEventReceived` passed as `undefined` keep their values. Pass `container: null` to detach the recognizer, and `failWith: []` to remove `failWith`.
 - A gesture keeps the options it had when its fingers pressed. New options apply from the next gesture.
 - A new `afterEventReceived` applies from the next pointer event, also during a gesture.
+- A new `pointerTypes` or `buttons` applies from the next press. A gesture in progress goes on until its release.
 - A new `container` moves the listeners to the new element, and `null` removes them. Both end the gesture in progress:
   - A pan, a pinch, a rotation or a hold emits its end event. Its `event` is the latest pointer event, and its `pointers` has the fingers that are still pressed.
   - A tap or a swipe in progress emits nothing.
@@ -513,9 +553,9 @@ pan.update({ options: { posThreshold: 30 } });
 To make a gesture of your own, extend `Recognizer`. The second argument of `super()` sets `numInputs`, `posThreshold`, `delay` and `direction` for the gesture that the base class follows, as the options of a pan do. The base class gives you protected members:
 
 - `panStart$`, `panMove$` and `panEnd$`: that gesture, as `RecognizerEvent`s. `pan$` has all of them, with a `type` of `start`, `move` or `end`.
-- `pointerEvent$`: each press of the primary button in the container, then the events of its pointer until its release, also outside the container.
-- `pointerOff$`: the releases in `pointerEvent$`. A release is a `pointerup`, a `pointercancel`, a `contextmenu` whose default the page doesn't prevent, or a mouse or pen `pointermove` without the primary button pressed.
-- `pointerDown$`: the presses in `pointerEvent$`. A press is a `pointerdown`, or a mouse or pen `pointermove` that presses the primary button while another button stays pressed.
+- `pointerEvent$`: each press in the container that `pointerTypes` and `buttons` accept, then the events of its pointer until the release of its button, also outside the container.
+- `pointerOff$`: the releases in `pointerEvent$`. A release is a `pointerup`, a `pointercancel`, a `contextmenu` whose default the page doesn't prevent, or a mouse or pen `pointermove` without the button of the press.
+- `pointerDown$`: the presses in `pointerEvent$`. A press is a `pointerdown`, or a mouse or pen `pointermove` that presses a button while another button stays pressed.
 - `pointerMove$`, `pointerUp$` and `pointerCancel$`: the events of `pointerEvent$` with that type. `pointerMove$` leaves out the presses and the releases.
 - `failWithActive$`: `true` while one of the `failWith` sources runs. The streams above ignore `failWith`, so drop your events while it is `true`.
 - `reportFingers(isEnd)`: an operator for your `events$` that reports the fingers of its events in `state$`, until an event for which `isEnd` returns `true`. It shares the events. Without it, `state$` stays 0 and `running$` stays `false`.
@@ -813,22 +853,23 @@ The browser sends `pointercancel` when it takes over a pointer, for example to s
 
 ### contextmenu
 
-A `contextmenu` event ends the gesture of its pointer, as a `pointerup` does, but a tap fails. A right click opens the context menu, and so can a long press on a touch screen.
+A `contextmenu` event ends the gesture of its pointer, as a `pointerup` does, but a tap fails. A right click opens the context menu, and so can a long press on a touch screen. On macOS and Linux, the context menu opens at the press of the right button, so it ends a gesture of the `"secondary"` button at once.
 
 To keep the gesture, prevent the default of `contextmenu` before it reaches the document, for example in the container. No menu opens then, and the gesture goes on until its release. A listener on `window` runs too late. An element that stops the propagation of `contextmenu` keeps the gesture running too.
 
 ### Another button pressed
 
-While another button stays pressed, the browser sends a `pointermove`, not a `pointerdown` or a `pointerup`, when the primary button is pressed or released. For example, a left press while the middle button is down, or a pen tip that touches while the barrel button is down.
+While another button stays pressed, the browser sends a `pointermove`, not a `pointerdown` or a `pointerup`, when a button is pressed or released. For example, a left press while the middle button is down, or a pen tip that touches while the barrel button is down.
 
-- That press starts a gesture as a `pointerdown` does. The events that would reference the `pointerdown` reference that `pointermove`.
-- That release ends the gesture as a `pointerup` does, but a tap fails. The end event references that `pointermove`. The `pointerup` of the other button changes nothing.
+- The press of an accepted button starts a gesture as a `pointerdown` does. The events that would reference the `pointerdown` reference that `pointermove`.
+- The release of the button of the gesture ends it as a `pointerup` does, but a tap fails. The end event references that `pointermove`. The `pointerup` of the other button changes nothing.
+- During a gesture, the press or the release of another button is a move of the gesture, also for an accepted button.
 
 ### Missed release
 
-If the page doesn't receive the `pointerup` of a mouse or a pen, the next move of that pointer without the primary button pressed ends its gesture, and a tap fails. The end event references that `pointermove`. As for a `pointercancel`, `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. A new `pointerdown` of that pointer ends the gesture as a `pointercancel` does, then starts a new one.
+If the page doesn't receive the `pointerup` of a mouse or a pen, the next move of that pointer without the button of its press ends its gesture, and a tap fails. The end event references that `pointermove`. As for a `pointercancel`, `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. A new `pointerdown` of that pointer ends the gesture as a `pointercancel` does, then starts a new one.
 
-So each move of a pressed mouse or pen must have the primary button in its `buttons`, as in a browser. The events of [`gesturx/testing`](#testing-your-gestures) have it.
+So each move of a pressed mouse or pen must have the button of its press in its `buttons`, as in a browser. The events of [`gesturx/testing`](#testing-your-gestures) have the primary button. For another button, give `button` and `buttons` to `sendPointer`.
 
 ## License
 

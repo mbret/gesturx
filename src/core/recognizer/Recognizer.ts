@@ -17,6 +17,9 @@ import {
 import {
 	isPointerDownEvent,
 	isPointerOffEvent,
+	type PointerButton,
+	type PointerType,
+	startsGesture,
 	trackPointers,
 } from "../utils/events.ts";
 import { shareLatest } from "../utils/operators.ts";
@@ -29,7 +32,7 @@ import { scanToRecognizerEvent } from "./scanToRecognizerEvent.ts";
 import { scheduleUpdate, shareDelivered } from "./updates.ts";
 import { getPointerEvents } from "./utils.ts";
 
-export type { Direction, RecognizerEvent };
+export type { Direction, PointerButton, PointerType, RecognizerEvent };
 
 type PanConfig = {
 	posThreshold?: number;
@@ -71,9 +74,31 @@ export type RecognizerConfig<Options> = {
 	 * `undefined` keeps the current element.
 	 */
 	container?: HTMLElement | null;
+	/**
+	 * Changes each pointer event before the recognizer reads it, also the
+	 * press that `pointerTypes` and `buttons` read. The recognizer tells a
+	 * release, and a press that comes as a `pointermove`, from the event that
+	 * the browser gave. So a gesture ends at the release of the button that the
+	 * browser's press gave.
+	 */
 	afterEventReceived?: (event: PointerEvent) => PointerEvent;
 	options?: Options;
 	failWith?: FailWith[];
+	/**
+	 * The pointer types whose press starts a gesture. A press of another type
+	 * starts nothing. Every type starts one while it is unset.
+	 */
+	pointerTypes?: readonly PointerType[];
+	/**
+	 * The mouse and pen buttons whose press starts a gesture. A press of
+	 * another button starts nothing. A press while another button stays
+	 * pressed starts a gesture too. The gesture ends at the release of the
+	 * button that started it. A touch has no buttons, so only `pointerTypes`
+	 * filters it.
+	 *
+	 * @default ["primary"]
+	 */
+	buttons?: readonly PointerButton[];
 };
 
 export interface RecognizerPanEvent extends RecognizerEvent {
@@ -178,6 +203,9 @@ export abstract class Recognizer<
 
 								return afterEventReceived ? afterEventReceived(event) : event;
 							},
+							// read at each press, so that an update applies from the next press
+							startsGesture: (pointerDown) =>
+								startsGesture(pointerDown, this.configSubject.getValue()),
 						})
 					: EMPTY,
 			),
