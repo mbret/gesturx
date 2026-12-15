@@ -10,7 +10,9 @@ export default defineConfig(({ mode }) => {
 		// public/ holds demo assets, keep them out of the published library.
 		publicDir: libMode ? false : "public",
 		build: {
-			minify: true,
+			// The bundler of the app minifies the library. A minified library only
+			// hides its names, such as the class names, from the developer of the app.
+			minify: !libMode,
 			cssMinify: true,
 			...(libMode && {
 				// Vite 7+ defaults to "baseline-widely-available". Keep Vite 6's default
