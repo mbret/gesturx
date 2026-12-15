@@ -227,40 +227,6 @@ describe("TapGestureRecognizer", () => {
 		]);
 	});
 
-	it("should ignore taps when there are simultaneous pointers active", async () => {
-		const recognizer = new TapRecognizer({ container });
-		const waitLongEnough$ = timer(100);
-
-		const values = await lastValueFrom(
-			recognizer.events$.pipe(
-				tap({
-					subscribe: () => {
-						setTimeout(() => {
-							sendPointer(container, "pointerdown", { x: 0, y: 0 });
-							sendPointer(
-								container,
-								"pointerdown",
-								{ x: 10, y: 10 },
-								{ pointerId: 2 },
-							);
-							sendPointer(container, "pointerup", { x: 0, y: 0 });
-							sendPointer(
-								container,
-								"pointerup",
-								{ x: 10, y: 10 },
-								{ pointerId: 2 },
-							);
-						});
-					},
-				}),
-				buffer(waitLongEnough$),
-				first(),
-			),
-		);
-
-		expect(values.length).toBe(0); // Assuming the recognizer should ignore simultaneous taps
-	});
-
 	it("should ignore one tap if there is more than one tap", async () => {
 		const recognizer = new TapRecognizer({
 			container,
@@ -458,7 +424,7 @@ describe("TapRecognizer with a multi-tap", () => {
 	});
 });
 
-describe("TapRecognizer with the default interval", () => {
+describe("TapRecognizer with the default options", () => {
 	afterEach(() => {
 		vi.useRealTimers();
 	});
@@ -483,11 +449,83 @@ describe("TapRecognizer with the default interval", () => {
 		return taps;
 	};
 
-	const press = (container: HTMLElement, duration: number) => {
+	/** A press at (0, 0) of `duration` ms, released at `release`. */
+	const press = (
+		container: HTMLElement,
+		duration: number,
+		release = { x: 0, y: 0 },
+	) => {
 		sendPointer(container, "pointerdown", { x: 0, y: 0 });
 		vi.advanceTimersByTime(duration);
-		sendPointer(container, "pointerup", { x: 0, y: 0 });
+		sendPointer(container, "pointerup", release);
 	};
+
+	it.each([
+		[149, [1]],
+		[151, []],
+	])(
+		"with a maxPressTime of 150 ms, a press of %i ms gives the taps %o",
+		(duration, expected) => {
+			const taps = tapsFor(1, (container) => {
+				press(container, duration);
+				vi.advanceTimersByTime(100);
+			});
+
+			expect(taps).toEqual(expected);
+		},
+	);
+
+	it.each([
+		[{ x: 10, y: 0 }, [1]],
+		[{ x: 0, y: 10 }, [1]],
+		[{ x: 11, y: 0 }, [] as number[]],
+		[{ x: 0, y: 11 }, [] as number[]],
+	])(
+		"with a tolerance of 10 px, a release at %o gives the taps %o",
+		(release, expected) => {
+			const taps = tapsFor(1, (container) => {
+				press(container, 20, release);
+				vi.advanceTimersByTime(100);
+			});
+
+			expect(taps).toEqual(expected);
+		},
+	);
+
+	it.each([1, 2])(
+		"with maxTaps %i, cancels the taps when two fingers are down at the same time",
+		(maxTaps) => {
+			const taps = tapsFor(maxTaps, (container) => {
+				sendPointer(container, "pointerdown", { x: 0, y: 0 });
+				sendPointer(
+					container,
+					"pointerdown",
+					{ x: 10, y: 0 },
+					{ pointerId: 2 },
+				);
+				vi.advanceTimersByTime(20);
+				sendPointer(container, "pointerup", { x: 0, y: 0 });
+				sendPointer(container, "pointerup", { x: 10, y: 0 }, { pointerId: 2 });
+				vi.advanceTimersByTime(1000);
+			});
+
+			// with maxTaps 2, only the cancel drops the two presses
+			expect(taps).toEqual([]);
+		},
+	);
+
+	it("with maxTaps 2, counts two fingers that press one after the other", () => {
+		const taps = tapsFor(2, (container) => {
+			press(container, 20);
+			vi.advanceTimersByTime(20);
+			sendPointer(container, "pointerdown", { x: 10, y: 0 }, { pointerId: 2 });
+			vi.advanceTimersByTime(20);
+			sendPointer(container, "pointerup", { x: 10, y: 0 }, { pointerId: 2 });
+			vi.advanceTimersByTime(1000);
+		});
+
+		expect(taps).toEqual([2]);
+	});
 
 	it("counts a double tap at a normal speed", () => {
 		const taps = tapsFor(2, (container) => {

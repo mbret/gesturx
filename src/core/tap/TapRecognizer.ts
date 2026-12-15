@@ -63,6 +63,7 @@ export class TapRecognizer extends Recognizer<TapRecognizerOptions, TapEvent> {
 
 				const tap$ = merge(
 					this.pointerDown$,
+					// follows the fingers from before the first press, so that hasMoreThanOneActivePointer$ counts each finger
 					activePointers$.pipe(ignoreElements()),
 				).pipe(
 					exhaustMap((initialPointerEvent) => {
