@@ -3,6 +3,7 @@ import { Toaster } from "./chakra/ui/toaster.tsx";
 import { Controls } from "./controls/Controls.tsx";
 import { GesturesBox } from "./gesturesBox/GesturesBox.tsx";
 import { useHold } from "./holds/useHold.tsx";
+import { OffsetCard } from "./offset/OffsetCard.tsx";
 import { Pan } from "./Pan.tsx";
 import { useSwipe } from "./swipes/useSwipe.tsx";
 import { useTap } from "./taps/useTap.tsx";
@@ -72,6 +73,7 @@ function App() {
 			<Pan containerRef={containerRef}>
 				<GesturesBox recognizable={recognizable} settings={settings} />
 				<CenterTracker recognizable={recognizable} />
+				<OffsetCard />
 			</Pan>
 			<Toaster />
 		</>
