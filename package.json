@@ -2,6 +2,21 @@
 	"name": "gesturx",
 	"private": false,
 	"version": "0.0.0-semantically-released",
+	"description": "Gesture recognition for the browser, built on rxjs",
+	"keywords": [
+		"gesture",
+		"gestures",
+		"touch",
+		"pointer-events",
+		"tap",
+		"pan",
+		"pinch",
+		"rotate",
+		"swipe",
+		"hold",
+		"rxjs",
+		"hammerjs"
+	],
 	"license": "MIT",
 	"repository": {
 		"type": "git",
