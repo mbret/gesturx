@@ -298,6 +298,40 @@ describe.each<
 		expect(end.overallVelocityX).toBeCloseTo(end.deltaX / end.deltaTime);
 		expect(end.overallVelocityY).toBeCloseTo(end.deltaY / end.deltaTime);
 	});
+
+	it("gives no second end event when its source starts after the release", async () => {
+		const running$ = new BehaviorSubject(false);
+		const recognizer = create([{ running$ }]);
+
+		const types = await typesFor(recognizer.events$, async () => {
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
+
+			if (fingers === 2) {
+				sendPointer(
+					container,
+					"pointerdown",
+					{ x: 0, y: 100 },
+					{ pointerId: 2 },
+				);
+			}
+
+			for (const x of [20, 40, 60]) {
+				await waitFor(5);
+				sendPointer(container, "pointermove", { x, y: 0 }, { pointerId: 1 });
+			}
+
+			await waitFor(5);
+			sendPointer(container, "pointerup", { x: 60, y: 0 }, { pointerId: 1 });
+			sendPointer(container, "pointerup", { x: 0, y: 100 }, { pointerId: 2 });
+			await waitFor(5);
+			running$.next(true);
+			await waitFor(5);
+		});
+
+		expect(types[0]).toMatch(/Start$/);
+		expect(types.filter((type) => type.endsWith("End"))).toHaveLength(1);
+		expect(types[types.length - 1]).toMatch(/End$/);
+	});
 });
 
 describe("running$", () => {
