@@ -8,15 +8,18 @@ import {
 import { calculateVelocity } from "../utils/utils.ts";
 import type { RecognizerEvent } from "./RecognizerEvent.ts";
 
-export interface RecognizerEventInput {
-	event: PointerEvent;
+export interface RecognizerEventInput<
+	Source extends PointerEvent | WheelEvent = PointerEvent | WheelEvent,
+> {
+	event: Source;
+	/** The pressed fingers. None for a wheel. */
 	latestActivePointers: PointerEvent[];
 }
 
 /** Where the center was, as `deltaX` and `deltaY` of an event, and when. */
 type Sample = Pick<RecognizerEvent, "delay" | "deltaX" | "deltaY">;
 
-interface RecognizerEventState extends RecognizerEventInput {
+interface RecognizerEventState {
 	startTime: number;
 	delay: number;
 	center: { x: number; y: number };
@@ -71,12 +74,13 @@ const calculateNewDelta = (
  * took the pointer over, or the page missed its release. The deltas ignore
  * such an event.
  */
-const isOutOfSync = (event: PointerEvent) =>
+const isOutOfSync = (event: PointerEvent | WheelEvent) =>
 	event.type === "pointercancel" || isMissedReleaseEvent(event);
 
 /**
- * The recognizer events of a gesture, from its pointer events. Each event
- * keeps the other fields of its input, as its `type`.
+ * The recognizer events of a gesture, from its pointer events, or its wheel
+ * events. Each event keeps the other fields of its input, as its `type`.
+ * Without fingers, the center is where the event is, as the cursor of a wheel.
  */
 export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 	stream: Observable<T>,
@@ -146,9 +150,9 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 				startTime,
 				delay,
 				center,
-				event,
 				deltaPointersAngle,
 				samples,
+				// keeps the type of `event`, which a destructuring widens to the constraint
 				...input
 			} = data;
 			const events = latestActivePointers ?? [];
@@ -176,10 +180,9 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 				center,
 				pointers: events,
 				startTime,
-				event,
 				deltaPointersAngle,
 				pointersAverageDistance,
-			} satisfies RecognizerEvent;
+			} satisfies RecognizerEvent<T["event"]>;
 		}),
 	);
 };

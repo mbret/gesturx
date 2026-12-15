@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/gesturx)](https://www.npmjs.com/package/gesturx)
 [![license](https://img.shields.io/npm/l/gesturx)](https://github.com/mbret/gesturx/blob/main/LICENSE)
 
-Gesture recognition for the browser, built on [rxjs](https://rxjs.dev). gesturx turns the pointer events of touch, mouse and pen into taps, pans, pinches, rotations, swipes and holds.
+Gesture recognition for the browser, built on [rxjs](https://rxjs.dev). gesturx turns the pointer events of touch, mouse and pen into taps, pans, pinches, rotations, swipes and holds, and the pinch of a trackpad into a pinch.
 
 Try the gestures in the [demo](https://gesturx.vercel.app/).
 
@@ -151,8 +151,8 @@ Every recognizer takes the same config in its constructor and in `update()`:
 Every recognizer has:
 
 - `events$`: its events. A subscription starts the recognition.
-- `state$`: `{ fingers }`, the fingers of the gesture it recognizes, from its start event to its end event. It is 0 at other times, and it stays 0 for a tap or a swipe.
-- `running$`: `true` while it recognizes a gesture, as `state$` tells. See [failWith](#failwith).
+- `state$`: `{ fingers }`, the fingers of the gesture it recognizes, from its start event to its end event. It is 0 at other times, and it stays 0 for a tap, a swipe or a [trackpad pinch](#trackpad-pinch).
+- `running$`: `true` while it recognizes a gesture, from its start event to its end event. See [failWith](#failwith).
 - `update(config)`: see [Updating a recognizer](#updating-a-recognizer).
 
 By default, only the primary button starts a gesture: a finger, a pen tip or a left click. A right click, a middle click or a pen eraser starts nothing. To change that, see [Pointer types and buttons](#pointer-types-and-buttons). The press of an accepted button starts the gesture, and the release of that button ends it, also while another button stays pressed. See [Another button pressed](#another-button-pressed).
@@ -239,20 +239,21 @@ pan.events$.subscribe(({ deltaX }) => {
 
 ### Pinch
 
-`PinchRecognizer` follows two or more fingers that move closer or apart. It emits `pinchStart`, `pinchMove` and `pinchEnd`.
+`PinchRecognizer` follows two or more fingers that move closer or apart, and the pinch of a trackpad. It emits `pinchStart`, `pinchMove` and `pinchEnd`.
 
 | Option         | Default | Meaning                                                                                                          |
 | -------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
 | `posThreshold` | `0` px  | The distance that a finger moves before the pinch starts. At 0, the pinch starts when the second finger touches. |
+| `wheel`        | `true`  | Whether a `wheel` event with `ctrlKey` pinches. See [Trackpad pinch](#trackpad-pinch).                           |
 
 Its events add these fields:
 
-| Field                | Meaning                                                                                |
-| -------------------- | -------------------------------------------------------------------------------------- |
-| `scale`              | The average distance between the fingers, divided by the one at the start.             |
-| `distance`           | The change in that average distance since the start, in px.                            |
-| `deltaDistance`      | The change in distance since the previous event, in px.                                |
-| `deltaDistanceScale` | The change in scale since the previous event. Their product over the pinch is `scale`. |
+| Field                | Meaning                                                                                                     |
+| -------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `scale`              | The scale since the start. For fingers, the average distance between them, divided by the one at the start. |
+| `distance`           | The change in the average distance between the fingers since the start, in px.                              |
+| `deltaDistance`      | The change in distance since the previous event, in px.                                                     |
+| `deltaDistanceScale` | The change in scale since the previous event. Their product over the pinch is `scale`.                      |
 
 A finger that touches or lifts during a pinch doesn't change `scale` or `distance`.
 
@@ -264,6 +265,34 @@ const pinch = new PinchRecognizer({ container: photo });
 
 pinch.events$.subscribe(({ scale }) => {
 	photo.style.transform = `scale(${scale})`;
+});
+```
+
+#### Trackpad pinch
+
+A pinch on a laptop trackpad sends no pointer events. Chromium, Firefox and Safari on macOS send it as `wheel` events with `ctrlKey`, and so does a mouse wheel turned with the Ctrl key. `PinchRecognizer` reads these events on its container:
+
+- The first event emits `pinchStart`, then `pinchMove`. Each next event emits `pinchMove`. The trackpad sends no event when the fingers lift, so `pinchEnd` comes 150 ms after the last event. An event after that starts a new pinch.
+- Each event multiplies `scale` by `Math.exp(-deltaY / 100)`, the `deltaDistanceScale` of its `pinchMove`. A `deltaY` in lines counts 40 px a line, and one in pages 800 px a page. Chromium sends a trackpad pinch that scales by `s` as a `deltaY` of `-100 * ln(s)` px, so `scale` follows the fingers.
+- The events have the `WheelEvent` as `event`, no `pointers`, and the cursor as `center`. `distance` and `deltaDistance` are 0, and `state$` reports 0 fingers. `running$` is `true` from `pinchStart` to `pinchEnd`, as for fingers.
+- The recognizer prevents the default action of these events, so that the browser doesn't zoom the page. For that, its `wheel` listener isn't passive. `touch-action` has no effect on a trackpad pinch. A `wheel` event without `ctrlKey` scrolls the page as usual, but the browser can wait for the page's main thread at the first `wheel` event of each scroll over the container. If the app doesn't need the trackpad pinch, set `wheel: false`.
+- It prevents them also when no pinch follows, as while a `failWith` source blocks it. Chromium lets a page stop the zoom of a trackpad pinch only if the page prevents its first event.
+- A pinch from fingers and a pinch from a wheel don't run together. While one runs, the other doesn't start, and its gesture is dropped.
+- `wheel: false` removes the listener, and ends a pinch from a wheel in progress, as a new container does.
+
+In TypeScript, the `event` of a `PinchEvent` is a `PointerEvent | WheelEvent`. Check `"pointerId" in event` before you read a field of the `PointerEvent`:
+
+```ts
+import { PinchRecognizer } from "gesturx";
+
+const pinch = new PinchRecognizer({
+	container: document.getElementById("map")!,
+});
+
+pinch.events$.subscribe(({ event, scale }) => {
+	const input = "pointerId" in event ? event.pointerType : "wheel";
+
+	console.log(`${input} pinch at ${scale}`);
 });
 ```
 
@@ -352,9 +381,9 @@ The events of every recognizer have these fields:
 | Field                                  | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `type`                                 | The name of the event, for example `panMove`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `event`                                | The `PointerEvent` that caused it. For a tap, the last press.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `pointers`                             | The latest `PointerEvent` of each finger that is still pressed. An end event leaves out the finger that lifted, so a one-finger `panEnd` has none. A tap has its last press.                                                                                                                                                                                                                                                                                                                                                                 |
-| `center`                               | The center of the fingers, `{ x, y }`, in client coordinates.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `event`                                | The `PointerEvent` that caused it. For a tap, the last press. For a [trackpad pinch](#trackpad-pinch), the `WheelEvent`.                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `pointers`                             | The latest `PointerEvent` of each finger that is still pressed. An end event leaves out the finger that lifted, so a one-finger `panEnd` has none. A tap has its last press. A trackpad pinch has none.                                                                                                                                                                                                                                                                                                                                      |
+| `center`                               | The center of the fingers, `{ x, y }`, in client coordinates. For a trackpad pinch, the cursor.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `deltaX`, `deltaY`                     | The distance that the center moved since the start event, in px. They are 0 at the start event, which comes after the threshold. A finger that touches or lifts doesn't change them.                                                                                                                                                                                                                                                                                                                                                         |
 | `velocityX`, `velocityY`               | The recent speed of the center, in px/ms: the change of `deltaX` and `deltaY` since the oldest event of the last 100 ms, divided by the time since that event. They can be negative. If no event comes for more than 40 ms, the fingers stopped: the speed counts only the events after that pause, and it is 0 at the first event after it. At an end event, they give the speed when the fingers lift, for momentum. They are 0 at an event that a `pointercancel` or a missed release causes, and at an end event that `failWith` causes. |
 | `overallVelocityX`, `overallVelocityY` | The average speed of the center since the start event, in px/ms: `deltaX` and `deltaY` divided by `delay`. They can be negative.                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -365,7 +394,7 @@ The events of every recognizer have these fields:
 
 A tap is one event, so its `startTime` is the time it is reported, and its `delay`, deltas and velocities are 0.
 
-The package exports the types of the events (`TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent` and their base `RecognizerEvent`), of the options (`TapRecognizerOptions` and the others, and `Direction`), of the values of `pointerTypes` and `buttons` (`PointerType` and `PointerButton`), and `RecognizableState`.
+The package exports the types of the events (`TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent` and their base `RecognizerEvent`, whose type parameter is the type of `event`), of the options (`TapRecognizerOptions` and the others, and `Direction`), of the values of `pointerTypes` and `buttons` (`PointerType` and `PointerButton`), and `RecognizableState`.
 
 ## offset
 
@@ -483,6 +512,7 @@ pan.events$.subscribe(({ deltaX, deltaY }) => {
 - For the secondary button, prevent the default of `contextmenu`, as in the example. On macOS and Linux, the context menu opens at the press, and ends the gesture. See [contextmenu](#contextmenu).
 - They read the press as `afterEventReceived` changed it. The gesture still ends at the release of the button that the browser's press gave.
 - Pass them to a `Recognizable` to set them on all its recognizers.
+- They filter the pointer events only. A [trackpad pinch](#trackpad-pinch) comes from `wheel` events: the `wheel` option of `PinchRecognizer` turns it off.
 
 ## failWith
 
@@ -540,11 +570,11 @@ pan.update({ options: { posThreshold: 30 } });
 - The options that you don't pass keep their values. `options: undefined` keeps all of them.
 - An option passed as `undefined` or `NaN` keeps its value too.
 - `container`, `failWith`, `pointerTypes`, `buttons` or `afterEventReceived` passed as `undefined` keep their values. Pass `container: null` to detach the recognizer, and `failWith: []` to remove `failWith`.
-- A gesture keeps the options it had when its fingers pressed. New options apply from the next gesture.
+- A gesture keeps the options it had when its fingers pressed. New options apply from the next gesture. `wheel: false` on a `PinchRecognizer` is the exception: it ends a trackpad pinch in progress, as a new container does.
 - A new `afterEventReceived` applies from the next pointer event, also during a gesture.
 - A new `pointerTypes` or `buttons` applies from the next press. A gesture in progress goes on until its release.
 - A new `container` moves the listeners to the new element, and `null` removes them. Both end the gesture in progress:
-  - A pan, a pinch, a rotation or a hold emits its end event. Its `event` is the latest pointer event, and its `pointers` has the fingers that are still pressed.
+  - A pan, a pinch, a rotation or a hold emits its end event. Its `event` is the latest pointer event, and its `pointers` has the fingers that are still pressed. For a trackpad pinch, its `event` is the latest `wheel` event.
   - A tap or a swipe in progress emits nothing.
 - While a recognizer delivers an event, or reports its fingers in `state$` and `running$`, every `update()` waits, of any recognizer or `Recognizable`. It applies in a microtask, after every subscriber gets the event, and the later `update()` calls apply after it, in order. So a new `container` from a start handler ends the gesture after its start event. An `update()` from the handler of an event that an `update()` causes, as an end event, applies right after that `update()`. Outside the handlers, `update()` applies at once, unless an `update()` from a handler still waits: it then applies after it.
 
@@ -558,7 +588,7 @@ To make a gesture of your own, extend `Recognizer`. The second argument of `supe
 - `pointerDown$`: the presses in `pointerEvent$`. A press is a `pointerdown`, or a mouse or pen `pointermove` that presses a button while another button stays pressed.
 - `pointerMove$`, `pointerUp$` and `pointerCancel$`: the events of `pointerEvent$` with that type. `pointerMove$` leaves out the presses and the releases.
 - `failWithActive$`: `true` while one of the `failWith` sources runs. The streams above ignore `failWith`, so drop your events while it is `true`.
-- `reportFingers(isEnd)`: an operator for your `events$` that reports the fingers of its events in `state$`, until an event for which `isEnd` returns `true`. It shares the events. Without it, `state$` stays 0 and `running$` stays `false`.
+- `reportFingers(isEnd)`: an operator for your `events$` that reports in `running$` that a gesture runs, and in `state$` the fingers of its events, until an event for which `isEnd` returns `true`. It shares the events. Without it, `state$` stays 0 and `running$` stays `false`.
 
 The events of `pan$`, and the events that `reportFingers` shares, hold back an `update()` from their handlers, as [Updating a recognizer](#updating-a-recognizer) says. An `update()` from a handler of other events, as from `pointerEvent$` alone, applies at once.
 
@@ -601,7 +631,7 @@ A `Recognizable` accepts a custom recognizer like the others. For a complete exa
 
 ## Testing your gestures
 
-`gesturx/testing` dispatches the pointer events of a user on an element, so that your tests can check your gestures. It works in happy-dom and in browsers, with real or fake timers, and it doesn't depend on a test runner.
+`gesturx/testing` dispatches the pointer and wheel events of a user on an element, so that your tests can check your gestures. It works in happy-dom and in browsers, with real or fake timers, and it doesn't depend on a test runner.
 
 ```ts
 import { type PanEvent, PanRecognizer } from "gesturx";
@@ -705,6 +735,32 @@ sendPointer(container, "pointercancel", { x: 40, y: 0 });
 
 Send the `pointerdown` on the element that the pointer presses. A recognizer reads the other events of that pointer on the document, so send them on any element of the page.
 
+### sendWheel
+
+`sendWheel(target, point, init?)` dispatches one `wheel` event with the cursor at `point`, in client coordinates, and returns it. Use it for a trackpad pinch of your own, or for a scroll.
+
+```ts
+import { sendWheel } from "gesturx/testing";
+
+const container = document.getElementById("app")!;
+
+// the fingers spread on a trackpad
+const event = sendWheel(container, { x: 50, y: 50 }, { deltaY: -10 });
+
+console.log(event.defaultPrevented);
+
+// a scroll
+sendWheel(container, { x: 50, y: 50 }, { deltaY: 100, ctrlKey: false });
+```
+
+`init` sets the other fields of the event, as `deltaY` or `shiftKey`. The fields that it leaves out are those of a trackpad pinch:
+
+- `ctrlKey` is `true`. Pass `ctrlKey: false` for a scroll.
+- `deltaX`, `deltaY` and `deltaZ` are 0, and `deltaMode` is 0: the deltas are in px. A negative `deltaY` spreads the fingers, and a positive one pinches them.
+- The event bubbles, can be canceled, and leaves a shadow root.
+
+happy-dom sets neither the modifier keys nor the coordinates of a `WheelEvent`. `sendWheel` sets them.
+
 ## From Hammer.js
 
 The tables below map [Hammer.js](https://hammerjs.github.io/) to gesturx, with the defaults of Hammer.js 2.0.8 to 2.0.10. They cover the recognizers that `new Hammer()` adds: tap, double tap, press, pan, swipe, pinch and rotate. For Angular's `HammerModule`, read [Angular](#angular) too.
@@ -757,7 +813,7 @@ Options, with their defaults:
 | `Swipe` `direction`: all, horizontal in `new Hammer()` | `direction`: `"all"`. Pass `"horizontal"` as in `new Hammer()`. Hammer.js reads the direction of the move since the press. gesturx reads the direction of the speed when the finger lifts.                                              |
 | `Swipe` `pointers`: `1`                                | No match. A swipe accepts any number of fingers.                                                                                                                                                                                        |
 | `Pinch` `threshold`: `0`                               | `posThreshold`: `0` px. It is the distance that a finger moves, not a scale.                                                                                                                                                            |
-| `Pinch` `pointers`: `2`                                | No match. A pinch accepts two fingers or more.                                                                                                                                                                                          |
+| `Pinch` `pointers`: `2`                                | No match. A pinch accepts two fingers or more, and the [pinch of a trackpad](#trackpad-pinch).                                                                                                                                          |
 | `Rotate` `threshold`: `0` degrees                      | `posThreshold`: `15` px. It is the distance that a finger moves, not an angle.                                                                                                                                                          |
 | `Rotate` `pointers`: `2`                               | `numInputs`: `2`                                                                                                                                                                                                                        |
 | `event`, on every recognizer                           | Not needed. Each recognizer has its own `events$`.                                                                                                                                                                                      |
@@ -769,21 +825,21 @@ Options, with their defaults:
 
 Event fields:
 
-| Hammer.js                                                                 | gesturx                                                                                                    |
-| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `deltaX`, `deltaY`                                                        | `deltaX`, `deltaY`, from the start event                                                                   |
-| `deltaTime`                                                               | `delay`, from the start event                                                                              |
-| `velocityX`, `velocityY`, `overallVelocityX`, `overallVelocityY`          | The same names. See [Events](#events).                                                                     |
-| `center`                                                                  | `center`                                                                                                   |
-| `scale`                                                                   | `scale`, on the events of `PinchRecognizer`                                                                |
-| `rotation`                                                                | `angle`, on the events of `RotateRecognizer`                                                               |
-| `tapCount`                                                                | `taps`                                                                                                     |
-| `srcEvent`                                                                | `event`                                                                                                    |
-| `pointers`                                                                | `pointers`, without the fingers that lifted                                                                |
-| `pointerType`, `target`, `preventDefault`                                 | `event.pointerType`, `event.target`, `event.preventDefault()`                                              |
-| `isFinal`                                                                 | An end event, as `panEnd`                                                                                  |
-| `angle`                                                                   | `angle`, on a `swipe`: the direction of its speed. On other events, compute it from `deltaX` and `deltaY`. |
-| `velocity`, `overallVelocity`, `distance`, `direction`, `offsetDirection` | No match. Compute them from `deltaX`, `deltaY` and the velocities.                                         |
+| Hammer.js                                                                 | gesturx                                                                                                                                             |
+| ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `deltaX`, `deltaY`                                                        | `deltaX`, `deltaY`, from the start event                                                                                                            |
+| `deltaTime`                                                               | `delay`, from the start event                                                                                                                       |
+| `velocityX`, `velocityY`, `overallVelocityX`, `overallVelocityY`          | The same names. See [Events](#events).                                                                                                              |
+| `center`                                                                  | `center`                                                                                                                                            |
+| `scale`                                                                   | `scale`, on the events of `PinchRecognizer`                                                                                                         |
+| `rotation`                                                                | `angle`, on the events of `RotateRecognizer`                                                                                                        |
+| `tapCount`                                                                | `taps`                                                                                                                                              |
+| `srcEvent`                                                                | `event`                                                                                                                                             |
+| `pointers`                                                                | `pointers`, without the fingers that lifted                                                                                                         |
+| `pointerType`, `target`, `preventDefault`                                 | `event.pointerType`, `event.target`, `event.preventDefault()`. The `event` of a pinch can be a `WheelEvent`: see [Trackpad pinch](#trackpad-pinch). |
+| `isFinal`                                                                 | An end event, as `panEnd`                                                                                                                           |
+| `angle`                                                                   | `angle`, on a `swipe`: the direction of its speed. On other events, compute it from `deltaX` and `deltaY`.                                          |
+| `velocity`, `overallVelocity`, `distance`, `direction`, `offsetDirection` | No match. Compute them from `deltaX`, `deltaY` and the velocities.                                                                                  |
 
 ## Angular
 

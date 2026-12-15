@@ -18,7 +18,7 @@ import { glide, glideAt } from "./inertia.ts";
  * The events of a gesture that starts, moves and ends, as a pan, a pinch or
  * a rotation.
  */
-type GestureEvent = RecognizerEvent & {
+type GestureEvent = RecognizerEvent<PointerEvent | WheelEvent> & {
 	type: `${string}Start` | `${string}Move` | `${string}End`;
 };
 

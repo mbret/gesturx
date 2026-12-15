@@ -109,15 +109,15 @@ export type State = {
 	/**
 	 * Fingers of the gesture the recognizer recognizes, as of its latest
 	 * event, from its start event until its end event. None the rest of the
-	 * time, and none for a gesture recognized once the fingers are lifted,
-	 * as a tap or a swipe.
+	 * time, none for a gesture recognized once the fingers are lifted, as a
+	 * tap or a swipe, and none for a pinch from a wheel.
 	 */
 	fingers: number;
 };
 
 export abstract class Recognizer<
 	Options extends object = never,
-	Event extends RecognizerEvent = RecognizerEvent,
+	Event extends RecognizerEvent<UIEvent> = RecognizerEvent,
 > {
 	/** The latest config. Read it, and change it with `update()` only. */
 	protected configSubject = new BehaviorSubject<
@@ -127,8 +127,9 @@ export abstract class Recognizer<
 			panConfig?: PanConfig;
 		}
 	>({ container: null });
-	private stateSubject = new BehaviorSubject<State>({
+	private stateSubject = new BehaviorSubject<State & { running: boolean }>({
 		fingers: 0,
+		running: false,
 	});
 	private containerChanging = new Subject<void>();
 	protected pan$: Observable<RecognizerPanEvent>;
@@ -145,12 +146,12 @@ export abstract class Recognizer<
 
 	public state$: Observable<State>;
 	/**
-	 * Whether a gesture is in progress, as `state$` tells: `true` from the start
-	 * event to the end event, or until the last subscriber of `events$` leaves.
-	 * It emits the current value when subscribed, and subscribing to it doesn't
-	 * subscribe to `events$`. It stays `false` for a recognizer whose `events$`
-	 * doesn't use `reportFingers`, as a tap or a swipe. The `failWith` of other
-	 * recognizers reads it.
+	 * Whether a gesture is in progress: `true` from the start event to the end
+	 * event, or until the last subscriber of `events$` leaves, also for a pinch
+	 * from a wheel, which has no fingers. It emits the current value when
+	 * subscribed, and subscribing to it doesn't subscribe to `events$`. It stays
+	 * `false` for a recognizer whose `events$` doesn't use `reportFingers`, as
+	 * a tap or a swipe. The `failWith` of other recognizers reads it.
 	 */
 	public running$: Observable<boolean>;
 
@@ -172,8 +173,8 @@ export abstract class Recognizer<
 	protected failWithActive$: Observable<boolean>;
 
 	/**
-	 * Reports in `state$` and `running$` the fingers of the gesture the
-	 * recognizer's events recognize, until `isEnd` tells its end event, or until
+	 * Reports in `running$` the gesture the recognizer's events recognize, and
+	 * in `state$` its fingers, until `isEnd` tells its end event, or until
 	 * nothing listens to them anymore. It shares the events, so that every
 	 * subscriber reads the same gesture. An `update()` from a handler waits until
 	 * every subscriber gets the event, as `update()` says.
@@ -182,11 +183,14 @@ export abstract class Recognizer<
 		(isEnd: (event: Event) => boolean) => (events$: Observable<Event>) =>
 			events$.pipe(
 				finalize(() => {
-					this.stateSubject.next({ fingers: 0 });
+					this.stateSubject.next({ fingers: 0, running: false });
 				}),
 				shareDelivered((event) => {
+					const running = !isEnd(event);
+
 					this.stateSubject.next({
-						fingers: isEnd(event) ? 0 : event.pointers.length,
+						fingers: running ? event.pointers.length : 0,
+						running,
 					});
 				}),
 			);
@@ -292,13 +296,14 @@ export abstract class Recognizer<
 		);
 
 		this.state$ = this.stateSubject.pipe(
+			map(({ fingers }) => ({ fingers })),
 			distinctUntilChanged(
 				(previous, current) => previous.fingers === current.fingers,
 			),
 		);
 
-		this.running$ = this.state$.pipe(
-			map(({ fingers }) => fingers > 0),
+		this.running$ = this.stateSubject.pipe(
+			map(({ running }) => running),
 			distinctUntilChanged(),
 		);
 

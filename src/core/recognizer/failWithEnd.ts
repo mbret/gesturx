@@ -7,7 +7,7 @@ import type { RecognizerEvent } from "./RecognizerEvent.ts";
  * the deltas, `center` and `pointers` stay, the fingers didn't turn, and it
  * gives no speed.
  */
-export const failWithEnd = <Event extends RecognizerEvent>(
+export const failWithEnd = <Event extends RecognizerEvent<UIEvent>>(
 	latest: Event,
 ): Event => {
 	const delay = Date.now() - latest.startTime;
