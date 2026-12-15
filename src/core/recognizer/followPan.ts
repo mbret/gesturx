@@ -1,5 +1,5 @@
 import { Observable, type Subscription, timer } from "rxjs";
-import { isPointerOffEvent } from "../utils/events.ts";
+import { isPointerDownEvent, isPointerOffEvent } from "../utils/events.ts";
 import { calculateAxisDistance } from "../utils/geometry.ts";
 
 /** The pressed pointers after an event, from `trackPointers`. */
@@ -77,7 +77,7 @@ export const followPan = (
 					for (const pointer of pointers) {
 						origins.set(pointer.pointerId, pointer);
 					}
-				} else if (event.type === "pointerdown") {
+				} else if (isPointerDownEvent(event)) {
 					origins.set(event.pointerId, event);
 				}
 

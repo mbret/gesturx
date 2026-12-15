@@ -1,9 +1,14 @@
 import {
+	defer,
+	EMPTY,
 	filter,
+	finalize,
 	fromEvent,
 	map,
 	merge,
+	mergeMap,
 	type Observable,
+	of,
 	scan,
 	takeWhile,
 } from "rxjs";
@@ -59,19 +64,41 @@ export const isMissedReleaseEvent = (event: PointerEvent) =>
 	missedReleases.has(event);
 
 /**
+ * Whether the browser's `event` is a mouse or pen move that presses the
+ * primary button while another button stays pressed. The browser sends that
+ * move, not a `pointerdown`, for the press.
+ *
+ * @see https://w3c.github.io/pointerevents/#chorded-button-interactions
+ */
+const isChordedPress = (event: PointerEvent) =>
+	event.type === "pointermove" &&
+	(event.pointerType === "mouse" || event.pointerType === "pen") &&
+	event.button === 0 &&
+	(event.buttons & 1) === 1;
+
+/**
  * A press of the primary button: a left click, a finger or a pen's tip. A
  * right click is for the context menu, a middle click for the browser, and a
  * pen's barrel button or eraser for the app.
  *
  * @see https://w3c.github.io/pointerevents/#the-button-property
  */
-export const isPrimaryButtonPress = (event: PointerEvent) => event.button === 0;
+const isPrimaryButtonPress = (event: PointerEvent) => event.button === 0;
+
+/**
+ * The presses that `followPresses` found, as `afterEventReceived` changed them.
+ * A changed event can lose the fields that tell a press.
+ */
+const presses = new WeakSet<PointerEvent>();
+
+/** Whether `event`, from `followPresses`, presses its pointer. */
+export const isPointerDownEvent = (event: PointerEvent) => presses.has(event);
 
 /**
  * The events of the pointer `pointerId` on `document`, as `afterEventReceived`
  * changes them, until its release.
  */
-export const followPointer = ({
+const followPointer = ({
 	document,
 	pointerId,
 	afterEventReceived,
@@ -111,6 +138,55 @@ export const followPointer = ({
 		}),
 	);
 
+/**
+ * Each press of the primary button on `target`, as `afterEventReceived` changes
+ * it, then the events of its pointer on `document` until its release. A press
+ * is a `pointerdown`, or a move while another button stays pressed.
+ */
+export const followPresses = ({
+	target,
+	document,
+	afterEventReceived,
+}: {
+	target: EventTarget;
+	document: Document;
+	afterEventReceived: (event: PointerEvent) => PointerEvent;
+}): Observable<PointerEvent> =>
+	defer(() => {
+		/** The pointers whose events a press follows. */
+		const followed = new Set<number>();
+
+		return merge(
+			fromEvent<PointerEvent>(target, "pointerdown"),
+			fromEvent<PointerEvent>(target, "pointermove").pipe(
+				// WebKit repeats the `button` of such a press on the next move, so it presses only a pointer that no press follows
+				filter(
+					(event) => isChordedPress(event) && !followed.has(event.pointerId),
+				),
+			),
+		).pipe(
+			mergeMap((event) => {
+				const { pointerId } = event;
+				const press = afterEventReceived(event);
+
+				if (!isPrimaryButtonPress(press)) {
+					return EMPTY;
+				}
+
+				presses.add(press);
+				followed.add(pointerId);
+
+				return merge(
+					of(press),
+					followPointer({ document, pointerId, afterEventReceived }),
+				).pipe(
+					// a new `pointerdown` of the pointer ends its previous press first, in the capture phase
+					finalize(() => followed.delete(pointerId)),
+				);
+			}),
+		);
+	});
+
 type TrackedPointers = {
 	event?: PointerEvent;
 	pointers: Record<number, PointerEvent>;
@@ -125,7 +201,7 @@ export const trackPointers = (pointerEvent$: Observable<PointerEvent>) =>
 	pointerEvent$.pipe(
 		scan<PointerEvent, TrackedPointers>(
 			({ pointers }, event) => {
-				if (event.type !== "pointerdown" && !(event.pointerId in pointers)) {
+				if (!isPointerDownEvent(event) && !(event.pointerId in pointers)) {
 					return { pointers };
 				}
 

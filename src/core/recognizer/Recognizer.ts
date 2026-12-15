@@ -14,7 +14,11 @@ import {
 	startWith,
 	switchMap,
 } from "rxjs";
-import { isPointerOffEvent, trackPointers } from "../utils/events.ts";
+import {
+	isPointerDownEvent,
+	isPointerOffEvent,
+	trackPointers,
+} from "../utils/events.ts";
 import { shareLatest } from "../utils/operators.ts";
 import { omitUnset } from "../utils/utils.ts";
 import { followPan } from "./followPan.ts";
@@ -170,9 +174,7 @@ export abstract class Recognizer<
 			share(),
 		);
 
-		this.pointerDown$ = this.pointerEvent$.pipe(
-			filter((event) => event.type === "pointerdown"),
-		);
+		this.pointerDown$ = this.pointerEvent$.pipe(filter(isPointerDownEvent));
 
 		this.pointerUp$ = this.pointerEvent$.pipe(
 			filter((event) => event.type === "pointerup"),
@@ -180,7 +182,10 @@ export abstract class Recognizer<
 
 		this.pointerMove$ = this.pointerEvent$.pipe(
 			filter(
-				(event) => event.type === "pointermove" && !isPointerOffEvent(event),
+				(event) =>
+					event.type === "pointermove" &&
+					!isPointerDownEvent(event) &&
+					!isPointerOffEvent(event),
 			),
 		);
 
