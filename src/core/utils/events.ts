@@ -88,15 +88,6 @@ const releasesPointer = (event: PointerEvent, button: number) =>
 		(event.buttons & bitOf(button)) === 0);
 
 /**
- * The releases that `followPointer` found, as `afterEventReceived` changed
- * them. A changed event can lose the fields that tell a release.
- */
-const releases = new WeakSet<PointerEvent>();
-
-/** Whether `event`, from `followPointer`, releases its pointer. */
-export const isPointerOffEvent = (event: PointerEvent) => releases.has(event);
-
-/**
  * Whether the browser's `event` is the first move after a `pointerup` that the
  * page didn't receive, for a pointer pressed with the button `button`. The
  * move that releases that button while another button stays pressed has a
@@ -106,15 +97,6 @@ const followsMissedRelease = (event: PointerEvent, button: number) =>
 	event.type === "pointermove" &&
 	event.button !== button &&
 	releasesPointer(event, button);
-
-/** The moves after a missed release that `followPointer` found, as `releases`. */
-const missedReleases = new WeakSet<Event>();
-
-/**
- * Whether `event`, from `followPointer`, is the first move after a `pointerup`
- * that the page didn't receive.
- */
-export const isMissedReleaseEvent = (event: Event) => missedReleases.has(event);
 
 /**
  * Whether the browser's `event` is a mouse or pen move that presses a button
@@ -130,13 +112,25 @@ const isChordedPress = (event: PointerEvent) =>
 	(event.buttons & bitOf(event.button)) !== 0;
 
 /**
- * The presses that `followPresses` found, as `afterEventReceived` changed them.
- * A changed event can lose the fields that tell a press.
+ * An event of a pointer that a recognizer follows, with what it does to that
+ * pointer. The recognizer tells it from the browser's event and the button of
+ * the press. So two recognizers can see one event as different kinds, and an
+ * `afterEventReceived` that changes the event doesn't change its kind.
  */
-const presses = new WeakSet<PointerEvent>();
-
-/** Whether `event`, from `followPresses`, presses its pointer. */
-export const isPointerDownEvent = (event: PointerEvent) => presses.has(event);
+export type PointerRecord = {
+	/**
+	 * `"press"` for the press of the pointer, `"release"` for its release, and
+	 * `"move"` for its other events.
+	 */
+	kind: "press" | "move" | "release";
+	/**
+	 * Whether the event is the first move after a `pointerup` that the page
+	 * didn't receive. Such a move is a release.
+	 */
+	missedRelease: boolean;
+	/** The event, as `afterEventReceived` changed it. */
+	event: PointerEvent;
+};
 
 /**
  * The events of the pointer `pointerId` on `document`, as `afterEventReceived`
@@ -174,26 +168,20 @@ const followPointer = ({
 				: event,
 		),
 		takeWhile((event) => !releasesPointer(event, button), true),
-		map((event) => {
-			const received = afterEventReceived(event);
-
-			if (releasesPointer(event, button)) {
-				releases.add(received);
-			}
-
-			if (followsMissedRelease(event, button)) {
-				missedReleases.add(received);
-			}
-
-			return received;
-		}),
+		map(
+			(event): PointerRecord => ({
+				kind: releasesPointer(event, button) ? "release" : "move",
+				missedRelease: followsMissedRelease(event, button),
+				event: afterEventReceived(event),
+			}),
+		),
 	);
 
 /**
  * Each press on `target` that `startsGesture` accepts, as `afterEventReceived`
  * changes it, then the events of its pointer on `document` until the release
- * of its button. A press is a `pointerdown`, or a move that presses a button
- * while another button stays pressed.
+ * of its button, each with its kind. A press is a `pointerdown`, or a move
+ * that presses a button while another button stays pressed.
  */
 export const followPresses = ({
 	target,
@@ -206,7 +194,7 @@ export const followPresses = ({
 	afterEventReceived: (event: PointerEvent) => PointerEvent;
 	/** Whether a press, as `afterEventReceived` changed it, starts a gesture. */
 	startsGesture: (press: PointerEvent) => boolean;
-}): Observable<PointerEvent> =>
+}): Observable<PointerRecord> =>
 	defer(() => {
 		/** The pointers whose events a press follows. */
 		const followed = new Set<number>();
@@ -229,11 +217,14 @@ export const followPresses = ({
 					return EMPTY;
 				}
 
-				presses.add(press);
 				followed.add(pointerId);
 
 				return merge(
-					of(press),
+					of<PointerRecord>({
+						kind: "press",
+						missedRelease: false,
+						event: press,
+					}),
 					followPointer({ document, pointerId, button, afterEventReceived }),
 				).pipe(
 					// a new `pointerdown` of the pointer ends its previous press first, in the capture phase
@@ -244,40 +235,43 @@ export const followPresses = ({
 	});
 
 type TrackedPointers = {
-	event?: PointerEvent;
+	record?: PointerRecord;
 	pointers: Record<number, PointerEvent>;
 };
 
 /**
- * The pressed pointers after each event of `pointerEvent$`, which has each
- * press, then the events of its pointer until its release. It skips the
- * events of a pointer pressed before it subscribed.
+ * Each record of `pointerRecord$`, with the pressed pointers after it.
+ * `pointerRecord$` has each press, then the events of its pointer until its
+ * release. It skips the events of a pointer pressed before it subscribed.
  */
-export const trackPointers = (pointerEvent$: Observable<PointerEvent>) =>
-	pointerEvent$.pipe(
-		scan<PointerEvent, TrackedPointers>(
-			({ pointers }, event) => {
-				if (!isPointerDownEvent(event) && !(event.pointerId in pointers)) {
+export const trackPointers = (pointerRecord$: Observable<PointerRecord>) =>
+	pointerRecord$.pipe(
+		scan<PointerRecord, TrackedPointers>(
+			({ pointers }, record) => {
+				const { kind, event } = record;
+
+				if (kind !== "press" && !(event.pointerId in pointers)) {
 					return { pointers };
 				}
 
 				const { [event.pointerId]: _previous, ...others } = pointers;
 
 				return {
-					event,
-					pointers: isPointerOffEvent(event)
-						? others
-						: { ...others, [event.pointerId]: event },
+					record,
+					pointers:
+						kind === "release"
+							? others
+							: { ...others, [event.pointerId]: event },
 				};
 			},
 			{ pointers: {} },
 		),
 		filter(
 			(tracked): tracked is Required<TrackedPointers> =>
-				tracked.event !== undefined,
+				tracked.record !== undefined,
 		),
-		map(({ event, pointers }) => ({
-			event,
+		map(({ record, pointers }) => ({
+			...record,
 			pointers: Object.values(pointers),
 		})),
 	);

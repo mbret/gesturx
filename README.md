@@ -923,6 +923,7 @@ While another button stays pressed, the browser sends a `pointermove`, not a `po
 - The press of an accepted button starts a gesture as a `pointerdown` does. The events that would reference the `pointerdown` reference that `pointermove`.
 - The release of the button of the gesture ends it as a `pointerup` does, but a tap fails. The end event references that `pointermove`. The `pointerup` of the other button changes nothing.
 - During a gesture, the press or the release of another button is a move of the gesture, also for an accepted button.
+- Each recognizer follows the button of its own press. For example, a pan of the middle button and a pan of the primary button each end at the release of their own button.
 
 ### Missed release
 

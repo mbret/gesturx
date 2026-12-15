@@ -1,3 +1,4 @@
+import { map, merge } from "rxjs";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
@@ -410,6 +411,123 @@ describe("Given buttons", () => {
 		expect(typesOf(events)).toEqual(["panStart", "panMove", "panEnd"]);
 		expect(events[0]?.event.pointerType).toBe("mouse");
 	});
+});
+
+describe("Given a pan with the primary button beside a pan with the middle button", () => {
+	/**
+	 * Presses the middle button on `target`, then the primary button, and
+	 * drags. Releases the middle button, drags on with the primary button,
+	 * then releases it.
+	 */
+	const middleThenPrimary = async (target: EventTarget) => {
+		sendMouse(
+			target,
+			"pointerdown",
+			{ x: 0, y: 0 },
+			{ button: MIDDLE.button, buttons: MIDDLE.bit },
+		);
+		await waitFor(5);
+		// the primary button presses
+		sendMouse(
+			target,
+			"pointermove",
+			{ x: 0, y: 0 },
+			{ button: PRIMARY.button, buttons: MIDDLE.bit | PRIMARY.bit },
+		);
+		await waitFor(5);
+		sendMouse(
+			target,
+			"pointermove",
+			{ x: 40, y: 0 },
+			{ buttons: MIDDLE.bit | PRIMARY.bit },
+		);
+		await waitFor(5);
+		sendMouse(
+			target,
+			"pointermove",
+			{ x: 80, y: 0 },
+			{ buttons: MIDDLE.bit | PRIMARY.bit },
+		);
+		await waitFor(5);
+		// the middle button releases
+		sendMouse(
+			target,
+			"pointermove",
+			{ x: 80, y: 0 },
+			{ button: MIDDLE.button, buttons: PRIMARY.bit },
+		);
+		await waitFor(5);
+		sendMouse(
+			target,
+			"pointermove",
+			{ x: 120, y: 0 },
+			{ buttons: PRIMARY.bit },
+		);
+		await waitFor(5);
+		sendMouse(
+			target,
+			"pointermove",
+			{ x: 160, y: 0 },
+			{ buttons: PRIMARY.bit },
+		);
+		await waitFor(5);
+		sendMouse(target, "pointerup", { x: 160, y: 0 });
+	};
+
+	it.each([
+		["on the same element", false],
+		["on a parent element", true],
+	])(
+		"each pan ends at the release of its own button, with the middle pan %s",
+		async (_, middleOnParent) => {
+			const child = document.createElement("div");
+
+			container.append(child);
+
+			const middle = new PanRecognizer({
+				container: middleOnParent ? container : child,
+				buttons: ["middle"],
+			});
+			const primary = new PanRecognizer({
+				container: child,
+				buttons: ["primary"],
+			});
+
+			const events = await eventsFor(
+				merge(
+					middle.events$.pipe(map((event) => ({ pan: "middle", ...event }))),
+					primary.events$.pipe(map((event) => ({ pan: "primary", ...event }))),
+				),
+				() => middleThenPrimary(child),
+			);
+
+			const eventsOf = (pan: string) =>
+				events
+					.filter((event) => event.pan === pan)
+					.map(({ type, deltaX, event }) => ({
+						type,
+						deltaX,
+						event: event.type,
+						buttons: event.buttons,
+					}));
+
+			expect(eventsOf("middle")).toEqual([
+				{ type: "panStart", deltaX: 0, event: "pointermove", buttons: 5 },
+				{ type: "panMove", deltaX: 40, event: "pointermove", buttons: 5 },
+				// the release of the middle button
+				{ type: "panEnd", deltaX: 40, event: "pointermove", buttons: 1 },
+			]);
+			expect(eventsOf("primary")).toEqual([
+				{ type: "panStart", deltaX: 0, event: "pointermove", buttons: 5 },
+				{ type: "panMove", deltaX: 40, event: "pointermove", buttons: 5 },
+				// the release of the middle button
+				{ type: "panMove", deltaX: 40, event: "pointermove", buttons: 1 },
+				{ type: "panMove", deltaX: 80, event: "pointermove", buttons: 1 },
+				{ type: "panMove", deltaX: 120, event: "pointermove", buttons: 1 },
+				{ type: "panEnd", deltaX: 120, event: "pointerup", buttons: 0 },
+			]);
+		},
+	);
 });
 
 /**
