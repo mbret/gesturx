@@ -1,8 +1,12 @@
 import { Stack, Text } from "@chakra-ui/react";
 import { useEffect, useState } from "react";
-import { PanRecognizer } from "../../core/index.ts";
+import { type Direction, PanRecognizer } from "../../core/index.ts";
 import type { Settings } from "../App.tsx";
 import { Field } from "../chakra/ui/field.tsx";
+import {
+	NativeSelectField,
+	NativeSelectRoot,
+} from "../chakra/ui/native-select.tsx";
 import {
 	NumberInputField,
 	NumberInputRoot,
@@ -20,7 +24,7 @@ export const PanControl = ({
 	setSettings: (stateUpdate: (state: Settings) => Settings) => void;
 }) => {
 	const [isHolding, setIsHolding] = useState(false);
-	const { panDelay, panNumInputs, panPosThreshold } = settings;
+	const { panDelay, panDirection, panNumInputs, panPosThreshold } = settings;
 	const panRecognizer = recognizable.recognizers.find(
 		(recognizer): recognizer is PanRecognizer =>
 			recognizer instanceof PanRecognizer,
@@ -35,9 +39,10 @@ export const PanControl = ({
 				numInputs: panNumInputs,
 				posThreshold: panPosThreshold,
 				delay: panDelay,
+				direction: panDirection,
 			},
 		});
-	}, [panRecognizer, panDelay, panNumInputs, panPosThreshold]);
+	}, [panRecognizer, panDelay, panDirection, panNumInputs, panPosThreshold]);
 
 	useEffect(() => {
 		const clickSub = recognizable.events$.subscribe(({ event }) => {
@@ -89,6 +94,21 @@ export const PanControl = ({
 					>
 						<NumberInputField />
 					</NumberInputRoot>
+				</Field>
+
+				<Field label="direction" mt={1}>
+					<NativeSelectRoot size="sm">
+						<NativeSelectField
+							items={["all", "horizontal", "vertical"]}
+							value={panDirection}
+							onChange={(e) =>
+								setSettings((state) => ({
+									...state,
+									panDirection: e.currentTarget.value as Direction,
+								}))
+							}
+						/>
+					</NativeSelectRoot>
 				</Field>
 
 				<Field label="delay (seconds)" mt={1}>

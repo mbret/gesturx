@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import type { Direction } from "../core/index.ts";
 import { Toaster } from "./chakra/ui/toaster.tsx";
 import { Controls } from "./controls/Controls.tsx";
 import { GesturesBox } from "./gesturesBox/GesturesBox.tsx";
@@ -19,6 +20,7 @@ export type Settings = {
 	panNumInputs: number;
 	panPosThreshold: number;
 	panDelay: number;
+	panDirection: Direction;
 	pinchPosThreshold: number;
 	rotateNumInputs: number;
 	rotatePosThreshold: number;
@@ -33,6 +35,7 @@ function App() {
 		panDelay: 0,
 		panNumInputs: 1,
 		panPosThreshold: 15,
+		panDirection: "all",
 		pinchPosThreshold: 15,
 		rotateNumInputs: 2,
 		rotatePosThreshold: 15,
