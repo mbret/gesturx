@@ -74,7 +74,7 @@ describe("Given fake timers", () => {
 				),
 			).toBe(3 * 50 + 2 * 50);
 
-			// a tap of 2 or more comes multiTapThreshold after the last release
+			// a tap of 2 or more comes interval after the last release
 			await vi.advanceTimersByTimeAsync(300);
 
 			expect(events).toMatchObject([
@@ -87,7 +87,7 @@ describe("Given fake timers", () => {
 
 			await gestures.tap(container, { pressTime: 200 });
 
-			// longer than maximumPressTime
+			// longer than maxPressTime
 			expect(events).toEqual([]);
 		});
 
@@ -111,8 +111,8 @@ describe("Given fake timers", () => {
 
 			expect(await durationOf(gestures.hold(container))).toBe(600);
 			expect(events).toMatchObject([
-				{ type: "holdStart", delay: 0 },
-				{ type: "holdEnd", delay: 100 },
+				{ type: "holdStart", deltaTime: 0 },
+				{ type: "holdEnd", deltaTime: 100 },
 			]);
 		});
 
@@ -128,7 +128,7 @@ describe("Given fake timers", () => {
 
 		it("presses `fingers` fingers on a circle of `radius` around `at`", async () => {
 			const events = record(
-				new HoldRecognizer({ container, options: { numInputs: 3 } }).events$,
+				new HoldRecognizer({ container, options: { fingers: 3 } }).events$,
 			);
 
 			await gestures.hold(container, {
@@ -185,7 +185,7 @@ describe("Given fake timers", () => {
 
 		it("moves `fingers` fingers together from `from` to `to`, in `duration`", async () => {
 			const events = record(
-				new PanRecognizer({ container, options: { numInputs: 2 } }).events$,
+				new PanRecognizer({ container, options: { fingers: 2 } }).events$,
 			);
 
 			expect(
@@ -244,7 +244,7 @@ describe("Given fake timers", () => {
 				velocity: 0.5,
 			});
 
-			// slower than escapeVelocity
+			// slower than minVelocity
 			expect(events).toEqual([]);
 		});
 	});
@@ -259,7 +259,7 @@ describe("Given fake timers", () => {
 
 			expect(events[0]).toMatchObject({
 				type: "pinchStart",
-				pointersAverageDistance: 100,
+				distance: 100,
 			});
 			expect(events[events.length - 1]).toMatchObject({
 				type: "pinchEnd",
@@ -271,8 +271,7 @@ describe("Given fake timers", () => {
 
 		it("moves `fingers` fingers toward their center", async () => {
 			const events = record(
-				new PinchRecognizer({ container, options: { posThreshold: 0 } })
-					.events$,
+				new PinchRecognizer({ container, options: { threshold: 0 } }).events$,
 			);
 
 			await gestures.pinch(container, { scale: 0.5, fingers: 3, radius: 40 });
@@ -323,33 +322,33 @@ describe("Given fake timers", () => {
 	describe("rotate", () => {
 		it.each([90, -45])(
 			"turns the fingers by %s degrees around their center",
-			async (angle) => {
+			async (rotation) => {
 				const events = record(
-					new RotateRecognizer({ container, options: { posThreshold: 0 } })
+					new RotateRecognizer({ container, options: { threshold: 0 } })
 						.events$,
 				);
 
-				expect(await durationOf(gestures.rotate(container, { angle }))).toBe(
+				expect(await durationOf(gestures.rotate(container, { rotation }))).toBe(
 					350,
 				);
 
-				expect(events[0]).toMatchObject({ type: "rotateStart", angle: 0 });
+				expect(events[0]).toMatchObject({ type: "rotateStart", rotation: 0 });
 				expect(events[events.length - 1]?.type).toBe("rotateEnd");
-				expect(events[events.length - 1]?.angle).toBeCloseTo(angle);
+				expect(events[events.length - 1]?.rotation).toBeCloseTo(rotation);
 			},
 		);
 
 		it.each([270, -400])(
 			"turns %s degrees without a duration, in steps of 90 degrees at most",
-			async (angle) => {
+			async (rotation) => {
 				const events = record(
-					new RotateRecognizer({ container, options: { posThreshold: 0 } })
+					new RotateRecognizer({ container, options: { threshold: 0 } })
 						.events$,
 				);
 
-				await gestures.rotate(container, { angle, duration: 0 });
+				await gestures.rotate(container, { rotation, duration: 0 });
 
-				expect(events[events.length - 1]?.angle).toBeCloseTo(angle);
+				expect(events[events.length - 1]?.rotation).toBeCloseTo(rotation);
 			},
 		);
 	});
@@ -357,8 +356,7 @@ describe("Given fake timers", () => {
 	describe("move", () => {
 		it("moves the pointers through `path`", async () => {
 			const events = record(
-				new PinchRecognizer({ container, options: { posThreshold: 0 } })
-					.events$,
+				new PinchRecognizer({ container, options: { threshold: 0 } }).events$,
 			);
 
 			// the first finger stays, and the second one moves away from it

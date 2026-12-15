@@ -104,7 +104,7 @@ describe("Given a press of a button other than the primary one", () => {
 	it("does not count towards a multi tap", async () => {
 		const recognizer = new TapRecognizer({
 			container,
-			options: { maxTaps: 2, multiTapThreshold: 5 },
+			options: { maxTaps: 2, interval: 5 },
 		});
 
 		const events = await eventsFor(recognizer.events$, () => {

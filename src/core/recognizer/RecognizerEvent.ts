@@ -1,6 +1,9 @@
 /**
  * An event of a recognizer. `Source` is the type of the browser event that
  * caused it: a `PointerEvent`, or for a pinch also a `WheelEvent`.
+ *
+ * A field whose name starts with `delta` counts from the start event, and a
+ * field whose name starts with `step` counts from the previous event.
  */
 export interface RecognizerEvent<Source extends UIEvent = PointerEvent> {
 	center: { x: number; y: number };
@@ -11,11 +14,14 @@ export interface RecognizerEvent<Source extends UIEvent = PointerEvent> {
 	 * It should contain a unique list, with n being the number of active fingers.
 	 */
 	pointers: PointerEvent[];
+	/** The time since the start event, in ms. */
+	deltaTime: number;
 	/**
-	 * Time since the start event, in ms
+	 * The distance that the center moved on the x axis since the start event,
+	 * in px. A finger that touches or lifts doesn't change it.
 	 */
-	delay: number;
 	deltaX: number;
+	/** The same as `deltaX`, on the y axis. */
 	deltaY: number;
 	/**
 	 * The recent speed of the center on the x axis, in px/ms: the change of
@@ -32,7 +38,7 @@ export interface RecognizerEvent<Source extends UIEvent = PointerEvent> {
 	velocityY: number;
 	/**
 	 * The average speed of the center on the x axis since the start event, in
-	 * px/ms: `deltaX` divided by `delay`. It can be negative.
+	 * px/ms: `deltaX` divided by `deltaTime`. It can be negative.
 	 */
 	overallVelocityX: number;
 	/** The same as `overallVelocityX`, on the y axis. */
@@ -49,9 +55,10 @@ export interface RecognizerEvent<Source extends UIEvent = PointerEvent> {
 	 * made, not on the order in which they move. If they turn back, the angle
 	 * goes back too.
 	 */
-	pointersAngle: number;
+	rotation: number;
 	/**
-	 * Average distance between all pointers
+	 * The average distance between two fingers, over all pairs, in px. It is 0
+	 * with one finger, and for a pinch from a wheel.
 	 */
-	pointersAverageDistance: number;
+	distance: number;
 }

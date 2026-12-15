@@ -9,11 +9,11 @@ import { RotateRecognizer } from "./RotateRecognizer.ts";
  * after the other.
  */
 it.runIf(hasTouch)(
-	"three fingers that turn a whole turn give an angle of 360 degrees",
+	"three fingers that turn a whole turn give a rotation of 360 degrees",
 	async () => {
 		const recognizer = new RotateRecognizer({
 			container: createContainer(),
-			options: { posThreshold: 0 },
+			options: { threshold: 0 },
 		});
 
 		const fingers = (angle: number) =>
@@ -43,6 +43,6 @@ it.runIf(hasTouch)(
 
 		expect(events[0]?.type).toBe("rotateStart");
 		expect(end?.type).toBe("rotateEnd");
-		expect(end?.angle).toBeCloseTo(360);
+		expect(end?.rotation).toBeCloseTo(360);
 	},
 );

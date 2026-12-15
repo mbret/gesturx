@@ -114,11 +114,11 @@ describe("PinchRecognizer with failWith", () => {
 			// the fingers are still 150px apart, nothing changed since the move
 			{
 				type: "pinchEnd",
-				pointersAverageDistance: 150,
+				distance: 150,
 				scale: 1.5,
-				distance: 50,
-				deltaDistance: 0,
-				deltaDistanceScale: 1,
+				deltaDistance: 50,
+				stepDistance: 0,
+				stepScale: 1,
 				// the fingers didn't lift
 				velocityX: 0,
 				velocityY: 0,
@@ -127,7 +127,7 @@ describe("PinchRecognizer with failWith", () => {
 
 		// so compounding the scale counts the move once: 150 / 100
 		const compounded = events.reduce(
-			(value, { deltaDistanceScale }) => value * deltaDistanceScale,
+			(value, { stepScale }) => value * stepScale,
 			1,
 		);
 

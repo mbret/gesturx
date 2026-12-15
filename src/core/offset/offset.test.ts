@@ -39,12 +39,12 @@ const gestureEvent = <T extends string>(
 	center: { x: 0, y: 0 },
 	event: new PointerEvent("pointermove"),
 	pointers: [],
-	delay: 0,
+	deltaTime: 0,
 	startTime: 0,
 	overallVelocityX: 0,
 	overallVelocityY: 0,
-	pointersAngle: 0,
-	pointersAverageDistance: 0,
+	rotation: 0,
+	distance: 0,
 });
 
 const pan = (
@@ -56,15 +56,15 @@ const pan = (
 const pinch = (type: PinchEvent["type"], scale: number): PinchEvent => ({
 	...gestureEvent(type),
 	scale,
-	distance: 0,
 	deltaDistance: 0,
-	deltaDistanceScale: 1,
+	stepDistance: 0,
+	stepScale: 1,
 });
 
-const rotate = (type: RotateEvent["type"], angle: number): RotateEvent => ({
+const rotate = (type: RotateEvent["type"], rotation: number): RotateEvent => ({
 	...gestureEvent(type),
-	angle,
-	deltaAngle: 0,
+	rotation,
+	stepRotation: 0,
 });
 
 /** Pipes `offset` to a subject, and collects what it emits. */
@@ -141,7 +141,7 @@ describe("offset", () => {
 				offsetX: 0,
 				offsetY: 0,
 				offsetScale: 1,
-				offsetAngle: 0,
+				offsetRotation: 0,
 				inertia: false,
 			},
 		]);
@@ -164,7 +164,7 @@ describe("offset", () => {
 		]);
 	});
 
-	it("adds the angles of the rotations", () => {
+	it("adds the rotations of the gestures", () => {
 		const { send, events } = follow<RotateEvent>();
 
 		send(
@@ -174,8 +174,26 @@ describe("offset", () => {
 			rotate("rotateEnd", -50),
 		);
 
-		expect(events.map(({ offsetAngle }) => offsetAngle)).toEqual([
+		expect(events.map(({ offsetRotation }) => offsetRotation)).toEqual([
 			0, 30, 30, -20,
+		]);
+	});
+
+	it("adds the rotation of the fingers of any gesture, as a pinch or a pan", () => {
+		const { send, events } = follow<PanEvent | PinchEvent>();
+
+		send(
+			pinch("pinchStart", 1),
+			{ ...pinch("pinchEnd", 2), rotation: 20 },
+			pan("panStart"),
+			{ ...pan("panEnd"), rotation: -5 },
+		);
+
+		expect(events).toMatchObject([
+			{ offsetScale: 1, offsetRotation: 0 },
+			{ offsetScale: 2, offsetRotation: 20 },
+			{ offsetScale: 2, offsetRotation: 20 },
+			{ offsetScale: 2, offsetRotation: 15 },
 		]);
 	});
 
@@ -310,13 +328,13 @@ describe("offset", () => {
 			expect(stretched).toBeGreaterThan(-250);
 		});
 
-		it("stops offsetScale and offsetAngle at their bounds, without a rubber band", () => {
+		it("stops offsetScale and offsetRotation at their bounds, without a rubber band", () => {
 			const scales = follow<PinchEvent>({
 				bounds: { scale: [1, 2] },
 				rubberband: 0.5,
 			});
-			const angles = follow<RotateEvent>({
-				bounds: { angle: [-45, 45] },
+			const rotations = follow<RotateEvent>({
+				bounds: { rotation: [-45, 45] },
 				rubberband: 0.5,
 			});
 
@@ -327,14 +345,14 @@ describe("offset", () => {
 				pinch("pinchStart", 1),
 				pinch("pinchEnd", 0.25),
 			);
-			angles.send(rotate("rotateStart", 0), rotate("rotateMove", 90));
+			rotations.send(rotate("rotateStart", 0), rotate("rotateMove", 90));
 
 			expect(scales.events.map(({ offsetScale }) => offsetScale)).toEqual([
 				1, 2, 2, 2, 1,
 			]);
-			expect(angles.events.map(({ offsetAngle }) => offsetAngle)).toEqual([
-				0, 45,
-			]);
+			expect(
+				rotations.events.map(({ offsetRotation }) => offsetRotation),
+			).toEqual([0, 45]);
 		});
 
 		it("reads the bounds from a function at each start event", () => {
@@ -633,7 +651,7 @@ describe("offset", () => {
 		it("keeps the offset of the pans of a PanRecognizer", () => {
 			const recognizer = new PanRecognizer({
 				container,
-				options: { posThreshold: 0 },
+				options: { threshold: 0 },
 			});
 			const events: OffsetEvent<PanEvent>[] = [];
 			const subscription = recognizer.events$
@@ -662,7 +680,7 @@ describe("offset", () => {
 			const pinchRecognizer = new PinchRecognizer({ container });
 			const panRecognizer = new PanRecognizer({
 				container,
-				options: { posThreshold: 0 },
+				options: { threshold: 0 },
 				failWith: [pinchRecognizer],
 			});
 			const events: OffsetEvent<PanEvent | PinchEvent>[] = [];

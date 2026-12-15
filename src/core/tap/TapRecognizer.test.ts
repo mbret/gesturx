@@ -16,12 +16,12 @@ describe("TapGestureRecognizer", () => {
 	});
 
 	it("should detect a single tap", async () => {
-		const multiTapThreshold = 5;
+		const interval = 5;
 		const waitLongEnough$ = timer(100);
 		const recognizer = new TapRecognizer({
 			container,
 			options: {
-				multiTapThreshold,
+				interval,
 			},
 		});
 
@@ -44,11 +44,11 @@ describe("TapGestureRecognizer", () => {
 	});
 
 	it("should detect a double tap", async () => {
-		const multiTapThreshold = 5;
+		const interval = 5;
 		const recognizer = new TapRecognizer({
 			container,
 			options: {
-				multiTapThreshold,
+				interval,
 				maxTaps: 2,
 			},
 		});
@@ -64,11 +64,11 @@ describe("TapGestureRecognizer", () => {
 	});
 
 	it("should detect a triple tap", async () => {
-		const multiTapThreshold = 5;
+		const interval = 5;
 		const recognizer = new TapRecognizer({
 			container,
 			options: {
-				multiTapThreshold,
+				interval,
 				maxTaps: 3,
 			},
 		});
@@ -97,12 +97,12 @@ describe("TapGestureRecognizer", () => {
 	});
 
 	it("should not detect a double tap if the second tap is after threshold", async () => {
-		const multiTapThreshold = 5;
+		const interval = 5;
 		const waitLongEnough$ = timer(100);
 		const recognizer = new TapRecognizer({
 			container,
 			options: {
-				multiTapThreshold,
+				interval,
 				maxTaps: 2,
 			},
 		});
@@ -116,7 +116,7 @@ describe("TapGestureRecognizer", () => {
 						sendPointer(container, "pointerdown", { x: 0, y: 0 });
 						sendPointer(container, "pointerup", { x: 0, y: 0 });
 
-						await waitFor(multiTapThreshold + 5);
+						await waitFor(interval + 5);
 
 						sendPointer(
 							container,
@@ -145,12 +145,12 @@ describe("TapGestureRecognizer", () => {
 	});
 
 	it("should not trigger tap if moved too much between down and up", async () => {
-		const multiTapThreshold = 5;
+		const interval = 5;
 		const waitLongEnough$ = timer(100);
 		const recognizer = new TapRecognizer({
 			container,
 			options: {
-				multiTapThreshold,
+				interval,
 				tolerance: 5,
 			},
 		});
@@ -175,15 +175,15 @@ describe("TapGestureRecognizer", () => {
 	});
 
 	it("should not detect a tap if the pointer is held down too long", async () => {
-		const multiTapThreshold = 5;
-		const maximumPressTime = 10;
+		const interval = 5;
+		const maxPressTime = 10;
 		const waitLongEnough$ = timer(100);
 		const recognizer = new TapRecognizer({
 			container,
 			options: {
-				multiTapThreshold,
+				interval,
 				tolerance: 5,
-				maximumPressTime,
+				maxPressTime,
 				maxTaps: 1,
 			},
 		});
@@ -196,11 +196,11 @@ describe("TapGestureRecognizer", () => {
 
 						sendPointer(container, "pointerdown", { x: 0, y: 0 });
 
-						await waitFor(maximumPressTime - 5);
+						await waitFor(maxPressTime - 5);
 
 						sendPointer(container, "pointerup", { x: 0, y: 0 });
 
-						await waitFor(multiTapThreshold * 2);
+						await waitFor(interval * 2);
 
 						sendPointer(
 							container,
@@ -209,7 +209,7 @@ describe("TapGestureRecognizer", () => {
 							{ pointerId: 2 },
 						);
 
-						await waitFor(maximumPressTime);
+						await waitFor(maxPressTime);
 
 						sendPointer(
 							container,
@@ -268,7 +268,7 @@ describe("TapGestureRecognizer", () => {
 		const recognizer = new TapRecognizer({
 			container,
 			options: {
-				multiTapThreshold: 10,
+				interval: 10,
 				maxTaps: 1,
 			},
 		});
@@ -313,7 +313,7 @@ describe("TapGestureRecognizer", () => {
 			container,
 			options: {
 				tolerance: 5,
-				multiTapThreshold: 10,
+				interval: 10,
 				maxTaps: Number.POSITIVE_INFINITY,
 			},
 		});
@@ -357,17 +357,17 @@ describe("TapGestureRecognizer", () => {
 describe("TapRecognizer with a press still down when the taps would end", () => {
 	/**
 	 * Taps once, then presses again and keeps the finger down for `holdFor`
-	 * ms, longer than `multiTapThreshold`. Logs the taps, and when the finger
+	 * ms, longer than `interval`. Logs the taps, and when the finger
 	 * is lifted.
 	 */
 	const tapThenHold = async (
-		options: { maximumPressTime: number },
+		options: { maxPressTime: number },
 		holdFor: number,
 	) => {
 		const container = createContainer();
 		const recognizer = new TapRecognizer({
 			container,
-			options: { maxTaps: 2, multiTapThreshold: 50, ...options },
+			options: { maxTaps: 2, interval: 50, ...options },
 		});
 		const log: string[] = [];
 		const subscription = recognizer.events$.subscribe(({ taps }) => {
@@ -391,16 +391,14 @@ describe("TapRecognizer with a press still down when the taps would end", () => 
 	};
 
 	it("counts it once it's lifted", async () => {
-		expect(await tapThenHold({ maximumPressTime: 5000 }, 100)).toEqual([
+		expect(await tapThenHold({ maxPressTime: 5000 }, 100)).toEqual([
 			"lifted",
 			"taps: 2",
 		]);
 	});
 
-	it("ignores the taps if it's held longer than maximumPressTime", async () => {
-		expect(await tapThenHold({ maximumPressTime: 100 }, 200)).toEqual([
-			"lifted",
-		]);
+	it("ignores the taps if it's held longer than maxPressTime", async () => {
+		expect(await tapThenHold({ maxPressTime: 100 }, 200)).toEqual(["lifted"]);
 	});
 });
 
@@ -409,7 +407,7 @@ describe("TapRecognizer with a multi-tap", () => {
 		const container = createContainer();
 		const recognizer = new TapRecognizer({
 			container,
-			options: { maxTaps: 2, multiTapThreshold: 50 },
+			options: { maxTaps: 2, interval: 50 },
 		});
 
 		const events = await eventsFor(recognizer.events$, async () => {
@@ -438,7 +436,7 @@ describe("TapRecognizer with a multi-tap", () => {
 		const container = createContainer();
 		const recognizer = new TapRecognizer({
 			container,
-			options: { maxTaps: 2, multiTapThreshold: 50 },
+			options: { maxTaps: 2, interval: 50 },
 		});
 
 		const events = await eventsFor(recognizer.events$, async () => {
@@ -463,7 +461,7 @@ describe("TapRecognizer with a multi-tap", () => {
 	});
 });
 
-describe("TapRecognizer with the default multiTapThreshold", () => {
+describe("TapRecognizer with the default interval", () => {
 	afterEach(() => {
 		vi.useRealTimers();
 	});

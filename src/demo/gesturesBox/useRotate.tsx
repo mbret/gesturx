@@ -13,7 +13,7 @@ export const useRotate = ({
 	useEffect(() => {
 		const sub = recognizable.events$.subscribe(({ event }) => {
 			if (event.type === "rotateMove") {
-				setBoxAngle((state) => state + event.deltaAngle);
+				setBoxAngle((state) => state + event.stepRotation);
 			}
 		});
 

@@ -21,12 +21,12 @@ export const RotateControls = ({
 	setSettings: (stateUpdate: (state: Settings) => Settings) => void;
 }) => {
 	const [rotation, setRotation] = useState(0);
-	const { rotateNumInputs, rotatePosThreshold } = settings;
+	const { rotateFingers, rotateThreshold } = settings;
 
 	useEffect(() => {
 		const sub = recognizable.events$.subscribe(({ event }) => {
 			if (event.type === "rotateMove") {
-				setRotation(event.angle);
+				setRotation(event.rotation);
 			}
 
 			if (event.type === "rotateEnd") {
@@ -50,11 +50,11 @@ export const RotateControls = ({
 	useEffect(() => {
 		rotateRecognizer?.update({
 			options: {
-				numInputs: rotateNumInputs,
-				posThreshold: rotatePosThreshold,
+				fingers: rotateFingers,
+				threshold: rotateThreshold,
 			},
 		});
-	}, [rotateRecognizer, rotateNumInputs, rotatePosThreshold]);
+	}, [rotateRecognizer, rotateFingers, rotateThreshold]);
 
 	return (
 		<ControlBox>
@@ -63,15 +63,15 @@ export const RotateControls = ({
 				{rotation.toFixed(0)} deg
 			</Text>
 
-			<Field label="posThreshold (px)" mt={1}>
+			<Field label="threshold (px)" mt={1}>
 				<NumberInputRoot
-					defaultValue={settings.rotatePosThreshold.toString()}
+					defaultValue={settings.rotateThreshold.toString()}
 					min={0}
 					max={9999}
 					onValueChange={(e) =>
 						setSettings((state) => ({
 							...state,
-							rotatePosThreshold: Number.parseInt(e.value, 10),
+							rotateThreshold: Number.parseInt(e.value, 10),
 						}))
 					}
 				>
@@ -79,15 +79,15 @@ export const RotateControls = ({
 				</NumberInputRoot>
 			</Field>
 
-			<Field label="numInputs" mt={1}>
+			<Field label="fingers" mt={1}>
 				<NumberInputRoot
-					defaultValue={settings.rotateNumInputs.toString()}
+					defaultValue={settings.rotateFingers.toString()}
 					min={0}
 					max={9999}
 					onValueChange={(e) =>
 						setSettings((state) => ({
 							...state,
-							rotateNumInputs: Number.parseInt(e.value, 10),
+							rotateFingers: Number.parseInt(e.value, 10),
 						}))
 					}
 				>

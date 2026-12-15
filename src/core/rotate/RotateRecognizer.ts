@@ -27,7 +27,7 @@ import type {
 
 export type { RotateEvent, RotateRecognizerOptions };
 
-type RotatingEvent = RecognizerPanEvent & { angle: number; deltaAngle: number };
+type RotatingEvent = RecognizerPanEvent & { stepRotation: number };
 
 export class RotateRecognizer
 	extends Recognizer<RotateRecognizerOptions, RotateEvent>
@@ -37,8 +37,8 @@ export class RotateRecognizer
 
 	constructor(config: RecognizerConfig<RotateRecognizerOptions> = {}) {
 		super(config, {
-			numInputs: 2,
-			posThreshold: 15,
+			fingers: 2,
+			threshold: 15,
 			...omitUnset(config.options),
 		});
 
@@ -50,8 +50,7 @@ export class RotateRecognizer
 					map(([event]) => ({
 						...event,
 						type: "rotateStart" as const,
-						angle: 0,
-						deltaAngle: 0,
+						stepRotation: 0,
 					})),
 					shareLatest(),
 				);
@@ -69,12 +68,10 @@ export class RotateRecognizer
 						);
 
 						const events$ = this.pan$.pipe(
-							// the rotation starts with the gesture, where `pointersAngle` is 0
 							scan<RecognizerPanEvent, RotatingEvent>(
 								(previous, current) => ({
 									...current,
-									angle: current.pointersAngle,
-									deltaAngle: current.pointersAngle - previous.angle,
+									stepRotation: current.rotation - previous.rotation,
 								}),
 								latestEvent,
 							),
@@ -90,7 +87,7 @@ export class RotateRecognizer
 								failWithEnd({
 									...latestEvent,
 									type: "end" as const,
-									deltaAngle: 0,
+									stepRotation: 0,
 								}),
 							),
 							takeUntil(this.panEnd$),

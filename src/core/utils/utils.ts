@@ -30,12 +30,12 @@ export const filterNotEmpty = <T>(
  * Calculate velocity in pixels per millisecond
  */
 export const calculateVelocity = (
-	delay: number,
+	deltaTime: number,
 	deltaX: number,
 	deltaY: number,
 ) => {
-	const velocityX = delay > 0 ? deltaX / delay : 0;
-	const velocityY = delay > 0 ? deltaY / delay : 0;
+	const velocityX = deltaTime > 0 ? deltaX / deltaTime : 0;
+	const velocityY = deltaTime > 0 ? deltaY / deltaTime : 0;
 
 	return {
 		velocityX,

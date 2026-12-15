@@ -40,17 +40,29 @@ export type {
 };
 
 type PanConfig = {
-	posThreshold?: number;
+	/**
+	 * The distance that a finger moves before the gesture starts, in px.
+	 *
+	 * @default 0
+	 */
+	threshold?: number;
+	/**
+	 * The time to wait after the threshold before the gesture starts, in ms.
+	 *
+	 * @default 0
+	 */
 	delay?: number;
 	/**
-	 * Number of inputs to trigger the event.
-	 * Default to 1
+	 * The fingers that the gesture needs. It ends when fewer fingers stay
+	 * pressed.
+	 *
+	 * @default 1
 	 */
-	numInputs?: number;
+	fingers?: number;
 	/**
-	 * The direction in which a finger must pass `posThreshold` to start the
+	 * The direction in which a finger must pass `threshold` to start the
 	 * gesture. If a finger passes it along the other axis first, the gesture
-	 * doesn't start until fewer than `numInputs` fingers stay pressed.
+	 * doesn't start until fewer than `fingers` fingers stay pressed.
 	 *
 	 * @default "all"
 	 */
@@ -58,8 +70,8 @@ type PanConfig = {
 };
 
 const panSettingsOf = (panConfig: PanConfig = {}) => ({
-	numInputs: Math.max(1, panConfig.numInputs ?? 1),
-	posThreshold: Math.max(0, panConfig.posThreshold ?? 0),
+	fingers: Math.max(1, panConfig.fingers ?? 1),
+	threshold: Math.max(0, panConfig.threshold ?? 0),
 	delay: Math.max(0, panConfig.delay ?? 0),
 	direction: panConfig.direction ?? "all",
 });
@@ -278,7 +290,7 @@ export abstract class Recognizer<
 					filter(
 						({ pointers }) =>
 							pointers.length >=
-							panSettingsOf(this.configSubject.getValue().panConfig).numInputs,
+							panSettingsOf(this.configSubject.getValue().panConfig).fingers,
 					),
 					// trackPointers$ replays the update that gave the gesture its fingers
 					exhaustMap(() =>

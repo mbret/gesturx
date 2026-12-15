@@ -44,8 +44,8 @@ export interface OffsetBounds {
 	y?: Interval;
 	/** The limits of `offsetScale`. */
 	scale?: Interval;
-	/** The limits of `offsetAngle`, in degrees. */
-	angle?: Interval;
+	/** The limits of `offsetRotation`, in degrees. */
+	rotation?: Interval;
 }
 
 export interface OffsetOptions {
@@ -63,7 +63,7 @@ export interface OffsetOptions {
 	 * bound by more than the width of the bounds. Bounds with an infinite side
 	 * keep the same share at any distance. At 0, or with bounds whose `min`
 	 * and `max` are equal, the offset stops at the bound. `offsetScale` and
-	 * `offsetAngle` always stop at theirs.
+	 * `offsetRotation` always stop at theirs.
 	 *
 	 * @default 0
 	 */
@@ -106,10 +106,11 @@ export type OffsetEvent<E> = E & {
 	 */
 	offsetScale: number;
 	/**
-	 * The `angle` of the rotation, in degrees, added to where the previous
-	 * gesture ended. It starts at 0, and stays inside the bounds.
+	 * The `rotation` of the gesture, in degrees, added to where the previous
+	 * gesture ended. It starts at 0, and stays inside the bounds. Every
+	 * gesture with two fingers or more turns it, as a pinch or a pan.
 	 */
-	offsetAngle: number;
+	offsetRotation: number;
 	/**
 	 * `true` for the events that the inertia emits after the fingers lift: a
 	 * move at each animation frame, then the end event when the offset stops.
@@ -123,7 +124,7 @@ interface Values {
 	x: number;
 	y: number;
 	scale: number;
-	angle: number;
+	rotation: number;
 }
 
 const DEFAULT_DECELERATION = 0.002;
@@ -134,7 +135,7 @@ const phaseOf = (type: string) =>
 /**
  * Keeps the deltas of the gestures across gestures, so that a gesture
  * continues where the previous one ended, and adds them to the events as
- * `offsetX`, `offsetY`, `offsetScale` and `offsetAngle`. Pipe it the events
+ * `offsetX`, `offsetY`, `offsetScale` and `offsetRotation`. Pipe it the events
  * of a pan, a pinch or a rotation, or of several recognizers whose gestures
  * never overlap. Each subscription keeps its own offset.
  */
@@ -154,7 +155,7 @@ export const offset =
 			 * The offset of the latest event, before the bounds. Past a bound, the
 			 * rubber band shows it shrunk.
 			 */
-			let current: Values = { x: 0, y: 0, scale: 1, angle: 0 };
+			let current: Values = { x: 0, y: 0, scale: 1, rotation: 0 };
 			/** The offset at the start event of the gesture. */
 			let base = current;
 			/** The inertia after the fingers lift, and the end event it holds. */
@@ -169,7 +170,7 @@ export const offset =
 					offsetX: rubberband(values.x, bounds?.x, factor),
 					offsetY: rubberband(values.y, bounds?.y, factor),
 					offsetScale: clamp(values.scale, bounds?.scale),
-					offsetAngle: clamp(values.angle, bounds?.angle),
+					offsetRotation: clamp(values.rotation, bounds?.rotation),
 					inertia: afterLift,
 				});
 			};
@@ -178,7 +179,7 @@ export const offset =
 				x: clamp(values.x, bounds?.x),
 				y: clamp(values.y, bounds?.y),
 				scale: clamp(values.scale, bounds?.scale),
-				angle: clamp(values.angle, bounds?.angle),
+				rotation: clamp(values.rotation, bounds?.rotation),
 			});
 
 			/** Ends the inertia where it got to. */
@@ -284,7 +285,7 @@ export const offset =
 							x: ordered(read.x),
 							y: ordered(read.y),
 							scale: ordered(read.scale),
-							angle: ordered(read.angle),
+							rotation: ordered(read.rotation),
 						};
 					}
 
@@ -292,15 +293,12 @@ export const offset =
 						base = current;
 					}
 
-					const { scale, angle } = event as {
-						scale?: unknown;
-						angle?: unknown;
-					};
+					const { scale } = event as { scale?: unknown };
 					const values: Values = {
 						x: base.x + event.deltaX,
 						y: base.y + event.deltaY,
 						scale: typeof scale === "number" ? base.scale * scale : base.scale,
-						angle: typeof angle === "number" ? base.angle + angle : base.angle,
+						rotation: base.rotation + event.rotation,
 					};
 
 					if (phase !== "end") {

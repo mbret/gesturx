@@ -95,22 +95,29 @@ describe("RotateRecognizer", () => {
 		// without a threshold, it starts before the fingers turn
 		const recognizer = new RotateRecognizer({
 			container,
-			options: { posThreshold: 0 },
+			options: { threshold: 0 },
 		});
 
 		const events = await eventsFor(recognizer.events$, () => turn(angles));
 
 		const start = events[0];
 		const end = events[events.length - 1];
-		const moves = events.filter(({ type }) => type === "rotateMove");
 
-		expect(start).toMatchObject({ type: "rotateStart", angle: 0 });
+		expect(start).toMatchObject({
+			type: "rotateStart",
+			rotation: 0,
+			stepRotation: 0,
+		});
 		expect(end?.type).toBe("rotateEnd");
-		expect(end?.angle).toBeCloseTo(turned);
-		// the angle is the sum of the deltas
-		expect(
-			moves.reduce((angle, { deltaAngle }) => angle + deltaAngle, 0),
-		).toBeCloseTo(turned);
+		expect(end?.rotation).toBeCloseTo(turned);
+
+		// at each event, the rotation is the sum of the steps
+		let sum = 0;
+
+		for (const { rotation, stepRotation } of events) {
+			sum += stepRotation;
+			expect(rotation).toBeCloseTo(sum);
+		}
 	});
 
 	it("does not start before a finger moves 15px", async () => {
@@ -122,10 +129,10 @@ describe("RotateRecognizer", () => {
 		expect(events).toEqual([]);
 	});
 
-	it("can require more fingers with numInputs", async () => {
+	it("can require more fingers with the `fingers` option", async () => {
 		const recognizer = new RotateRecognizer({
 			container,
-			options: { numInputs: 3 },
+			options: { fingers: 3 },
 		});
 
 		const events = await eventsFor(recognizer.events$, () =>
@@ -219,10 +226,10 @@ describe("RotateRecognizer", () => {
 		const beforeThirdFinger = events[withThirdFinger - 1];
 
 		// the second finger moved down by 20px across 100px
-		expect(beforeThirdFinger?.angle).toBeCloseTo(11.31, 1);
+		expect(beforeThirdFinger?.rotation).toBeCloseTo(11.31, 1);
 		expect(events[events.length - 1]?.type).toBe("rotateEnd");
-		for (const { angle } of events.slice(withThirdFinger)) {
-			expect(angle).toBeCloseTo(beforeThirdFinger?.angle ?? 0);
+		for (const { rotation } of events.slice(withThirdFinger)) {
+			expect(rotation).toBeCloseTo(beforeThirdFinger?.rotation ?? 0);
 		}
 	});
 
@@ -244,7 +251,7 @@ describe("RotateRecognizer", () => {
 			const events: RotateEvent[] = [];
 			const subscription = new RotateRecognizer({
 				container,
-				options: { posThreshold: 0 },
+				options: { threshold: 0 },
 			}).events$.subscribe((event) => events.push(event));
 
 			await gesture();
@@ -259,7 +266,7 @@ describe("RotateRecognizer", () => {
 				// 72 steps of 5 degrees
 				const events = await eventsOf(() =>
 					gestures.rotate(container, {
-						angle: 360,
+						rotation: 360,
 						fingers,
 						duration: 72 * 16,
 					}),
@@ -267,7 +274,7 @@ describe("RotateRecognizer", () => {
 				const end = events[events.length - 1];
 
 				expect(end?.type).toBe("rotateEnd");
-				expect(end?.angle).toBeCloseTo(360);
+				expect(end?.rotation).toBeCloseTo(360);
 			},
 		);
 
@@ -287,11 +294,11 @@ describe("RotateRecognizer", () => {
 						duration: 72 * 16,
 					}),
 				);
-				const angles = events.map(({ angle }) => angle);
+				const rotations = events.map(({ rotation }) => rotation);
 
-				expect(Math.max(...angles)).toBeCloseTo(180);
+				expect(Math.max(...rotations)).toBeCloseTo(180);
 				expect(events[events.length - 1]?.type).toBe("rotateEnd");
-				expect(events[events.length - 1]?.angle).toBeCloseTo(0);
+				expect(events[events.length - 1]?.rotation).toBeCloseTo(0);
 			},
 		);
 	});
@@ -301,7 +308,7 @@ describe("RotateRecognizer", () => {
 			const running$ = new BehaviorSubject(false);
 			const recognizer = new RotateRecognizer({
 				container,
-				options: { posThreshold: 0 },
+				options: { threshold: 0 },
 				failWith: [{ running$ }],
 			});
 
@@ -327,7 +334,7 @@ describe("RotateRecognizer", () => {
 			const running$ = new BehaviorSubject(false);
 			const recognizer = new RotateRecognizer({
 				container,
-				options: { posThreshold: 0 },
+				options: { threshold: 0 },
 				failWith: [{ running$ }],
 			});
 
@@ -356,12 +363,11 @@ describe("RotateRecognizer", () => {
 			// on the angle it reached, then nothing more
 			// the fingers didn't lift, so it gives no speed
 			expect(events[3]).toMatchObject({
-				deltaAngle: 0,
+				stepRotation: 0,
 				velocityX: 0,
 				velocityY: 0,
 			});
-			expect(events[3]?.angle).toBeCloseTo(30);
-			expect(events[3]?.pointersAngle).toBeCloseTo(30);
+			expect(events[3]?.rotation).toBeCloseTo(30);
 		});
 	});
 });

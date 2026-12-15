@@ -13,15 +13,15 @@ export const usePinch = ({
 	useEffect(() => {
 		const sub = recognizable.events$.subscribe(({ event }) => {
 			if (event.type === "pinchStart") {
-				setBoxScale((value) => value * event.deltaDistanceScale);
+				setBoxScale((value) => value * event.stepScale);
 			}
 
 			if (event.type === "pinchMove") {
-				setBoxScale((value) => value * event.deltaDistanceScale);
+				setBoxScale((value) => value * event.stepScale);
 			}
 
 			if (event.type === "pinchEnd") {
-				setBoxScale((value) => value * event.deltaDistanceScale);
+				setBoxScale((value) => value * event.stepScale);
 			}
 		});
 

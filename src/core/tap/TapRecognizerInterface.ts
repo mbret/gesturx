@@ -14,18 +14,15 @@ export interface TapRecognizerOptions {
 	 *
 	 * @default 300 with `maxTaps` of 2 or more, 0 otherwise
 	 */
-	multiTapThreshold?: number;
+	interval?: number;
 
 	/**
-	 * Maximum time you allow a finger to be pressed on the screen before cancelling the gesture.
-	 *
-	 * This can be used to allow long press for example.
-	 * The default value does not really allow long press but rather accomodate for slower
-	 * taps.
+	 * The longest time in ms that a press can last. A press held longer
+	 * cancels the gesture.
 	 *
 	 * @default 150
 	 */
-	maximumPressTime?: number;
+	maxPressTime?: number;
 
 	/**
 	 * Maximum number of taps allowed for the gesture. Going above will ignore the gesture.

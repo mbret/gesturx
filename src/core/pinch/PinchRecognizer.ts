@@ -46,8 +46,8 @@ export class PinchRecognizer
 
 	constructor(config?: RecognizerConfig<PinchRecognizerOptions>) {
 		super(config, {
-			posThreshold: config?.options?.posThreshold,
-			numInputs: 2,
+			threshold: config?.options?.threshold,
+			fingers: 2,
 		});
 
 		/**
@@ -82,8 +82,8 @@ export class PinchRecognizer
 							? of({
 									...failWithEnd(latest),
 									type: "pinchEnd" as const,
-									deltaDistance: 0,
-									deltaDistanceScale: 1,
+									stepDistance: 0,
+									stepScale: 1,
 								})
 							: EMPTY,
 					),
@@ -152,6 +152,6 @@ export class PinchRecognizer
 	}
 
 	public update(options: RecognizerConfig<PinchRecognizerOptions>) {
-		super.update(options, { posThreshold: options.options?.posThreshold });
+		super.update(options, { threshold: options.options?.threshold });
 	}
 }

@@ -5,27 +5,26 @@ import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 export interface RotateEvent extends RecognizerEvent {
 	type: "rotateMove" | "rotateStart" | "rotateEnd";
 	/**
-	 * The angle that the fingers turned since the start, in degrees: the
-	 * `pointersAngle` of the event. A positive angle is clockwise.
+	 * The angle that the fingers turned since the previous event, in degrees.
+	 * The sum of `stepRotation` over the rotation is `rotation`. It is 0 at
+	 * `rotateStart`, and at a `rotateEnd` that `failWith` causes.
 	 */
-	angle: number;
-	/** The angle that the fingers turned since the previous event, in degrees. */
-	deltaAngle: number;
+	stepRotation: number;
 }
 
 export interface RotateRecognizerOptions {
 	/**
+	 * The distance that a finger moves before the rotation starts, in px.
+	 *
 	 * @default 15
 	 */
-	posThreshold?: number;
+	threshold?: number;
 	/**
-	 * Minimum fingers required to trigger.
-	 *
-	 * A value lower than 2 will not work
+	 * The fingers that the rotation needs. A value lower than 2 doesn't work.
 	 *
 	 * @default 2
 	 */
-	numInputs?: number;
+	fingers?: number;
 }
 
 export interface RotateRecognizerInterface

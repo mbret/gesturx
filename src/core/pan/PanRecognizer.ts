@@ -30,7 +30,7 @@ export class PanRecognizer
 
 	constructor(config?: RecognizerConfig<PanRecognizerOptions>) {
 		super(config, {
-			posThreshold: 15,
+			threshold: 15,
 			...omitUnset(config?.options),
 		});
 

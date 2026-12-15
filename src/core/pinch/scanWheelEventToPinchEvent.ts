@@ -48,15 +48,15 @@ export const scanWheelEventToPinchEvent = (
 ) =>
 	stream.pipe(
 		scan<WheelGestureEvent, PinchEvent, undefined>((acc, curr) => {
-			const deltaDistanceScale = curr.type === "move" ? scaleOf(curr.event) : 1;
+			const stepScale = curr.type === "move" ? scaleOf(curr.event) : 1;
 
 			return {
 				...curr,
 				type: pinchTypes[curr.type],
-				scale: (acc?.scale ?? 1) * deltaDistanceScale,
-				distance: 0,
+				scale: (acc?.scale ?? 1) * stepScale,
 				deltaDistance: 0,
-				deltaDistanceScale,
+				stepDistance: 0,
+				stepScale,
 			};
 		}, undefined),
 	);

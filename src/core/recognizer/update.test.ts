@@ -165,7 +165,7 @@ const gestures: [
 		PanRecognizer,
 		{},
 		drag,
-		{ numInputs: 2 },
+		{ fingers: 2 },
 		"panStart",
 		"panMove",
 		"panEnd",
@@ -175,7 +175,7 @@ const gestures: [
 		PinchRecognizer,
 		{},
 		spread,
-		{ posThreshold: 1000 },
+		{ threshold: 1000 },
 		"pinchStart",
 		"pinchMove",
 		"pinchEnd",
@@ -185,7 +185,7 @@ const gestures: [
 		RotateRecognizer,
 		{},
 		turn,
-		{ numInputs: 3 },
+		{ fingers: 3 },
 		"rotateStart",
 		"rotateMove",
 		"rotateEnd",
@@ -442,13 +442,13 @@ describe("PanRecognizer", () => {
 		const recognizer = new PanRecognizer({ container });
 		const ended = recognizer.events$.subscribe((event) => {
 			if (event.type === "panEnd") {
-				recognizer.update({ options: { numInputs: 2 } });
+				recognizer.update({ options: { fingers: 2 } });
 			}
 		});
 
 		const types = await typesFor(recognizer, async () => {
 			await drag(container, () =>
-				recognizer.update({ container: other, options: { numInputs: 1 } }),
+				recognizer.update({ container: other, options: { fingers: 1 } }),
 			);
 			// the options from the end handler come later, so one finger doesn't pan
 			await drag(other);
@@ -650,7 +650,7 @@ describe("An update from a handler of another recognizer", () => {
 	it("ends a hold whose start stops a pan that moves the hold", async () => {
 		const hold = new HoldRecognizer({
 			container,
-			options: { numInputs: 2, delay: 0 },
+			options: { fingers: 2, delay: 0 },
 		});
 		const pan = new PanRecognizer({ container, failWith: [hold] });
 		const holdTypes: string[] = [];
@@ -1086,7 +1086,7 @@ describe("SwipeRecognizer", () => {
 		expect(
 			await typesFor(recognizer, async () => {
 				await swipe(container, () =>
-					recognizer.update({ options: { escapeVelocity: 1000 } }),
+					recognizer.update({ options: { minVelocity: 1000 } }),
 				);
 				await swipe(container);
 			}),
@@ -1183,7 +1183,7 @@ describe("TapRecognizer", () => {
 		expect(
 			await typesFor(recognizer, async () => {
 				await tap(container, () =>
-					recognizer.update({ options: { maximumPressTime: 1 } }),
+					recognizer.update({ options: { maxPressTime: 1 } }),
 				);
 				await tap(container);
 			}),
@@ -1214,7 +1214,7 @@ describe("TapRecognizer", () => {
 	});
 
 	it.each<[string, (pan: PanRecognizer) => void]>([
-		["options", (pan) => pan.update({ options: { posThreshold: 20 } })],
+		["options", (pan) => pan.update({ options: { threshold: 20 } })],
 		["a container", (pan) => pan.update({ container: other })],
 		["a null container", (pan) => pan.update({ container: null })],
 	])(

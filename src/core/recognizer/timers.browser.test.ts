@@ -78,10 +78,10 @@ describe.each(pointerTypes)("With the %s", (pointerType) => {
 		expect(events.map(({ type }) => type)).toEqual(["holdStart", "holdEnd"]);
 	});
 
-	it("a pan with posThreshold 0 starts at its press, and counts the first move", async () => {
+	it("a pan with threshold 0 starts at its press, and counts the first move", async () => {
 		const recognizer = new PanRecognizer({
 			container: createContainer(),
-			options: { posThreshold: 0 },
+			options: { threshold: 0 },
 		});
 
 		const events = await eventsFor(recognizer.events$, () =>

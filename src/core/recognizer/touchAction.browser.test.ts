@@ -124,7 +124,7 @@ describe.each([
 				const { events, scroll } = await touchDrag(along);
 
 				expect(scroll).toEqual({ x: 0, y: 0 });
-				// from the first move, which passes posThreshold, to the release
+				// from the first move, which passes the threshold, to the release
 				expect(events[0]).toMatchObject({ type: "panStart" });
 				expect(events[events.length - 1]).toEqual({
 					type: "panEnd",
