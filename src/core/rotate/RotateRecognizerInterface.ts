@@ -1,5 +1,3 @@
-import type { Observable } from "rxjs";
-import type { Recognizer, RecognizerConfig } from "../recognizer/Recognizer.ts";
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 
 export interface RotateEvent extends RecognizerEvent {
@@ -25,11 +23,4 @@ export interface RotateRecognizerOptions {
 	 * @default 2
 	 */
 	fingers?: number;
-}
-
-export interface RotateRecognizerInterface
-	extends Recognizer<RotateRecognizerOptions, RotateEvent> {
-	events$: Observable<RotateEvent>;
-
-	update(options: RecognizerConfig<RotateRecognizerOptions>): void;
 }

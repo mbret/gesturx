@@ -1,5 +1,3 @@
-import type { Observable } from "rxjs";
-import type { Recognizer, RecognizerConfig } from "../recognizer/Recognizer.ts";
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 
 export interface TapEvent extends RecognizerEvent {
@@ -42,11 +40,4 @@ export interface TapRecognizerOptions {
 	 * @default 10
 	 */
 	tolerance?: number;
-}
-
-export interface TapRecognizerInterface
-	extends Recognizer<TapRecognizerOptions, TapEvent> {
-	events$: Observable<TapEvent>;
-
-	update(options: RecognizerConfig<TapRecognizerOptions>): void;
 }

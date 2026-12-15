@@ -1,6 +1,4 @@
-import type { Observable } from "rxjs";
 import type { Direction } from "../recognizer/direction.ts";
-import type { Recognizer, RecognizerConfig } from "../recognizer/Recognizer.ts";
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 
 export interface PanEvent extends RecognizerEvent {
@@ -41,11 +39,4 @@ export interface PanRecognizerOptions {
 	 * @default "all"
 	 */
 	direction?: Direction;
-}
-
-export interface PanRecognizerInterface
-	extends Recognizer<PanRecognizerOptions, PanEvent> {
-	events$: Observable<PanEvent>;
-
-	update(options: RecognizerConfig<PanRecognizerOptions>): void;
 }

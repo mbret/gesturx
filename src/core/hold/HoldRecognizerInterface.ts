@@ -1,5 +1,3 @@
-import type { Observable } from "rxjs";
-import type { Recognizer, RecognizerConfig } from "../recognizer/Recognizer.ts";
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 
 export interface HoldEvent extends RecognizerEvent {
@@ -29,11 +27,4 @@ export interface HoldRecognizerOptions {
 	 * @default 1
 	 */
 	fingers?: number;
-}
-
-export interface HoldRecognizerInterface
-	extends Recognizer<HoldRecognizerOptions, HoldEvent> {
-	events$: Observable<HoldEvent>;
-
-	update(options: RecognizerConfig<HoldRecognizerOptions>): void;
 }

@@ -15,6 +15,7 @@ import {
 	switchMap,
 } from "rxjs";
 import {
+	followPresses,
 	type PointerButton,
 	type PointerRecord,
 	type PointerType,
@@ -25,11 +26,9 @@ import { shareLatest } from "../utils/operators.ts";
 import { omitUnset } from "../utils/utils.ts";
 import type { Direction } from "./direction.ts";
 import { followPan } from "./followPan.ts";
-import { filterPointerOff } from "./operators.ts";
 import type { RecognizerEvent } from "./RecognizerEvent.ts";
 import { scanToRecognizerEvent } from "./scanToRecognizerEvent.ts";
 import { scheduleUpdate, shareDelivered } from "./updates.ts";
-import { getPointerRecords } from "./utils.ts";
 
 export type {
 	Direction,
@@ -218,11 +217,12 @@ export abstract class Recognizer<
 			);
 
 	constructor(config?: RecognizerConfig<Options>, panConfig?: PanConfig) {
+		// each press in the container, then the events of its pointer until its release, also outside the container
 		this.pointerRecord$ = this.container$.pipe(
 			switchMap((container) =>
 				container
-					? getPointerRecords({
-							container,
+					? followPresses({
+							target: container,
 							// read at each event, so that an update applies right away
 							afterEventReceived: (event) => {
 								const { afterEventReceived } = this.configSubject.getValue();
@@ -260,7 +260,10 @@ export abstract class Recognizer<
 			filter((event) => event.type === "pointercancel"),
 		);
 
-		this.pointerOff$ = this.pointerRecord$.pipe(filterPointerOff);
+		this.pointerOff$ = this.pointerRecord$.pipe(
+			filter(({ kind }) => kind === "release"),
+			map(({ event }) => event),
+		);
 
 		const failWith$ = this.configSubject.pipe(
 			map(({ failWith }) => failWith),

@@ -21,7 +21,6 @@ import { shareLatest } from "../utils/operators.ts";
 import { omitUnset } from "../utils/utils.ts";
 import type {
 	RotateEvent,
-	RotateRecognizerInterface,
 	RotateRecognizerOptions,
 } from "./RotateRecognizerInterface.ts";
 
@@ -29,10 +28,10 @@ export type { RotateEvent, RotateRecognizerOptions };
 
 type RotatingEvent = RecognizerPanEvent & { stepRotation: number };
 
-export class RotateRecognizer
-	extends Recognizer<RotateRecognizerOptions, RotateEvent>
-	implements RotateRecognizerInterface
-{
+export class RotateRecognizer extends Recognizer<
+	RotateRecognizerOptions,
+	RotateEvent
+> {
 	public events$: Observable<RotateEvent>;
 
 	constructor(config: RecognizerConfig<RotateRecognizerOptions> = {}) {

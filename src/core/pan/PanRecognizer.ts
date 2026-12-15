@@ -16,16 +16,12 @@ import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
 import { omitUnset } from "../utils/utils.ts";
 import type {
 	PanEvent,
-	PanRecognizerInterface,
 	PanRecognizerOptions,
 } from "./PanRecognizerInterface.ts";
 
 export type { PanEvent, PanRecognizerOptions };
 
-export class PanRecognizer
-	extends Recognizer<PanRecognizerOptions, PanEvent>
-	implements PanRecognizerInterface
-{
+export class PanRecognizer extends Recognizer<PanRecognizerOptions, PanEvent> {
 	public events$: Observable<PanEvent>;
 
 	constructor(config?: RecognizerConfig<PanRecognizerOptions>) {

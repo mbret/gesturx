@@ -11,16 +11,15 @@ import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
 import { isRecognizedAsSwipe } from "./operators.ts";
 import type {
 	SwipeEvent,
-	SwipeRecognizerInterface,
 	SwipeRecognizerOptions,
 } from "./SwipeRecognizerInterface.ts";
 
 export type { SwipeEvent, SwipeRecognizerOptions };
 
-export class SwipeRecognizer
-	extends Recognizer<SwipeRecognizerOptions, SwipeEvent>
-	implements SwipeRecognizerInterface
-{
+export class SwipeRecognizer extends Recognizer<
+	SwipeRecognizerOptions,
+	SwipeEvent
+> {
 	public events$: Observable<SwipeEvent>;
 
 	constructor(config?: RecognizerConfig<SwipeRecognizerOptions>) {

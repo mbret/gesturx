@@ -184,13 +184,11 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 			const prevCenter = acc?.center ?? newCenter;
 			const prevDeltaX = acc?.deltaX ?? 0;
 			const prevDeltaY = acc?.deltaY ?? 0;
-			const prevActivePointersNumber = acc?.latestActivePointers?.length ?? 1;
-			const currActivePointersNumber = curr.latestActivePointers?.length ?? 1;
-
+			// the first event of a gesture has no fingers before it, so it changes them
 			const hasAddedOrRemovedAFinger =
-				prevActivePointersNumber !== currActivePointersNumber;
+				acc?.latestActivePointers.length !== curr.latestActivePointers.length;
 
-			const hasAtLeastOneFinger = currActivePointersNumber > 0;
+			const hasAtLeastOneFinger = curr.latestActivePointers.length > 0;
 
 			const { deltaX, deltaY } =
 				(hasAddedOrRemovedAFinger && hasAtLeastOneFinger) || isOutOfSync(curr)
@@ -238,7 +236,6 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 				// keeps the type of `event`, which a destructuring widens to the constraint
 				...input
 			} = data;
-			const events = latestActivePointers ?? [];
 
 			const [oldest = { deltaTime, deltaX, deltaY }] = samples;
 			const { velocityX, velocityY } = calculateVelocity(
@@ -259,7 +256,7 @@ export const scanToRecognizerEvent = <T extends RecognizerEventInput>(
 				overallVelocityY,
 				deltaTime,
 				center,
-				pointers: events,
+				pointers: latestActivePointers,
 				startTime,
 				rotation,
 				distance: calculateAverageDistance(latestActivePointers),

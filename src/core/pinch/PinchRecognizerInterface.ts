@@ -1,5 +1,3 @@
-import type { Observable } from "rxjs";
-import type { Recognizer, RecognizerConfig } from "../recognizer/Recognizer.ts";
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 
 /**
@@ -52,11 +50,4 @@ export interface PinchRecognizerOptions {
 	 * in progress. Default `true`.
 	 */
 	wheel?: boolean;
-}
-
-export interface PinchRecognizerInterface
-	extends Recognizer<PinchRecognizerOptions, PinchEvent> {
-	events$: Observable<PinchEvent>;
-
-	update(options: RecognizerConfig<PinchRecognizerOptions>): void;
 }
