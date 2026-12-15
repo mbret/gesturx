@@ -1,0 +1,328 @@
+import {
+	animationFrames,
+	Observable,
+	type OperatorFunction,
+	type Subscription,
+} from "rxjs";
+import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
+import {
+	clamp,
+	type Interval,
+	ordered,
+	rubberband,
+	unrubberband,
+} from "./bounds.ts";
+import { glide, glideAt } from "./inertia.ts";
+
+/**
+ * The events of a gesture that starts, moves and ends, as a pan, a pinch or
+ * a rotation.
+ */
+type GestureEvent = RecognizerEvent & {
+	type: `${string}Start` | `${string}Move` | `${string}End`;
+};
+
+/**
+ * Refuses the events of a gesture without moves, as a hold: the inertia
+ * emits moves.
+ */
+type WithMoves<E extends GestureEvent> = [
+	Extract<E["type"], `${string}Move`>,
+] extends [never]
+	? { type: never }
+	: unknown;
+
+/**
+ * The limits of the offset, each `[min, max]`. A `min` greater than `max`
+ * swaps with it, so that `[0, box - content]` holds content that is smaller
+ * or larger than its box.
+ */
+export interface OffsetBounds {
+	/** The limits of `offsetX`, in px. */
+	x?: Interval;
+	/** The limits of `offsetY`, in px. */
+	y?: Interval;
+	/** The limits of `offsetScale`. */
+	scale?: Interval;
+	/** The limits of `offsetAngle`, in degrees. */
+	angle?: Interval;
+}
+
+export interface OffsetOptions {
+	/**
+	 * The limits of the offset, or a function that returns them. The function
+	 * runs at each start event, so that the bounds can follow the layout. At
+	 * the end event, the offset goes back inside them, unless the next gesture
+	 * stops the inertia before it gets there.
+	 */
+	bounds?: OffsetBounds | (() => OffsetBounds);
+	/**
+	 * How far `offsetX` and `offsetY` go past their bounds during a gesture,
+	 * from 0 to 1. At a bound, the offset moves this share of the move of the
+	 * fingers. Farther out, it moves less and less, and it never goes past the
+	 * bound by more than the width of the bounds. Bounds with an infinite side
+	 * keep the same share at any distance. At 0, or with bounds whose `min`
+	 * and `max` are equal, the offset stops at the bound. `offsetScale` and
+	 * `offsetAngle` always stop at theirs.
+	 *
+	 * @default 0
+	 */
+	rubberband?: number;
+	/**
+	 * Keeps `offsetX` and `offsetY` moving after the fingers lift, at the
+	 * speed that the fingers had. The speed drops at a constant
+	 * `deceleration`, until the offset stops. It doesn't go past a bound: it
+	 * slows down faster to stop there. An offset past a bound goes back to
+	 * it. A move comes at each animation frame, and the end event when the
+	 * offset stops. The next event of a gesture stops the inertia. `true` uses
+	 * the default `deceleration`.
+	 *
+	 * @default false
+	 */
+	inertia?:
+		| boolean
+		| {
+				/**
+				 * How fast the speed drops, in px/ms². It must be more than 0.
+				 *
+				 * @default 0.002
+				 */
+				deceleration?: number;
+		  };
+}
+
+export type OffsetEvent<E> = E & {
+	/**
+	 * Where the gestures moved the content on the x axis, in px: the `deltaX`
+	 * of the gesture, added to where the previous one ended. The bounds, the
+	 * rubber band and the inertia change it.
+	 */
+	offsetX: number;
+	/** The same as `offsetX`, on the y axis. */
+	offsetY: number;
+	/**
+	 * The `scale` of the pinch, multiplied by where the previous gesture
+	 * ended. It starts at 1, and stays inside the bounds.
+	 */
+	offsetScale: number;
+	/**
+	 * The `angle` of the rotation, in degrees, added to where the previous
+	 * gesture ended. It starts at 0, and stays inside the bounds.
+	 */
+	offsetAngle: number;
+	/**
+	 * `true` for the events that the inertia emits after the fingers lift: a
+	 * move at each animation frame, then the end event when the offset stops.
+	 * Their other fields are the ones of the end event when the fingers
+	 * lifted.
+	 */
+	inertia: boolean;
+};
+
+interface Values {
+	x: number;
+	y: number;
+	scale: number;
+	angle: number;
+}
+
+const DEFAULT_DECELERATION = 0.002;
+
+const phaseOf = (type: string) =>
+	type.endsWith("Start") ? "start" : type.endsWith("End") ? "end" : "move";
+
+/**
+ * Keeps the deltas of the gestures across gestures, so that a gesture
+ * continues where the previous one ended, and adds them to the events as
+ * `offsetX`, `offsetY`, `offsetScale` and `offsetAngle`. Pipe it the events
+ * of a pan, a pinch or a rotation, or of several recognizers whose gestures
+ * never overlap. Each subscription keeps its own offset.
+ */
+export const offset =
+	<E extends GestureEvent>(
+		options: OffsetOptions = {},
+	): OperatorFunction<E & WithMoves<E>, OffsetEvent<E>> =>
+	(source) =>
+		new Observable((subscriber) => {
+			const { rubberband: factor = 0, inertia = false } = options;
+			const deceleration =
+				(typeof inertia === "object" ? inertia.deceleration : undefined) ??
+				DEFAULT_DECELERATION;
+
+			let bounds: OffsetBounds | undefined;
+			/**
+			 * The offset of the latest event, before the bounds. Past a bound, the
+			 * rubber band shows it shrunk.
+			 */
+			let current: Values = { x: 0, y: 0, scale: 1, angle: 0 };
+			/** The offset at the start event of the gesture. */
+			let base = current;
+			/** The inertia after the fingers lift, and the end event it holds. */
+			let release: { end: E; frames: Subscription } | undefined;
+			let sourceComplete = false;
+
+			const emit = (event: E, values: Values, afterLift: boolean) => {
+				current = values;
+
+				subscriber.next({
+					...event,
+					offsetX: rubberband(values.x, bounds?.x, factor),
+					offsetY: rubberband(values.y, bounds?.y, factor),
+					offsetScale: clamp(values.scale, bounds?.scale),
+					offsetAngle: clamp(values.angle, bounds?.angle),
+					inertia: afterLift,
+				});
+			};
+
+			const inBounds = (values: Values): Values => ({
+				x: clamp(values.x, bounds?.x),
+				y: clamp(values.y, bounds?.y),
+				scale: clamp(values.scale, bounds?.scale),
+				angle: clamp(values.angle, bounds?.angle),
+			});
+
+			/** Ends the inertia where it got to. */
+			const stopRelease = () => {
+				if (!release) {
+					return;
+				}
+
+				const { end, frames } = release;
+
+				release = undefined;
+				frames.unsubscribe();
+				emit(end, current, true);
+
+				if (sourceComplete) {
+					subscriber.complete();
+				}
+			};
+
+			/**
+			 * Moves the offset on after the fingers lift, from where it shows. The
+			 * frames move what shows, and keep in `current` the offset that the
+			 * rubber band shows there, so that the next gesture starts there.
+			 */
+			const startRelease = (end: E, values: Values) => {
+				const fromX = rubberband(values.x, bounds?.x, factor);
+				const fromY = rubberband(values.y, bounds?.y, factor);
+				const speed = Math.hypot(end.velocityX, end.velocityY);
+				const glideX = glide(
+					fromX,
+					end.velocityX,
+					speed,
+					bounds?.x,
+					deceleration,
+				);
+				const glideY = glide(
+					fromY,
+					end.velocityY,
+					speed,
+					bounds?.y,
+					deceleration,
+				);
+				const duration = Math.max(glideX.duration, glideY.duration);
+				const at = (x: number, y: number): Values => ({
+					...inBounds(values),
+					x: unrubberband(x, bounds?.x, factor),
+					y: unrubberband(y, bounds?.y, factor),
+				});
+
+				if (duration === 0) {
+					emit(end, at(fromX, fromY), false);
+
+					return;
+				}
+
+				const move: E = {
+					...end,
+					type: end.type.replace(/End$/, "Move") as E["type"],
+				};
+
+				current = at(fromX, fromY);
+				release = {
+					end,
+					frames: animationFrames().subscribe(({ elapsed }) => {
+						const values = at(
+							glideAt(glideX, elapsed),
+							glideAt(glideY, elapsed),
+						);
+
+						if (elapsed < duration) {
+							emit(move, values, true);
+						} else {
+							current = values;
+							stopRelease();
+						}
+					}),
+				};
+			};
+
+			const subscription = source.subscribe({
+				next: (event) => {
+					// the next gesture stops the inertia of the previous one
+					stopRelease();
+
+					const phase = phaseOf(event.type);
+
+					if (phase === "start" || !bounds) {
+						let read: OffsetBounds;
+
+						try {
+							read =
+								typeof options.bounds === "function"
+									? options.bounds()
+									: (options.bounds ?? {});
+						} catch (error) {
+							// to the subscriber, as rxjs operators do with a function that throws
+							subscriber.error(error);
+
+							return;
+						}
+
+						bounds = {
+							x: ordered(read.x),
+							y: ordered(read.y),
+							scale: ordered(read.scale),
+							angle: ordered(read.angle),
+						};
+					}
+
+					if (phase === "start") {
+						base = current;
+					}
+
+					const { scale, angle } = event as {
+						scale?: unknown;
+						angle?: unknown;
+					};
+					const values: Values = {
+						x: base.x + event.deltaX,
+						y: base.y + event.deltaY,
+						scale: typeof scale === "number" ? base.scale * scale : base.scale,
+						angle: typeof angle === "number" ? base.angle + angle : base.angle,
+					};
+
+					if (phase !== "end") {
+						emit(event, values, false);
+					} else if (inertia) {
+						startRelease(event, values);
+					} else {
+						emit(event, inBounds(values), false);
+					}
+				},
+				error: (error) => subscriber.error(error),
+				complete: () => {
+					sourceComplete = true;
+
+					if (!release) {
+						subscriber.complete();
+					}
+				},
+			});
+
+			return () => {
+				subscription.unsubscribe();
+				release?.frames.unsubscribe();
+			};
+		});
