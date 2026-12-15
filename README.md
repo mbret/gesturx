@@ -7,6 +7,8 @@ Gesture recognition for the browser, built on [rxjs](https://rxjs.dev). gesturx 
 
 Try the gestures in the [demo](https://gesturx.vercel.app/).
 
+To replace Hammer.js, or the `HammerModule` that Angular 22 removed, read [From Hammer.js](#from-hammerjs) and [Angular](#angular).
+
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Recognizable](#recognizable)
@@ -17,6 +19,8 @@ Try the gestures in the [demo](https://gesturx.vercel.app/).
 - [Updating a recognizer](#updating-a-recognizer)
 - [Custom gestures](#custom-gestures)
 - [Testing your gestures](#testing-your-gestures)
+- [From Hammer.js](#from-hammerjs)
+- [Angular](#angular)
 - [Notes](#notes)
 
 ## Installation
@@ -621,6 +625,139 @@ sendPointer(container, "pointercancel", { x: 40, y: 0 });
 - The event bubbles and leaves a shadow root, except `pointerleave`.
 
 Send the `pointerdown` on the element that the pointer presses. A recognizer reads the other events of that pointer on the document, so send them on any element of the page.
+
+## From Hammer.js
+
+The tables below map [Hammer.js](https://hammerjs.github.io/) to gesturx, with the defaults of Hammer.js 2.0.8 to 2.0.10. They cover the recognizers that `new Hammer()` adds: tap, double tap, press, pan, swipe, pinch and rotate. For Angular's `HammerModule`, read [Angular](#angular) too.
+
+These differences apply to all gestures:
+
+- A recognizer emits all its events in `events$`. Read `type` to tell them apart: `panStart`, not `panstart`.
+- Hammer.js recognizes one gesture at a time, unless `recognizeWith` links them. gesturx recognizers run together, unless `failWith` blocks one.
+- `deltaX`, `deltaY` and `delay` count from the start event, which comes after the threshold. Hammer.js counts `deltaX`, `deltaY` and `deltaTime` from the press. So `deltaX` is 0 at `panStart`, where Hammer.js gives the distance from the press.
+- gesturx measures a threshold on each axis, as [Recognizers](#recognizers) says. Hammer.js measures the distance in a straight line from the press.
+- A `pancancel`, `pinchcancel` or `rotatecancel` of Hammer.js is an end event in gesturx. Its `event` is the `pointercancel`.
+- gesturx sets no style. Hammer.js sets `touch-action` from its recognizers, and other CSS properties as `user-select: none` from its `cssProps` option. Set the ones that you need in your CSS, as [Quick start](#quick-start) says.
+
+Recognizers and events:
+
+| Hammer.js                                                          | gesturx                                                                                                         |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `Tap`: `tap`                                                       | `TapRecognizer`: `tap`                                                                                          |
+| `Tap` with `taps: 2`: `doubletap`                                  | `TapRecognizer` with `maxTaps: 2`: `tap` with `taps` of 2. It comes `multiTapThreshold` after the last release. |
+| `Press`: `press`, `pressup`                                        | `HoldRecognizer` with a `delay`: `holdStart`, `holdEnd`                                                         |
+| `Pan`: `panstart`, `panmove`, `panend`, `pancancel`                | `PanRecognizer`: `panStart`, `panMove`, `panEnd`                                                                |
+| `Pan`: `pan`                                                       | Every event of `PanRecognizer`                                                                                  |
+| `Pan`: `panleft`, `panright`, `panup`, `pandown`                   | No event. Read the sign of `velocityX` and `velocityY`.                                                         |
+| `Swipe`: `swipe`                                                   | `SwipeRecognizer`: `swipe`                                                                                      |
+| `Swipe`: `swipeleft`, `swiperight`, `swipeup`, `swipedown`         | No event. Read `angle`, as in [Swipe](#swipe).                                                                  |
+| `Pinch`: `pinchstart`, `pinchmove`, `pinchend`, `pinchcancel`      | `PinchRecognizer`: `pinchStart`, `pinchMove`, `pinchEnd`                                                        |
+| `Pinch`: `pinch`                                                   | Every event of `PinchRecognizer`                                                                                |
+| `Pinch`: `pinchin`, `pinchout`                                     | No event. `scale` is below 1 at a `pinchin`, and above 1 at a `pinchout`.                                       |
+| `Rotate`: `rotatestart`, `rotatemove`, `rotateend`, `rotatecancel` | `RotateRecognizer`: `rotateStart`, `rotateMove`, `rotateEnd`                                                    |
+| `Rotate`: `rotate`                                                 | Every event of `RotateRecognizer`                                                                               |
+
+Options, with their defaults:
+
+| Hammer.js                                              | gesturx                                                                                                                                                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `Tap` `taps`: `1`                                      | `maxTaps`: `1`. It is the most taps, not the taps needed. Read `taps` for the count.                                                                                                 |
+| `Tap` `interval`: `300` ms                             | `multiTapThreshold`: `300` ms with `maxTaps` of 2 or more                                                                                                                            |
+| `Tap` `time`: `250` ms                                 | `maximumPressTime`: `150` ms                                                                                                                                                         |
+| `Tap` `threshold`: `9` px                              | `tolerance`: `10` px, from the first press                                                                                                                                           |
+| `Tap` `posThreshold`: `10` px                          | `tolerance` too                                                                                                                                                                      |
+| `Tap` `pointers`: `1`                                  | No match. A tap has one finger.                                                                                                                                                      |
+| `Press` `time`: `251` ms                               | `delay`: `0` ms                                                                                                                                                                      |
+| `Press` `threshold`: `9` px                            | No match. A move doesn't cancel a hold. Put a `PanRecognizer` in its `failWith`: a pan then drops a hold that didn't start, and ends a hold that started. See [failWith](#failwith). |
+| `Press` `pointers`: `1`                                | `numInputs`: `1`                                                                                                                                                                     |
+| `Pan` `threshold`: `10` px                             | `posThreshold`: `15` px                                                                                                                                                              |
+| `Pan` `pointers`: `1`                                  | `numInputs`: `1`                                                                                                                                                                     |
+| `Pan` `direction`: all, horizontal in `new Hammer()`   | No match yet: a pan starts in all directions. [#248](https://github.com/mbret/gesturx/issues/248) adds it.                                                                           |
+| `Swipe` `velocity`: `0.3` px/ms                        | `escapeVelocity`: `0.9` px/ms. Hammer.js reads the average speed since the press. gesturx reads the speed when the finger lifts.                                                     |
+| `Swipe` `threshold`: `10` px                           | No match. A swipe needs speed, not distance.                                                                                                                                         |
+| `Swipe` `direction`: all, horizontal in `new Hammer()` | No match yet: a swipe goes in all directions. [#248](https://github.com/mbret/gesturx/issues/248) adds it.                                                                           |
+| `Swipe` `pointers`: `1`                                | No match. A swipe accepts any number of fingers.                                                                                                                                     |
+| `Pinch` `threshold`: `0`                               | `posThreshold`: `0` px. It is the distance that a finger moves, not a scale.                                                                                                         |
+| `Pinch` `pointers`: `2`                                | No match. A pinch accepts two fingers or more.                                                                                                                                       |
+| `Rotate` `threshold`: `0` degrees                      | `posThreshold`: `15` px. It is the distance that a finger moves, not an angle.                                                                                                       |
+| `Rotate` `pointers`: `2`                               | `numInputs`: `2`                                                                                                                                                                     |
+| `event`, on every recognizer                           | Not needed. Each recognizer has its own `events$`.                                                                                                                                   |
+| `enable`, on every recognizer                          | Unsubscribe from `events$`, or set `container: null`. To block a recognizer for a time, give it a `failWith` source, as in [failWith](#failwith).                                    |
+| `recognizeWith`                                        | Not needed. Recognizers run together unless `failWith` blocks them.                                                                                                                  |
+| `requireFailure`                                       | `failWith`. It drops the blocked gesture, and doesn't wait for the other one to fail. For a tap that waits for a double tap, use one `TapRecognizer` with `maxTaps: 2`.              |
+| `touchAction`: `compute`                               | No match. Set `touch-action` in your CSS. [#248](https://github.com/mbret/gesturx/issues/248) adds the values for a container in a page that scrolls.                                |
+| `cssProps`                                             | No match. Set the CSS properties in your CSS.                                                                                                                                        |
+
+Event fields:
+
+| Hammer.js                                                                 | gesturx                                                                                                    |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `deltaX`, `deltaY`                                                        | `deltaX`, `deltaY`, from the start event                                                                   |
+| `deltaTime`                                                               | `delay`, from the start event                                                                              |
+| `velocityX`, `velocityY`, `overallVelocityX`, `overallVelocityY`          | The same names. See [Events](#events).                                                                     |
+| `center`                                                                  | `center`                                                                                                   |
+| `scale`                                                                   | `scale`, on the events of `PinchRecognizer`                                                                |
+| `rotation`                                                                | `angle`, on the events of `RotateRecognizer`                                                               |
+| `tapCount`                                                                | `taps`                                                                                                     |
+| `srcEvent`                                                                | `event`                                                                                                    |
+| `pointers`                                                                | `pointers`, without the fingers that lifted                                                                |
+| `pointerType`, `target`, `preventDefault`                                 | `event.pointerType`, `event.target`, `event.preventDefault()`                                              |
+| `isFinal`                                                                 | An end event, as `panEnd`                                                                                  |
+| `angle`                                                                   | `angle`, on a `swipe`: the direction of its speed. On other events, compute it from `deltaX` and `deltaY`. |
+| `velocity`, `overallVelocity`, `distance`, `direction`, `offsetDirection` | No match. Compute them from `deltaX`, `deltaY` and the velocities.                                         |
+
+## Angular
+
+Angular 20 deprecated its Hammer.js integration, `HammerModule`, and Angular 22 removed it. A directive replaces it. It creates a recognizer on its element, and gives the events of the recognizer as an output:
+
+```ts
+import {
+	Component,
+	Directive,
+	ElementRef,
+	inject,
+	signal,
+} from "@angular/core";
+import { outputFromObservable } from "@angular/core/rxjs-interop";
+import { type SwipeEvent, SwipeRecognizer } from "gesturx";
+
+@Directive({
+	selector: "[appSwipe]",
+	host: { style: "touch-action: none" },
+})
+export class SwipeDirective {
+	readonly appSwipe = outputFromObservable(
+		new SwipeRecognizer({
+			container: inject<ElementRef<HTMLElement>>(ElementRef).nativeElement,
+		}).events$,
+	);
+}
+
+@Component({
+	selector: "app-carousel",
+	imports: [SwipeDirective],
+	template: `<div (appSwipe)="onSwipe($event)">Slide {{ slide() }}</div>`,
+})
+export class CarouselComponent {
+	readonly slide = signal(0);
+
+	// replaces (swipeleft)="next()" and (swiperight)="previous()"
+	onSwipe({ angle }: SwipeEvent) {
+		if (Math.abs(angle) >= 135) {
+			this.slide.update((slide) => slide + 1);
+		} else if (Math.abs(angle) <= 45) {
+			this.slide.update((slide) => slide - 1);
+		}
+	}
+}
+```
+
+- Angular subscribes to the output for each `(appSwipe)` binding. That subscription starts the recognizer.
+- When Angular destroys the element, `outputFromObservable` unsubscribes with `takeUntilDestroyed`. This stops the recognizer and removes its listeners.
+- The directive sets `touch-action: none`, as `HammerModule` did by default. `HammerModule` turns on pinch and rotate, and Hammer.js sets `none` on an element with a pinch or a rotation.
+- Write a directive for each recognizer that your templates use. Several directives on one element work together.
+- To set options from the template, add an input, and pass it to `update()` in an `effect()`.
+- When you subscribe to `events$` in your code, stop the subscription with `takeUntilDestroyed()`.
 
 ## Notes
 
