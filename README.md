@@ -514,7 +514,7 @@ To make a gesture of your own, extend `Recognizer`. The second argument of `supe
 
 - `panStart$`, `panMove$` and `panEnd$`: that gesture, as `RecognizerEvent`s. `pan$` has all of them, with a `type` of `start`, `move` or `end`.
 - `pointerEvent$`: each press of the primary button in the container, then the events of its pointer until its release, also outside the container.
-- `pointerOff$`: the releases in `pointerEvent$`. A release is a `pointerup`, a `pointercancel`, a `contextmenu`, or a mouse or pen `pointermove` without the primary button pressed.
+- `pointerOff$`: the releases in `pointerEvent$`. A release is a `pointerup`, a `pointercancel`, a `contextmenu` whose default the page doesn't prevent, or a mouse or pen `pointermove` without the primary button pressed.
 - `pointerDown$`: the presses in `pointerEvent$`. A press is a `pointerdown`, or a mouse or pen `pointermove` that presses the primary button while another button stays pressed.
 - `pointerMove$`, `pointerUp$` and `pointerCancel$`: the events of `pointerEvent$` with that type. `pointerMove$` leaves out the presses and the releases.
 - `failWithActive$`: `true` while one of the `failWith` sources runs. The streams above ignore `failWith`, so drop your events while it is `true`.
@@ -813,7 +813,9 @@ The browser sends `pointercancel` when it takes over a pointer, for example to s
 
 ### contextmenu
 
-A `contextmenu` event ends the gesture of its pointer, as a `pointerup` does, but a tap fails. A right click opens the context menu, and so can a long press on a touch screen. An element that stops the propagation of `contextmenu` keeps the gesture running.
+A `contextmenu` event ends the gesture of its pointer, as a `pointerup` does, but a tap fails. A right click opens the context menu, and so can a long press on a touch screen.
+
+To keep the gesture, prevent the default of `contextmenu` before it reaches the document, for example in the container. No menu opens then, and the gesture goes on until its release. A listener on `window` runs too late. An element that stops the propagation of `contextmenu` keeps the gesture running too.
 
 ### Another button pressed
 

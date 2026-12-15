@@ -115,7 +115,12 @@ const followPointer = ({
 		// in the bubble phase, so that an element that stops its propagation keeps the gesture
 		fromEvent<PointerEvent>(document, "contextmenu"),
 	).pipe(
-		filter((event) => event.pointerId === pointerId),
+		filter(
+			(event) =>
+				event.pointerId === pointerId &&
+				// a prevented contextmenu opens no menu, so the pointer keeps its events
+				!(event.type === "contextmenu" && event.defaultPrevented),
+		),
 		// a new press of the pointer cancels the press whose release the page missed
 		map((event) =>
 			event.type === "pointerdown"

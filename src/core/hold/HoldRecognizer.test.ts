@@ -49,6 +49,26 @@ describe("HoldRecognizer", () => {
 		expect(events.map(({ type }) => type)).toEqual(["holdStart", "holdEnd"]);
 	});
 
+	it("goes on at the contextmenu of a long press, if the page prevents it", async () => {
+		container.addEventListener("contextmenu", (event) =>
+			event.preventDefault(),
+		);
+		const recognizer = new HoldRecognizer({ container });
+
+		const events = await eventsFor(recognizer.events$, async () => {
+			sendPointer(container, "pointerdown", { x: 0, y: 0 });
+			await waitFor(5);
+			sendPointer(container, "contextmenu", { x: 0, y: 0 });
+			await waitFor(5);
+			sendPointer(container, "pointerup", { x: 0, y: 0 });
+		});
+
+		expect(events.map(({ type, event }) => [type, event.type])).toEqual([
+			["holdStart", "pointerdown"],
+			["holdEnd", "pointerup"],
+		]);
+	});
+
 	it("starts in the press, before any timer runs", () => {
 		const recognizer = new HoldRecognizer({ container });
 		const types: string[] = [];
