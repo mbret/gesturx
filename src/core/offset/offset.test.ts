@@ -219,6 +219,78 @@ describe("offset", () => {
 		]);
 	});
 
+	describe("with several subscriptions to one pipe", () => {
+		type Gesture = PanEvent | PinchEvent;
+
+		const pipe = () => {
+			const gesture$ = new Subject<Gesture>();
+			// a generic E can't show that it has moves, as each gesture here does
+			const offset$ = gesture$.pipe(
+				offset() as OperatorFunction<Gesture, OffsetEvent<Gesture>>,
+			);
+
+			/** The events of a new subscription to `offset$`, until `unsubscribe()`. */
+			const subscribe = () => {
+				const events: OffsetEvent<Gesture>[] = [];
+				const subscription = offset$.subscribe((event) => events.push(event));
+
+				return { events, unsubscribe: () => subscription.unsubscribe() };
+			};
+
+			return { gesture$, subscribe };
+		};
+
+		it("starts a new subscription again from an offset of 0 and a scale of 1", () => {
+			const { gesture$, subscribe } = pipe();
+			const panAndPinch = () => {
+				for (const event of [
+					pan("panStart"),
+					pan("panEnd", 100),
+					pinch("pinchStart", 1),
+					pinch("pinchEnd", 2),
+				]) {
+					gesture$.next(event);
+				}
+			};
+
+			const first = subscribe();
+			panAndPinch();
+			first.unsubscribe();
+
+			const second = subscribe();
+			panAndPinch();
+			second.unsubscribe();
+
+			expect(last(first.events)).toMatchObject({
+				offsetX: 100,
+				offsetScale: 2,
+			});
+			expect(second.events[0]).toMatchObject({ offsetX: 0, offsetScale: 1 });
+			expect(last(second.events)).toMatchObject({
+				offsetX: 100,
+				offsetScale: 2,
+			});
+		});
+
+		it("keeps an offset for each subscription that runs at the same time", () => {
+			const { gesture$, subscribe } = pipe();
+
+			const first = subscribe();
+			gesture$.next(pan("panStart"));
+			gesture$.next(pan("panEnd", 100));
+
+			const second = subscribe();
+			gesture$.next(pan("panStart"));
+			gesture$.next(pan("panEnd", 50));
+
+			first.unsubscribe();
+			second.unsubscribe();
+
+			expect(offsetsX(first.events)).toEqual([0, 100, 100, 150]);
+			expect(offsetsX(second.events)).toEqual([0, 50]);
+		});
+	});
+
 	it("accepts only the events of a gesture that starts, moves and ends", () => {
 		const tap$ = new Subject<TapEvent>();
 		const hold$ = new Subject<HoldEvent>();
