@@ -160,8 +160,9 @@ describe("RotateRecognizer", () => {
 				velocityX: 0,
 				velocityY: 0,
 			});
-			// from x 40, where the rotation started at 20 ms
-			expect(end?.overallVelocityX).toBeCloseTo(360 / 280);
+			// from x 20: the rotation started at 20 ms, when the first finger passed
+			// the threshold and the second one had not moved yet
+			expect(end?.overallVelocityX).toBeCloseTo(380 / 280);
 		});
 	});
 

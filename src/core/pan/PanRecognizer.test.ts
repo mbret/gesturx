@@ -12,7 +12,7 @@ import {
 	waitFor,
 } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
-import { PanRecognizer } from "./PanRecognizer.ts";
+import { type PanEvent, PanRecognizer } from "./PanRecognizer.ts";
 
 describe("PanRecognizer", () => {
 	let container = createContainer();
@@ -23,7 +23,7 @@ describe("PanRecognizer", () => {
 
 	/**
 	 * One finger pressed on the first point, moved through the others, and
-	 * released on the last. A pan starts in a later task, so the steps wait.
+	 * released on the last, 5 ms apart.
 	 */
 	const drag = async (points: Point[], id = 1) => {
 		const [start = { x: 0, y: 0 }, ...moves] = points;
@@ -92,6 +92,34 @@ describe("PanRecognizer", () => {
 		const events = await eventsFor(recognizer.events$, () => drag(along(0, 5)));
 
 		expect(events.map(({ type }) => type)).toEqual(["panStart", "panEnd"]);
+	});
+
+	it("starts in the press with posThreshold 0, and counts the first move", () => {
+		const recognizer = new PanRecognizer({
+			container,
+			options: { posThreshold: 0 },
+		});
+		const events: PanEvent[] = [];
+		const subscription = recognizer.events$.subscribe((event) =>
+			events.push(event),
+		);
+
+		sendPointer(container, "pointerdown", { x: 100, y: 0 });
+
+		expect(events).toMatchObject([{ type: "panStart", center: { x: 100 } }]);
+
+		sendPointer(container, "pointermove", { x: 150, y: 0 });
+		sendPointer(container, "pointermove", { x: 200, y: 0 });
+		sendPointer(container, "pointerup", { x: 200, y: 0 });
+
+		expect(events).toMatchObject([
+			{ type: "panStart", deltaX: 0 },
+			{ type: "panMove", deltaX: 50 },
+			{ type: "panMove", deltaX: 100 },
+			{ type: "panEnd", deltaX: 100 },
+		]);
+
+		subscription.unsubscribe();
 	});
 
 	it("follows the center of the fingers without jumping when one is added", async () => {
@@ -214,8 +242,6 @@ describe("PanRecognizer", () => {
 						for (const x of [40, 80, 120]) {
 							vi.advanceTimersByTime(20);
 							sendMouse(container, "pointermove", { x, y: 0 });
-							// the pan starts on a timer
-							await waitFor(1);
 						}
 
 						vi.advanceTimersByTime(10);
@@ -340,6 +366,39 @@ describe("PanRecognizer", () => {
 			});
 
 			expect(events.map(({ type }) => type)).toEqual(["panStart", "panEnd"]);
+		});
+
+		it("starts before a move after it, if its timer didn't run", () => {
+			const recognizer = new PanRecognizer({
+				container,
+				options: { posThreshold: 0, delay: 50 },
+			});
+			const events: PanEvent[] = [];
+			const subscription = recognizer.events$.subscribe((event) =>
+				events.push(event),
+			);
+
+			// the clock of event.timeStamp only, so that no timer runs in this synchronous test
+			vi.useFakeTimers({ toFake: ["performance"] });
+
+			try {
+				sendPointer(container, "pointerdown", { x: 0, y: 0 });
+				vi.advanceTimersByTime(30);
+				sendPointer(container, "pointermove", { x: 10, y: 0 });
+				vi.advanceTimersByTime(20);
+				sendPointer(container, "pointermove", { x: 40, y: 0 });
+				sendPointer(container, "pointerup", { x: 40, y: 0 });
+			} finally {
+				vi.useRealTimers();
+				subscription.unsubscribe();
+			}
+
+			// it started where the fingers were when the delay elapsed
+			expect(events).toMatchObject([
+				{ type: "panStart", center: { x: 10 }, deltaX: 0 },
+				{ type: "panMove", center: { x: 40 }, deltaX: 30 },
+				{ type: "panEnd", deltaX: 30 },
+			]);
 		});
 	});
 

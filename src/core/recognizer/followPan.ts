@@ -1,0 +1,124 @@
+import { Observable, type Subscription, timer } from "rxjs";
+import { isPointerOffEvent } from "../utils/events.ts";
+import { calculateAxisDistance } from "../utils/geometry.ts";
+
+/** The pressed pointers after an event, from `trackPointers`. */
+type PointersUpdate = { event: PointerEvent; pointers: PointerEvent[] };
+
+/**
+ * The start, moves and end of the gesture that begins with the latest update
+ * of `update$`, which `update$` replays. The gesture ends when fewer than
+ * `numInputs` fingers stay pressed, or when `end$` emits.
+ *
+ * The gesture starts `delay` ms after a finger moves `posThreshold` from where
+ * it was at the first update, or from where it pressed after. At `delay` 0, it
+ * starts in the update that passes the threshold. Else a timer starts it, and
+ * so does an update at or after `delay`, before that update: a browser can
+ * hold back timers, as Chromium does for about 100 ms after a touch press.
+ */
+export const followPan = (
+	update$: Observable<PointersUpdate>,
+	end$: Observable<unknown>,
+	{
+		numInputs,
+		posThreshold,
+		delay,
+	}: { numInputs: number; posThreshold: number; delay: number },
+) =>
+	new Observable<{
+		type: "start" | "move" | "end";
+		event: PointerEvent;
+		latestActivePointers: PointerEvent[];
+	}>((subscriber) => {
+		/**
+		 * Where the threshold of each finger counts from: where it was at the
+		 * first update, or where it pressed after.
+		 */
+		const origins = new Map<number, PointerEvent>();
+		/** The `timeStamp` from which the gesture starts, once a finger passed the threshold. */
+		let startsAt: number | undefined;
+		let started = false;
+		let latest: PointersUpdate | undefined;
+		let delayTimer: Subscription | undefined;
+
+		const emit = (
+			type: "start" | "move" | "end",
+			{ event, pointers }: PointersUpdate,
+		) => subscriber.next({ type, event, latestActivePointers: pointers });
+
+		const start = () => {
+			started = true;
+			delayTimer?.unsubscribe();
+
+			// set, as the threshold passed in an update
+			if (latest) {
+				emit("start", latest);
+			}
+		};
+
+		const end = (update: PointersUpdate) => {
+			if (started) {
+				emit("end", update);
+			}
+
+			subscriber.complete();
+		};
+
+		const subscription = update$.subscribe({
+			next: (update) => {
+				const { event, pointers } = update;
+
+				if (!started && startsAt !== undefined && event.timeStamp >= startsAt) {
+					// the browser held back the timer: the gesture started before this update
+					start();
+				}
+
+				if (!latest) {
+					for (const pointer of pointers) {
+						origins.set(pointer.pointerId, pointer);
+					}
+				} else if (event.type === "pointerdown") {
+					origins.set(event.pointerId, event);
+				}
+
+				latest = update;
+
+				if (pointers.length < numInputs) {
+					end(update);
+				} else if (started) {
+					emit("move", update);
+				} else if (startsAt === undefined) {
+					const origin = origins.get(event.pointerId);
+
+					if (
+						origin &&
+						!isPointerOffEvent(event) &&
+						calculateAxisDistance(origin, event) >= posThreshold
+					) {
+						startsAt = event.timeStamp + delay;
+
+						if (delay === 0) {
+							start();
+						} else {
+							delayTimer = timer(delay).subscribe(start);
+						}
+					}
+				}
+			},
+			error: (error) => subscriber.error(error),
+			complete: () => subscriber.complete(),
+		});
+
+		subscription.add(
+			end$.subscribe(() => {
+				if (latest) {
+					end(latest);
+				}
+			}),
+		);
+
+		return () => {
+			subscription.unsubscribe();
+			delayTimer?.unsubscribe();
+		};
+	});

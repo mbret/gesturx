@@ -110,8 +110,6 @@ describe("SwipeRecognizer", () => {
 				y: 0,
 			});
 
-			// the pan starts on a timer
-			await waitFor(1);
 			vi.advanceTimersByTime(10);
 
 			sendPointerEvent({
@@ -302,8 +300,6 @@ describe("SwipeRecognizer with the speed at the release", () => {
 
 		try {
 			sendPointer(container, "pointerdown", { x: 0, y: 0 });
-			// the pan starts on a timer
-			await waitFor(1);
 
 			let now = 0;
 
@@ -388,9 +384,8 @@ describe("SwipeRecognizer with the speed at the release", () => {
 			vi.useFakeTimers({ toFake: ["Date"] });
 
 			try {
+				// the swipe starts with the first finger
 				sendPointer(container, "pointerdown", { x: 0, y: 100 }, 1);
-				// the swipe starts with the first finger, on a timer
-				await waitFor(1);
 				sendPointer(container, "pointerdown", { x: 0, y: 200 }, 2);
 
 				for (const x of [40, 80, 120, 160, 200]) {
@@ -422,8 +417,6 @@ describe("SwipeRecognizer with the speed at the release", () => {
 
 			try {
 				sendMouse(container, "pointerdown", { x: 0, y: 0 });
-				// the pan starts on a timer
-				await waitFor(1);
 
 				for (const y of [40, 80]) {
 					vi.advanceTimersByTime(20);
