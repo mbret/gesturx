@@ -125,11 +125,20 @@ recognizable.state$.subscribe(({ fingers }) => {
 subscription.unsubscribe();
 ```
 
+Its constructor takes `recognizers` and these keys of the config of a recognizer, which it sets on all its recognizers:
+
+| Key                  | Meaning                                                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `container`          | The element to listen on. `null` detaches the recognizers.                                                           |
+| `pointerTypes`       | The pointer types whose press starts a gesture. See [Pointer types and buttons](#pointer-types-and-buttons).         |
+| `buttons`            | The mouse and pen buttons whose press starts a gesture. See [Pointer types and buttons](#pointer-types-and-buttons). |
+| `afterEventReceived` | A function that changes each pointer event before the recognizers read it, as in [Recognizers](#recognizers).        |
+
 - `events$` emits `{ event, recognizer }` for the events of all its recognizers.
 - `state$` emits `{ fingers }`: the most fingers that one of its recognizers recognizes at that moment. It is not the number of fingers on the screen: a pan counts its fingers from its start event only, and a tap counts none.
 - `recognizers` is the array of its recognizers.
-- `update({ container })` sets the container of all its recognizers, and `update({ container: null })` detaches them. Set the options of each recognizer on the recognizer itself.
-- `pointerTypes` and `buttons`, in its constructor or in `update()`, apply to all its recognizers. See [Pointer types and buttons](#pointer-types-and-buttons).
+- `update(config)` takes the same keys, and sets them on all its recognizers. A key passed as `undefined` keeps its value on each recognizer. `update({ container: null })` detaches them.
+- Set `options` and `failWith` on each recognizer. A `Recognizable` takes neither: each recognizer has options of its own, and a recognizer in its own `failWith` blocks itself.
 - Give each recognizer to one `Recognizable` only, because each `Recognizable` writes its config to its recognizers.
 - Overlapping elements with their own recognizers can recognize the same gesture.
 
@@ -430,6 +439,7 @@ The package exports these types:
 - The events: `TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent`, and their base `RecognizerEvent`. The type parameter of `RecognizerEvent` is the type of `event`.
 - The options: `TapRecognizerOptions`, `PanRecognizerOptions`, `PinchRecognizerOptions`, `RotateRecognizerOptions`, `SwipeRecognizerOptions`, `HoldRecognizerOptions`, and `Direction` for the `direction` of a pan or a swipe.
 - The config of every recognizer: `RecognizerConfig`, and `FailWith` for a source of `failWith`.
+- For a `Recognizable`: `RecognizableConfig` for its config, `RecognizableEvent` for the values of its `events$`, and `RecognizerLike` for what it accepts as a recognizer.
 - The values of `pointerTypes` and `buttons`: `PointerType` and `PointerButton`.
 - The values of `state$`: `RecognizerState` for a recognizer, and `RecognizableState` for a `Recognizable`.
 - For a custom recognizer: `GestureSettings`, `RecognizerPanEvent` and `PointerRecord`. See [Custom gestures](#custom-gestures).

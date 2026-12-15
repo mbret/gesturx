@@ -1,4 +1,4 @@
-import { BehaviorSubject, merge, type Observable } from "rxjs";
+import { merge, type Observable } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createContainer,
@@ -810,13 +810,13 @@ describe("A held update() that throws", () => {
 	});
 
 	it("doesn't stop the other held updates, and is reported", async () => {
-		/** A custom recognizer that rejects an option. */
-		class Strict extends Recognizer<{ size?: number }> {
+		/** A custom recognizer that rejects a config. */
+		class Strict extends Recognizer {
 			public events$ = this.pan$;
 
-			public update(config: RecognizerConfig<{ size?: number }>) {
-				if (config.options?.size === 0)
-					throw new Error("size must be positive");
+			public update(config: RecognizerConfig<never>) {
+				if (config.pointerTypes?.length === 0)
+					throw new Error("pointerTypes must not be empty");
 
 				super.update(config);
 			}
@@ -832,7 +832,7 @@ describe("A held update() that throws", () => {
 		const recognizer = new PanRecognizer({ container });
 		const started = recognizer.events$.subscribe(({ type }) => {
 			if (type === "panStart") {
-				widget.update({ options: { size: 0 } });
+				widget.update({ pointerTypes: [] });
 				recognizer.update({ container: other });
 			}
 		});
@@ -844,7 +844,7 @@ describe("A held update() that throws", () => {
 		// the update after the one that throws moved the recognizer
 		expect(types).toEqual(["panStart", "panEnd"]);
 		expect(reportError).toHaveBeenCalledWith(
-			new Error("size must be positive"),
+			new Error("pointerTypes must not be empty"),
 		);
 	});
 });
@@ -1037,39 +1037,6 @@ describe("Recognizable", () => {
 		ended.unsubscribe();
 
 		// the hold of the drag, ended by the update, then the one on the third
-		expect(
-			events
-				.filter(({ recognizer }) => recognizer === hold)
-				.map(({ event }) => event.type),
-		).toEqual(["holdStart", "holdEnd", "holdStart", "holdEnd"]);
-	});
-
-	it("gives the fields of an end handler that the other fields run to all its recognizers", async () => {
-		const pan = new PanRecognizer();
-		const hold = new HoldRecognizer({ options: { delay: 0 } });
-		const recognizable = new Recognizable({
-			recognizers: [pan, hold],
-			container,
-		});
-		const ended = pan.events$.subscribe((event) => {
-			if (event.type === "panEnd") {
-				recognizable.update({ failWith: [] });
-			}
-		});
-
-		const events = await eventsFor(recognizable.events$, async () => {
-			// a failWith source that runs stops the pan, whose end handler removes it
-			await drag(container, () =>
-				recognizable.update({
-					failWith: [{ running$: new BehaviorSubject(true) }],
-				}),
-			);
-			await press(container);
-		});
-
-		ended.unsubscribe();
-
-		// the hold of the drag, stopped by the source, then the one of the press
 		expect(
 			events
 				.filter(({ recognizer }) => recognizer === hold)
