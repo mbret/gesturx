@@ -1,6 +1,6 @@
 import { onTestFinished } from "vitest";
 import { commands, server } from "vitest/browser";
-import type { Point } from "../utils.ts";
+import type { Point } from "../../core/testing/index.ts";
 import type { MouseStep, Timed, TouchStep } from "./commands.ts";
 
 declare module "vitest/browser" {

@@ -8,7 +8,7 @@ import {
 	it,
 	vi,
 } from "vitest";
-import { createContainer, sendPointer } from "../../tests/utils.ts";
+import { createContainer } from "../../tests/utils.ts";
 import type { HoldEvent } from "../hold/HoldRecognizer.ts";
 import type { PanEvent } from "../pan/PanRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
@@ -16,6 +16,7 @@ import type { PinchEvent } from "../pinch/PinchRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
 import type { RotateEvent } from "../rotate/RotateRecognizer.ts";
 import type { TapEvent } from "../tap/TapRecognizer.ts";
+import { sendPointer } from "../testing/index.ts";
 import { type OffsetEvent, type OffsetOptions, offset } from "./offset.ts";
 
 /** An event of a gesture, with the fields that `offset` reads. */
@@ -670,12 +671,12 @@ describe("offset", () => {
 				.subscribe((event) => events.push(event));
 
 			// a drag of 50 px, then a second finger that doubles the distance
-			sendPointer(container, "pointerdown", { x: 0, y: 0 }, 1);
-			sendPointer(container, "pointermove", { x: 50, y: 0 }, 1);
-			sendPointer(container, "pointerdown", { x: 150, y: 0 }, 2);
-			sendPointer(container, "pointermove", { x: 250, y: 0 }, 2);
-			sendPointer(container, "pointerup", { x: 250, y: 0 }, 2);
-			sendPointer(container, "pointerup", { x: 50, y: 0 }, 1);
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
+			sendPointer(container, "pointermove", { x: 50, y: 0 }, { pointerId: 1 });
+			sendPointer(container, "pointerdown", { x: 150, y: 0 }, { pointerId: 2 });
+			sendPointer(container, "pointermove", { x: 250, y: 0 }, { pointerId: 2 });
+			sendPointer(container, "pointerup", { x: 250, y: 0 }, { pointerId: 2 });
+			sendPointer(container, "pointerup", { x: 50, y: 0 }, { pointerId: 1 });
 
 			subscription.unsubscribe();
 
