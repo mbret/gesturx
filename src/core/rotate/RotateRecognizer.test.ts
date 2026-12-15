@@ -5,17 +5,12 @@ import {
 	dragAtTimes,
 	eventsFor,
 	flickAfterSlowDrag,
+	onCircle,
 	stopAfterFastDrag,
 	waitFor,
 } from "../../tests/utils.ts";
 import { sendPointer, setupGestures } from "../testing/index.ts";
 import { type RotateEvent, RotateRecognizer } from "./RotateRecognizer.ts";
-
-/** A point at `degrees` on a circle of radius 100 around (200, 200). */
-const onCircle = (degrees: number) => ({
-	x: 200 + 100 * Math.cos((degrees * Math.PI) / 180),
-	y: 200 + 100 * Math.sin((degrees * Math.PI) / 180),
-});
 
 describe("RotateRecognizer", () => {
 	let container = createContainer();

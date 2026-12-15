@@ -1,6 +1,11 @@
 import { BehaviorSubject, type Observable } from "rxjs";
-import { beforeEach, describe, expect, it } from "vitest";
-import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	createContainer,
+	eventsFor,
+	onCircle,
+	waitFor,
+} from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
@@ -13,7 +18,13 @@ import { sendPointer } from "../testing/index.ts";
 let container = createContainer();
 
 beforeEach(() => {
+	// the waits of the gestures move the fake clock
+	vi.useFakeTimers();
 	container = createContainer();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
 });
 
 /** A finger pressing at (0, 0), moving right through `xs`, then lifting. */
@@ -29,12 +40,6 @@ const drag = async (xs: number[]) => {
 	sendPointer(container, "pointerup", { x: xs[xs.length - 1] ?? 0, y: 0 });
 	await waitFor(20);
 };
-
-/** A point at `degrees` on a circle of radius 100 around (200, 200). */
-const onCircle = (degrees: number) => ({
-	x: 200 + 100 * Math.cos((degrees * Math.PI) / 180),
-	y: 200 + 100 * Math.sin((degrees * Math.PI) / 180),
-});
 
 /** Two fingers facing each other on the circle, turned through `angles`. */
 const turn = async (angles: number[]) => {

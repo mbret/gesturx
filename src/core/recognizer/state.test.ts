@@ -1,6 +1,6 @@
 import { firstValueFrom, type Observable } from "rxjs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createContainer, waitFor } from "../../tests/utils.ts";
+import { createContainer, fingersOf, waitFor } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
@@ -16,14 +16,6 @@ type AnyRecognizer = new (config: {
 }) => {
 	events$: Observable<unknown>;
 	state$: Observable<{ fingers: number }>;
-};
-
-/** Every count `state$` reports while it's subscribed. */
-const fingersOf = (state$: Observable<{ fingers: number }>) => {
-	const fingers: number[] = [];
-	const subscription = state$.subscribe((state) => fingers.push(state.fingers));
-
-	return { fingers, unsubscribe: () => subscription.unsubscribe() };
 };
 
 describe("state$", () => {

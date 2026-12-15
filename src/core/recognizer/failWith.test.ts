@@ -5,7 +5,12 @@ import {
 	Subject,
 } from "rxjs";
 import { beforeEach, describe, expect, it } from "vitest";
-import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
+import {
+	createContainer,
+	eventsFor,
+	typesFor,
+	waitFor,
+} from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
@@ -73,11 +78,6 @@ const holdSource = () => {
 		unsubscribe: () => subscription.unsubscribe(),
 	};
 };
-
-const typesFor = async (
-	events$: Observable<{ type: string }>,
-	gesture: () => Promise<void>,
-) => (await eventsFor(events$, gesture)).map(({ type }) => type);
 
 /** The events of a drag, for a pan recognizer that nothing blocks. */
 const dragTypes = async () => {

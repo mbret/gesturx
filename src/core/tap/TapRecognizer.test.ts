@@ -1,11 +1,8 @@
 import { buffer, first, lastValueFrom, tap, timer } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createContainer, eventsFor } from "../../tests/utils.ts";
+import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { sendPointer } from "../testing/index.ts";
 import { TapRecognizer } from "./TapRecognizer.ts";
-
-const waitFor = (time: number) =>
-	new Promise((resolve) => setTimeout(resolve, time));
 
 describe("TapGestureRecognizer", () => {
 	let container = document.createElement("div");

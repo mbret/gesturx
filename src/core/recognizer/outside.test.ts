@@ -1,5 +1,5 @@
 import { EMPTY } from "rxjs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
@@ -14,8 +14,14 @@ let container = createContainer();
 let outside = createContainer();
 
 beforeEach(() => {
+	// the waits of the gestures move the fake clock
+	vi.useFakeTimers();
 	container = createContainer();
 	outside = createContainer();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
 });
 
 const summaryOf = (

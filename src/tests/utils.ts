@@ -9,8 +9,19 @@ import {
 import { vi } from "vitest";
 import { sendPointer } from "../core/testing/index.ts";
 
-export const waitFor = (time: number) =>
-	new Promise((resolve) => setTimeout(resolve, time));
+const realSetTimeout = globalThis.setTimeout;
+
+/**
+ * Waits `time` ms on the clock of `setTimeout`. If the test fakes
+ * `setTimeout`, it moves the fake clock, and runs the timers due by then.
+ */
+export const waitFor = async (time: number) => {
+	if (globalThis.setTimeout === realSetTimeout) {
+		await new Promise((resolve) => setTimeout(resolve, time));
+	} else {
+		await vi.advanceTimersByTimeAsync(time);
+	}
+};
 
 export const createContainer = () => {
 	const container = document.createElement("div");
@@ -47,6 +58,26 @@ export const eventsFor = <T>(
 		),
 	);
 };
+
+/** The type of each event of `events$` while `gesture` runs, and shortly after. */
+export const typesFor = async (
+	events$: Observable<{ type: string }>,
+	gesture: () => void | Promise<void>,
+) => (await eventsFor(events$, gesture)).map(({ type }) => type);
+
+/** Every count that `state$` reports while it's subscribed. */
+export const fingersOf = (state$: Observable<{ fingers: number }>) => {
+	const fingers: number[] = [];
+	const subscription = state$.subscribe((state) => fingers.push(state.fingers));
+
+	return { fingers, unsubscribe: () => subscription.unsubscribe() };
+};
+
+/** A point at `degrees` on a circle of radius 100 around (200, 200). */
+export const onCircle = (degrees: number) => ({
+	x: 200 + 100 * Math.cos((degrees * Math.PI) / 180),
+	y: 200 + 100 * Math.sin((degrees * Math.PI) / 180),
+});
 
 /** A move of the fingers: `[time, x]`, the time in ms after the press. */
 export type TimedMove = [time: number, x: number];

@@ -6,6 +6,7 @@ import {
 	eventsFor,
 	flickAfterSlowDrag,
 	stopAfterFastDrag,
+	typesFor,
 	waitFor,
 } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
@@ -345,12 +346,11 @@ describe("PanRecognizer", () => {
 	});
 
 	describe("with a direction", () => {
-		const typesFor = async (options: PanRecognizerOptions, points: Point[]) => {
-			const recognizer = new PanRecognizer({ container, options });
-			const events = await eventsFor(recognizer.events$, () => drag(points));
-
-			return events.map(({ type }) => type);
-		};
+		/** The type of each event of a pan with `options` that drags through `points`. */
+		const typesOfDrag = (options: PanRecognizerOptions, points: Point[]) =>
+			typesFor(new PanRecognizer({ container, options }).events$, () =>
+				drag(points),
+			);
 
 		it.each([
 			["horizontal" as const, { x: 16, y: 10 }, { x: 40, y: 10 }],
@@ -359,7 +359,7 @@ describe("PanRecognizer", () => {
 			"%s, starts on a press that passes threshold on its axis first",
 			async (direction, first, then) => {
 				expect(
-					await typesFor({ direction }, [{ x: 0, y: 0 }, first, then]),
+					await typesOfDrag({ direction }, [{ x: 0, y: 0 }, first, then]),
 				).toEqual(["panStart", "panMove", "panEnd"]);
 			},
 		);
@@ -372,7 +372,7 @@ describe("PanRecognizer", () => {
 			async (direction, first, then) => {
 				// it then moves far on its axis, too late
 				expect(
-					await typesFor({ direction }, [{ x: 0, y: 0 }, first, then]),
+					await typesOfDrag({ direction }, [{ x: 0, y: 0 }, first, then]),
 				).toEqual([]);
 			},
 		);
@@ -384,7 +384,7 @@ describe("PanRecognizer", () => {
 			"%s, counts the axis on which the finger moved farther, if it passes threshold on both in one move",
 			async (direction, types) => {
 				expect(
-					await typesFor({ direction }, [
+					await typesOfDrag({ direction }, [
 						{ x: 0, y: 0 },
 						{ x: 30, y: 20 },
 						{ x: 60, y: 20 },

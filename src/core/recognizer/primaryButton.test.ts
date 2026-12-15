@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { createContainer, eventsFor } from "../../tests/utils.ts";
+import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
@@ -29,9 +29,6 @@ const BUTTONS: Record<number, number> = {
 	[SECONDARY]: 2,
 	[PEN_ERASER]: 32,
 };
-
-const waitFor = (time: number) =>
-	new Promise((resolve) => setTimeout(resolve, time));
 
 describe("Given a press of a button other than the primary one", () => {
 	let container = document.createElement("div");

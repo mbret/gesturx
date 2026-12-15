@@ -8,7 +8,7 @@ import {
 	timer,
 } from "rxjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createContainer, eventsFor } from "../../tests/utils.ts";
+import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { type Point, sendPointer } from "../testing/index.ts";
 import {
 	type SwipeEvent,
@@ -17,9 +17,6 @@ import {
 } from "./SwipeRecognizer.ts";
 
 const mouse = { pointerType: "mouse" } as const;
-
-const waitFor = (time: number) =>
-	new Promise((resolve) => setTimeout(resolve, time));
 
 describe("SwipeRecognizer", () => {
 	let container = document.createElement("div");
