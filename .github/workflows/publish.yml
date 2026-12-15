@@ -3,30 +3,82 @@ on:
   push:
     branches: main
 
-permissions:
-  contents: read # for checkout
+# Only the release job gets the rights to publish to npm and to write to the repository.
+# The test and build jobs run the dev dependencies, so they get read access only.
+permissions: {}
 
 jobs:
-  publish:
+  test:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # to be able to publish a GitHub release
-      issues: write # to be able to comment on released issues
-      pull-requests: write # to be able to comment on released pull requests
-      id-token: write # to publish to npm with trusted publishing (OIDC), with provenance
+      contents: read # for checkout
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false # no dependency cache in the workflow that publishes
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # for checkout
+    outputs:
+      dist-artifact-id: ${{ steps.upload-dist.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false # no dependency cache in the workflow that publishes
+      - run: npm ci --ignore-scripts
+      - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
+        run: npm audit signatures
+      - run: npm run build:lib
+      - id: upload-dist
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    environment: release # the npm trusted publisher and the branch rule of this environment limit publishing to main
+    permissions:
+      contents: write # to push the release tag and publish a GitHub release
+      issues: write # to comment on released issues
+      pull-requests: write # to comment on released pull requests
+      id-token: write # to publish to npm with trusted publishing (OIDC), with provenance
+    steps:
+      # semantic-release pushes the tag with GITHUB_TOKEN itself, so git needs no stored credentials.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           package-manager-cache: false # no dependency cache in a job holding publish credentials
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
-      - run: npm run build:lib
+      # No package code runs in this job except semantic-release and its plugins.
+      - run: npm ci --ignore-scripts
       - name: Verify the integrity of provenance attestations and registry signatures for installed dependencies
         run: npm audit signatures
+      # Download by ID, not by name: code in the test job can delete the artifact and upload another one with the same name.
+      - uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.build.outputs.dist-artifact-id }}
+          path: dist
       - name: Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NPM_CONFIG_IGNORE_SCRIPTS: "true" # npm publish runs no lifecycle script, such as prepare
         run: npx --no-install semantic-release
