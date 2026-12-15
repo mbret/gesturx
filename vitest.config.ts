@@ -1,6 +1,11 @@
 import { playwright } from "@vitest/browser-playwright";
 import { configDefaults, defineConfig } from "vitest/config";
-import { mouse, touch } from "./src/tests/browser/commands.ts";
+import {
+	ctrlWheel,
+	mouse,
+	touch,
+	trackpadPinch,
+} from "./src/tests/browser/commands.ts";
 
 export default defineConfig({
 	test: {
@@ -32,7 +37,7 @@ export default defineConfig({
 							{ browser: "firefox" },
 							{ browser: "webkit" },
 						],
-						commands: { mouse, touch },
+						commands: { mouse, touch, ctrlWheel, trackpadPinch },
 					},
 				},
 			},
