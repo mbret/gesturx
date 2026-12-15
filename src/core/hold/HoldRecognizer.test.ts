@@ -1,5 +1,5 @@
 import { BehaviorSubject } from "rxjs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createContainer,
 	dragAtTimes,
@@ -8,7 +8,7 @@ import {
 	stopAfterFastDrag,
 	waitFor,
 } from "../../tests/utils.ts";
-import { sendPointer } from "../testing/index.ts";
+import { sendPointer, setupGestures } from "../testing/index.ts";
 import { HoldRecognizer } from "./HoldRecognizer.ts";
 
 describe("HoldRecognizer", () => {
@@ -41,19 +41,104 @@ describe("HoldRecognizer", () => {
 		}
 	};
 
-	it("recognizes a press as a holdStart and its release as a holdEnd", async () => {
-		const recognizer = new HoldRecognizer({ container });
+	describe("with its defaults", () => {
+		const gestures = setupGestures({
+			advanceTimers: vi.advanceTimersByTimeAsync,
+		});
 
-		const events = await eventsFor(recognizer.events$, () => hold(20));
+		beforeEach(() => {
+			vi.useFakeTimers();
+		});
 
-		expect(events.map(({ type }) => type)).toEqual(["holdStart", "holdEnd"]);
+		afterEach(() => {
+			vi.useRealTimers();
+		});
+
+		it("starts 500 ms after the press, and ends at the release", async () => {
+			const recognizer = new HoldRecognizer({ container });
+			const types: string[] = [];
+			const subscription = recognizer.events$.subscribe(({ type }) =>
+				types.push(type),
+			);
+
+			sendPointer(container, "pointerdown", { x: 100, y: 0 });
+			await vi.advanceTimersByTimeAsync(499);
+
+			expect(types).toEqual([]);
+
+			await vi.advanceTimersByTimeAsync(1);
+
+			expect(types).toEqual(["holdStart"]);
+
+			sendPointer(container, "pointerup", { x: 100, y: 0 });
+
+			expect(types).toEqual(["holdStart", "holdEnd"]);
+
+			subscription.unsubscribe();
+		});
+
+		it("gives no event for a tap", async () => {
+			const recognizer = new HoldRecognizer({ container });
+			const types: string[] = [];
+			const subscription = recognizer.events$.subscribe(({ type }) =>
+				types.push(type),
+			);
+
+			await gestures.tap(container, { pressTime: 50 });
+			await vi.advanceTimersByTimeAsync(1000);
+
+			expect(types).toEqual([]);
+
+			subscription.unsubscribe();
+		});
+
+		/**
+		 * The contextmenu of a long press on a touch screen can come before the
+		 * delay ends.
+		 */
+		it.each([
+			[
+				"starts after a contextmenu that the page prevents",
+				true,
+				["holdStart", "holdEnd"],
+			],
+			[
+				"does not start after a contextmenu that the page doesn't prevent",
+				false,
+				[],
+			],
+		])("%s", async (_, prevent, expected) => {
+			if (prevent) {
+				container.addEventListener("contextmenu", (event) =>
+					event.preventDefault(),
+				);
+			}
+			const recognizer = new HoldRecognizer({ container });
+			const types: string[] = [];
+			const subscription = recognizer.events$.subscribe(({ type }) =>
+				types.push(type),
+			);
+
+			sendPointer(container, "pointerdown", { x: 100, y: 0 });
+			await vi.advanceTimersByTimeAsync(400);
+			sendPointer(container, "contextmenu", { x: 100, y: 0 });
+			await vi.advanceTimersByTimeAsync(200);
+			sendPointer(container, "pointerup", { x: 100, y: 0 });
+
+			expect(types).toEqual(expected);
+
+			subscription.unsubscribe();
+		});
 	});
 
-	it("goes on at the contextmenu of a long press, if the page prevents it", async () => {
+	it("goes on at a contextmenu that the page prevents, with a delay of 0", async () => {
 		container.addEventListener("contextmenu", (event) =>
 			event.preventDefault(),
 		);
-		const recognizer = new HoldRecognizer({ container });
+		const recognizer = new HoldRecognizer({
+			container,
+			options: { delay: 0 },
+		});
 
 		const events = await eventsFor(recognizer.events$, async () => {
 			sendPointer(container, "pointerdown", { x: 0, y: 0 });
@@ -69,8 +154,11 @@ describe("HoldRecognizer", () => {
 		]);
 	});
 
-	it("starts in the press, before any timer runs", () => {
-		const recognizer = new HoldRecognizer({ container });
+	it("starts in the press with a delay of 0, before any timer runs", () => {
+		const recognizer = new HoldRecognizer({
+			container,
+			options: { delay: 0 },
+		});
 		const types: string[] = [];
 		const subscription = recognizer.events$.subscribe(({ type }) =>
 			types.push(type),
@@ -152,7 +240,7 @@ describe("HoldRecognizer", () => {
 		it("does not start with fewer fingers", async () => {
 			const recognizer = new HoldRecognizer({
 				container,
-				options: { numInputs: 2 },
+				options: { numInputs: 2, delay: 0 },
 			});
 
 			const events = await eventsFor(recognizer.events$, () => hold(20));
@@ -163,7 +251,7 @@ describe("HoldRecognizer", () => {
 		it("starts with that many fingers and ends when one is lifted", async () => {
 			const recognizer = new HoldRecognizer({
 				container,
-				options: { numInputs: 2 },
+				options: { numInputs: 2, delay: 0 },
 			});
 
 			const events = await eventsFor(recognizer.events$, () =>
@@ -179,7 +267,10 @@ describe("HoldRecognizer", () => {
 
 	describe("with the speed of the finger", () => {
 		it("gives the speed of a flick after a slow drag at the holdEnd", async () => {
-			const recognizer = new HoldRecognizer({ container });
+			const recognizer = new HoldRecognizer({
+				container,
+				options: { delay: 0 },
+			});
 
 			const events = await eventsFor(recognizer.events$, () =>
 				dragAtTimes(container, flickAfterSlowDrag),
@@ -194,7 +285,10 @@ describe("HoldRecognizer", () => {
 		});
 
 		it("gives no speed at the holdEnd when the finger stops before it lifts", async () => {
-			const recognizer = new HoldRecognizer({ container });
+			const recognizer = new HoldRecognizer({
+				container,
+				options: { delay: 0 },
+			});
 
 			const events = await eventsFor(recognizer.events$, () =>
 				dragAtTimes(container, stopAfterFastDrag),
@@ -212,7 +306,10 @@ describe("HoldRecognizer", () => {
 	});
 
 	it("can be updated", async () => {
-		const recognizer = new HoldRecognizer({ container });
+		const recognizer = new HoldRecognizer({
+			container,
+			options: { delay: 0 },
+		});
 
 		recognizer.update({ options: { delay: 200 } });
 
@@ -227,6 +324,7 @@ describe("HoldRecognizer", () => {
 			const recognizer = new HoldRecognizer({
 				container,
 				failWith: [{ running$ }],
+				options: { delay: 0 },
 			});
 
 			const events = await eventsFor(recognizer.events$, async () => {
@@ -245,6 +343,7 @@ describe("HoldRecognizer", () => {
 			const recognizer = new HoldRecognizer({
 				container,
 				failWith: [{ running$ }],
+				options: { delay: 0 },
 			});
 			const types: string[] = [];
 			const subscription = recognizer.events$.subscribe(({ type }) =>
@@ -273,6 +372,7 @@ describe("HoldRecognizer", () => {
 			const recognizer = new HoldRecognizer({
 				container,
 				failWith: [{ running$ }],
+				options: { delay: 0 },
 			});
 
 			const events = await eventsFor(recognizer.events$, async () => {

@@ -45,7 +45,10 @@ const tap = async (on: HTMLElement) => {
 };
 
 const holdSource = () => {
-	const source = new HoldRecognizer({ container: sourceContainer });
+	const source = new HoldRecognizer({
+		container: sourceContainer,
+		options: { delay: 0 },
+	});
 	// a source runs only while it has a subscriber of its own
 	const subscription = source.events$.subscribe();
 
@@ -181,7 +184,10 @@ describe("failWith", () => {
 	});
 
 	it("ends a gesture before the start event of the source that stops it", async () => {
-		const hold = new HoldRecognizer({ container: sourceContainer });
+		const hold = new HoldRecognizer({
+			container: sourceContainer,
+			options: { delay: 0 },
+		});
 		const pan = new PanRecognizer({ container, failWith: [hold] });
 		// the source first: it used to tell its own subscribers before the pan
 		const recognizable = new Recognizable({ recognizers: [hold, pan] });
@@ -229,7 +235,8 @@ describe.each<
 >([
 	[
 		"HoldRecognizer",
-		(failWith) => new HoldRecognizer({ container, failWith }),
+		(failWith) =>
+			new HoldRecognizer({ container, failWith, options: { delay: 0 } }),
 		1,
 	],
 	[

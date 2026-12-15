@@ -30,7 +30,7 @@ export class HoldRecognizer
 	constructor(options: RecognizerConfig<HoldRecognizerOptions> = {}) {
 		super(options, {
 			numInputs: 1,
-			delay: 0,
+			delay: 500,
 			posThreshold: 0,
 			...omitUnset(options.options),
 		});

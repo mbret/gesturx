@@ -20,8 +20,11 @@ import { PanRecognizer } from "../pan/PanRecognizer.ts";
 describe.each(pointerTypes)("With the %s", (pointerType) => {
 	const press = { x: 100, y: 100 };
 
-	it("a press of 60 ms without a move is a hold, which starts at the press", async () => {
-		const recognizer = new HoldRecognizer({ container: createContainer() });
+	it("with a delay of 0, a press of 60 ms without a move is a hold, which starts at the press", async () => {
+		const recognizer = new HoldRecognizer({
+			container: createContainer(),
+			options: { delay: 0 },
+		});
 
 		const events = await eventsFor(
 			recognizer.events$.pipe(
@@ -37,6 +40,29 @@ describe.each(pointerTypes)("With the %s", (pointerType) => {
 		expect(events.map(({ type }) => type)).toEqual(["holdStart", "holdEnd"]);
 		// not about 100 ms later, when Chromium runs the timers again
 		expect(events[0]?.delay).toBeLessThan(50);
+	});
+
+	it("with its defaults, a press of 600 ms without a move is a hold, which starts 500 ms after the press", async () => {
+		const recognizer = new HoldRecognizer({ container: createContainer() });
+
+		const events = await eventsFor(
+			recognizer.events$.pipe(
+				map(({ type, event }) => ({
+					type,
+					event: event.type,
+					// the time since the pointer event that the hold event references
+					delay: performance.now() - event.timeStamp,
+				})),
+			),
+			() => drag(pointerType, { press, liftAt: 600 }),
+		);
+
+		expect(events.map(({ type, event }) => [type, event])).toEqual([
+			["holdStart", "pointerdown"],
+			["holdEnd", "pointerup"],
+		]);
+		// about 500 ms, as the browsers round their clocks
+		expect(events[0]?.delay).toBeGreaterThanOrEqual(490);
 	});
 
 	it("with a delay of 50 ms, a press of 80 ms without a move is a hold", async () => {

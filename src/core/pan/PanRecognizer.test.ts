@@ -691,7 +691,10 @@ describe("PanRecognizer", () => {
 
 		it("does not start while a HoldRecognizer in failWith runs", async () => {
 			const holdContainer = createContainer();
-			const hold = new HoldRecognizer({ container: holdContainer });
+			const hold = new HoldRecognizer({
+				container: holdContainer,
+				options: { delay: 0 },
+			});
 			const recognizer = new PanRecognizer({ container, failWith: [hold] });
 			// a source runs only while it has a subscriber of its own
 			const holding = hold.events$.subscribe();

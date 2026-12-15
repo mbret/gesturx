@@ -224,7 +224,10 @@ describe("Given a press of the primary button while another button stays pressed
 		"HoldRecognizer holds from that press, with %s pressed",
 		async (_, pointerType, other, otherButtons) => {
 			const container = createContainer();
-			const recognizer = new HoldRecognizer({ container });
+			const recognizer = new HoldRecognizer({
+				container,
+				options: { delay: 0 },
+			});
 			let press: PointerEvent | undefined;
 
 			const events = await eventsFor(recognizer.events$, async () => {

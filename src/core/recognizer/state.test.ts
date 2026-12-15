@@ -12,6 +12,7 @@ import { sendPointer } from "../testing/index.ts";
 
 type AnyRecognizer = new (config: {
 	container: HTMLElement;
+	options?: object;
 }) => {
 	events$: Observable<unknown>;
 	state$: Observable<{ fingers: number }>;
@@ -51,21 +52,21 @@ describe("state$", () => {
 		await waitFor(5);
 	};
 
-	it.each<[string, AnyRecognizer, number[]]>([
+	it.each<[string, AnyRecognizer, object, number[]]>([
 		// from its start once a finger moved, until its end with the last one
-		["PanRecognizer", PanRecognizer, [0, 2, 1, 0]],
+		["PanRecognizer", PanRecognizer, {}, [0, 2, 1, 0]],
 		// from its start with two fingers, until its end when one lifts
-		["PinchRecognizer", PinchRecognizer, [0, 2, 0]],
-		["RotateRecognizer", RotateRecognizer, [0, 2, 0]],
-		// the finger it started with, until its end with the last one
-		["HoldRecognizer", HoldRecognizer, [0, 1, 0]],
+		["PinchRecognizer", PinchRecognizer, {}, [0, 2, 0]],
+		["RotateRecognizer", RotateRecognizer, {}, [0, 2, 0]],
+		// the finger it started with at the press, until its end with the last one
+		["HoldRecognizer", HoldRecognizer, { delay: 0 }, [0, 1, 0]],
 		// they recognize a gesture once the fingers are lifted
-		["TapRecognizer", TapRecognizer, [0]],
-		["SwipeRecognizer", SwipeRecognizer, [0]],
+		["TapRecognizer", TapRecognizer, {}, [0]],
+		["SwipeRecognizer", SwipeRecognizer, {}, [0]],
 	])(
 		"of %s reports the fingers of the gesture it recognizes",
-		async (_, Recognizer, expected) => {
-			const recognizer = new Recognizer({ container });
+		async (_, Recognizer, options, expected) => {
+			const recognizer = new Recognizer({ container, options });
 			const state = fingersOf(recognizer.state$);
 			const subscription = recognizer.events$.subscribe();
 
@@ -79,15 +80,15 @@ describe("state$", () => {
 		},
 	);
 
-	it.each<[string, AnyRecognizer]>([
-		["PanRecognizer", PanRecognizer],
-		["PinchRecognizer", PinchRecognizer],
-		["RotateRecognizer", RotateRecognizer],
-		["HoldRecognizer", HoldRecognizer],
+	it.each<[string, AnyRecognizer, object]>([
+		["PanRecognizer", PanRecognizer, {}],
+		["PinchRecognizer", PinchRecognizer, {}],
+		["RotateRecognizer", RotateRecognizer, {}],
+		["HoldRecognizer", HoldRecognizer, { delay: 0 }],
 	])(
 		"of %s reports no fingers once it stops listening",
-		async (_, Recognizer) => {
-			const recognizer = new Recognizer({ container });
+		async (_, Recognizer, options) => {
+			const recognizer = new Recognizer({ container, options });
 			const subscription = recognizer.events$.subscribe();
 
 			await waitFor(1);

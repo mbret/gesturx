@@ -113,7 +113,7 @@ export type HoldOptions = Pointers & {
 	/**
 	 * The time that the fingers stay pressed, in ms.
 	 *
-	 * @default 500
+	 * @default 600
 	 */
 	duration?: number;
 };
@@ -426,7 +426,7 @@ export const setupGestures = ({
 		},
 
 		hold: async (element, options = {}) => {
-			const { at = centerOf(element), duration = 500 } = options;
+			const { at = centerOf(element), duration = 600 } = options;
 			const points = fingersAround(at, fingersOf(options));
 			const pointerType = options.pointerType ?? "touch";
 
