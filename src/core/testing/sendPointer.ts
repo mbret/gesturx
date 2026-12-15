@@ -1,8 +1,9 @@
+import type { PointerType } from "../utils/events.ts";
+
+export type { PointerType };
+
 /** A point in client coordinates, in px. */
 export type Point = { x: number; y: number };
-
-/** The kind of pointer: a finger, the mouse or a pen. */
-export type PointerType = "touch" | "mouse" | "pen";
 
 /** The events that `sendPointer` dispatches. */
 export type PointerEventType =

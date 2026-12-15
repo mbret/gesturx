@@ -20,21 +20,72 @@ export function matchPointer(pointer: PointerEvent) {
 		);
 }
 
+/** A type of pointer, as `pointerType` gives it. */
+export type PointerType = "mouse" | "pen" | "touch";
+
 /**
- * Whether the browser's `event` releases its pointer. A mouse or pen move
- * without the primary button releases it too. The browser sends that move for
- * the release while another button stays pressed. It is also the first move
- * after a `pointerup` that the page didn't receive.
+ * A button of a mouse or a pen. The primary button is the left button of a
+ * mouse or the tip of a pen, and the secondary button is the right button of
+ * a mouse or the barrel button of a pen.
+ */
+export type PointerButton = "primary" | "middle" | "secondary" | "eraser";
+
+/**
+ * The `button` of the event that presses each button.
+ *
+ * @see https://w3c.github.io/pointerevents/#the-button-property
+ */
+const BUTTON_VALUES: Record<PointerButton, number> = {
+	primary: 0,
+	middle: 1,
+	secondary: 2,
+	eraser: 5,
+};
+
+/**
+ * The bit in `buttons` of the button whose press has a `button` of `button`.
+ * The middle and the secondary buttons have each other's place.
+ *
+ * @see https://w3c.github.io/pointerevents/#the-buttons-property
+ */
+const bitOf = (button: number) =>
+	button === 1 ? 4 : button === 2 ? 2 : 2 ** button;
+
+/**
+ * Whether `press` starts a gesture: `pointerTypes` has its type, and
+ * `buttons` has the button of a mouse or a pen. A touch has no buttons, so
+ * only `pointerTypes` filters it. All types pass when `pointerTypes` is unset.
+ */
+export const startsGesture = (
+	press: PointerEvent,
+	{
+		pointerTypes,
+		buttons = ["primary"],
+	}: {
+		pointerTypes?: readonly PointerType[];
+		buttons?: readonly PointerButton[];
+	},
+) =>
+	(!pointerTypes ||
+		pointerTypes.some((pointerType) => pointerType === press.pointerType)) &&
+	(press.pointerType === "touch" ||
+		buttons.some((button) => BUTTON_VALUES[button] === press.button));
+
+/**
+ * Whether the browser's `event` releases its pointer, pressed with the button
+ * `button`. A mouse or pen move without that button releases it too. The
+ * browser sends that move for the release while another button stays pressed.
+ * It is also the first move after a `pointerup` that the page didn't receive.
  *
  * @see https://w3c.github.io/pointerevents/#chorded-button-interactions
  */
-const releasesPointer = (event: PointerEvent) =>
+const releasesPointer = (event: PointerEvent, button: number) =>
 	event.type === "pointerup" ||
 	event.type === "pointercancel" ||
 	event.type === "contextmenu" ||
 	(event.type === "pointermove" &&
 		(event.pointerType === "mouse" || event.pointerType === "pen") &&
-		(event.buttons & 1) === 0);
+		(event.buttons & bitOf(button)) === 0);
 
 /**
  * The releases that `followPointer` found, as `afterEventReceived` changed
@@ -47,11 +98,14 @@ export const isPointerOffEvent = (event: PointerEvent) => releases.has(event);
 
 /**
  * Whether the browser's `event` is the first move after a `pointerup` that the
- * page didn't receive. The move that releases the primary button while another
- * button stays pressed changes that button, so its `button` is 0.
+ * page didn't receive, for a pointer pressed with the button `button`. The
+ * move that releases that button while another button stays pressed has a
+ * `button` of `button`.
  */
-const followsMissedRelease = (event: PointerEvent) =>
-	event.type === "pointermove" && event.button !== 0 && releasesPointer(event);
+const followsMissedRelease = (event: PointerEvent, button: number) =>
+	event.type === "pointermove" &&
+	event.button !== button &&
+	releasesPointer(event, button);
 
 /** The moves after a missed release that `followPointer` found, as `releases`. */
 const missedReleases = new WeakSet<PointerEvent>();
@@ -64,26 +118,17 @@ export const isMissedReleaseEvent = (event: PointerEvent) =>
 	missedReleases.has(event);
 
 /**
- * Whether the browser's `event` is a mouse or pen move that presses the
- * primary button while another button stays pressed. The browser sends that
- * move, not a `pointerdown`, for the press.
+ * Whether the browser's `event` is a mouse or pen move that presses a button
+ * while another button stays pressed: its `button` is in its `buttons`. The
+ * browser sends that move, not a `pointerdown`, for the press.
  *
  * @see https://w3c.github.io/pointerevents/#chorded-button-interactions
  */
 const isChordedPress = (event: PointerEvent) =>
 	event.type === "pointermove" &&
 	(event.pointerType === "mouse" || event.pointerType === "pen") &&
-	event.button === 0 &&
-	(event.buttons & 1) === 1;
-
-/**
- * A press of the primary button: a left click, a finger or a pen's tip. A
- * right click is for the context menu, a middle click for the browser, and a
- * pen's barrel button or eraser for the app.
- *
- * @see https://w3c.github.io/pointerevents/#the-button-property
- */
-const isPrimaryButtonPress = (event: PointerEvent) => event.button === 0;
+	event.button >= 0 &&
+	(event.buttons & bitOf(event.button)) !== 0;
 
 /**
  * The presses that `followPresses` found, as `afterEventReceived` changed them.
@@ -96,15 +141,17 @@ export const isPointerDownEvent = (event: PointerEvent) => presses.has(event);
 
 /**
  * The events of the pointer `pointerId` on `document`, as `afterEventReceived`
- * changes them, until its release.
+ * changes them, until the release of `button`, the `button` of its press.
  */
 const followPointer = ({
 	document,
 	pointerId,
+	button,
 	afterEventReceived,
 }: {
 	document: Document;
 	pointerId: number;
+	button: number;
 	afterEventReceived: (event: PointerEvent) => PointerEvent;
 }) =>
 	merge(
@@ -115,22 +162,27 @@ const followPointer = ({
 		// in the bubble phase, so that an element that stops its propagation keeps the gesture
 		fromEvent<PointerEvent>(document, "contextmenu"),
 	).pipe(
-		filter((event) => event.pointerId === pointerId),
+		filter(
+			(event) =>
+				event.pointerId === pointerId &&
+				// a prevented contextmenu opens no menu, so the pointer keeps its events
+				!(event.type === "contextmenu" && event.defaultPrevented),
+		),
 		// a new press of the pointer cancels the press whose release the page missed
 		map((event) =>
 			event.type === "pointerdown"
 				? new PointerEvent("pointercancel", event)
 				: event,
 		),
-		takeWhile((event) => !releasesPointer(event), true),
+		takeWhile((event) => !releasesPointer(event, button), true),
 		map((event) => {
 			const received = afterEventReceived(event);
 
-			if (releasesPointer(event)) {
+			if (releasesPointer(event, button)) {
 				releases.add(received);
 			}
 
-			if (followsMissedRelease(event)) {
+			if (followsMissedRelease(event, button)) {
 				missedReleases.add(received);
 			}
 
@@ -139,18 +191,22 @@ const followPointer = ({
 	);
 
 /**
- * Each press of the primary button on `target`, as `afterEventReceived` changes
- * it, then the events of its pointer on `document` until its release. A press
- * is a `pointerdown`, or a move while another button stays pressed.
+ * Each press on `target` that `startsGesture` accepts, as `afterEventReceived`
+ * changes it, then the events of its pointer on `document` until the release
+ * of its button. A press is a `pointerdown`, or a move that presses a button
+ * while another button stays pressed.
  */
 export const followPresses = ({
 	target,
 	document,
 	afterEventReceived,
+	startsGesture,
 }: {
 	target: EventTarget;
 	document: Document;
 	afterEventReceived: (event: PointerEvent) => PointerEvent;
+	/** Whether a press, as `afterEventReceived` changed it, starts a gesture. */
+	startsGesture: (press: PointerEvent) => boolean;
 }): Observable<PointerEvent> =>
 	defer(() => {
 		/** The pointers whose events a press follows. */
@@ -166,10 +222,11 @@ export const followPresses = ({
 			),
 		).pipe(
 			mergeMap((event) => {
-				const { pointerId } = event;
+				// the browser's, as the release is told from the browser's events
+				const { pointerId, button } = event;
 				const press = afterEventReceived(event);
 
-				if (!isPrimaryButtonPress(press)) {
+				if (!startsGesture(press)) {
 					return EMPTY;
 				}
 
@@ -178,7 +235,7 @@ export const followPresses = ({
 
 				return merge(
 					of(press),
-					followPointer({ document, pointerId, afterEventReceived }),
+					followPointer({ document, pointerId, button, afterEventReceived }),
 				).pipe(
 					// a new `pointerdown` of the pointer ends its previous press first, in the capture phase
 					finalize(() => followed.delete(pointerId)),

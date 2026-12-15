@@ -165,6 +165,29 @@ describe("Given a mouse drag that leaves the container", () => {
 		]);
 	});
 
+	it("keeps it at a contextmenu whose default the page prevents", async () => {
+		const recognizer = new PanRecognizer({ container });
+
+		outside.addEventListener("contextmenu", (event) => event.preventDefault());
+
+		const events = await eventsFor(recognizer.events$, async () => {
+			sendPointer(container, "pointerdown", { x: 50, y: 0 }, mouse);
+			await waitFor(5);
+			sendPointer(container, "pointermove", { x: 180, y: 0 }, mouse);
+			await waitFor(5);
+			sendPointer(outside, "contextmenu", { x: 180, y: 0 }, mouse);
+			sendPointer(outside, "pointermove", { x: 300, y: 0 }, mouse);
+			await waitFor(5);
+			sendPointer(outside, "pointerup", { x: 300, y: 0 }, mouse);
+		});
+
+		expect(summaryOf(events)).toEqual([
+			["panStart", "pointermove", 180],
+			["panMove", "pointermove", 300],
+			["panEnd", "pointerup", 300],
+		]);
+	});
+
 	it("ignores a press whose pointerdown an element of the container stops", async () => {
 		const recognizer = new PanRecognizer({ container });
 		const child = document.createElement("div");
