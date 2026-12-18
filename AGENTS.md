@@ -34,16 +34,17 @@ Run these before you push:
 
 ## Releases
 
-semantic-release publishes from `main`. The commit type sets the release:
+semantic-release publishes from `main`. It reads the commits with the Conventional Commits preset, so the commit type sets the release:
 
 - `fix:`, `perf:` and reverts publish a patch.
 - `feat:` publishes a minor version.
-- A `BREAKING CHANGE:` footer publishes a major version. The analyzer doesn't read a `!` after the type, as in `feat!:`, so use the footer.
+- A `!` after the type, as in `feat!:`, or a `BREAKING CHANGE:` footer publishes a major version.
 - `docs:`, `test:`, `build:`, `ci:`, `refactor:` and `chore:` publish nothing.
+- Merge a pull request with a merge commit, so that semantic-release reads the type of each commit. A squash merge of several commits gives one commit with the title of the pull request, which has no type, so it publishes nothing.
 
 ## Breaking changes
 
 Choose the better code and API design over backward compatibility. A breaking change is welcome whenever it makes the library better. Users upgrade by following the release notes.
 
-- Write the migration steps in the `BREAKING CHANGE:` footer. semantic-release copies the footer into the GitHub release notes as Markdown. Put code in backticks.
+- Put a `!` after the type, and write the migration steps in the `BREAKING CHANGE:` footer. semantic-release copies the footer into the GitHub release notes as Markdown. Put code in backticks.
 - Start no line of the footer with a word and a colon, such as `Before:`. The copy stops at the first such line, so it also drops the `Co-Authored-By:` trailers. Write the steps as prose or as `- ` list items.

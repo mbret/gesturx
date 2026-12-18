@@ -2,6 +2,21 @@
 	"name": "gesturx",
 	"private": false,
 	"version": "0.0.0-semantically-released",
+	"description": "Gesture recognition for the browser, built on rxjs",
+	"keywords": [
+		"gesture",
+		"gestures",
+		"touch",
+		"pointer-events",
+		"tap",
+		"pan",
+		"pinch",
+		"rotate",
+		"swipe",
+		"hold",
+		"rxjs",
+		"hammerjs"
+	],
 	"license": "MIT",
 	"repository": {
 		"type": "git",
@@ -23,6 +38,7 @@
 	"files": [
 		"dist"
 	],
+	"sideEffects": false,
 	"scripts": {
 		"dev": "vite",
 		"build": "tsc && vite build",
@@ -66,7 +82,10 @@
 		"vitest": "^5.1.2"
 	},
 	"peerDependencies": {
-		"rxjs": "7.x"
+		"rxjs": "^7.2.0"
+	},
+	"release": {
+		"preset": "conventionalcommits"
 	},
 	"lint-staged": {
 		"*": [

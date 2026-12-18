@@ -1,10 +1,15 @@
 name: CI
 on:
   pull_request:
+  # publish.yml calls this workflow, so that a release waits for every check on main.
+  workflow_call:
 
 permissions:
   contents: read
 
+# When publish.yml calls this workflow, github.workflow is "Publish". A newer push to main then
+# cancels these checks of the older push, and the newer release holds both pushes. publish.yml
+# must keep a concurrency group other than this one: the same group in both workflows deadlocks.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -14,10 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
+          # No dependency cache in the workflow that publishes.
+          cache: ${{ github.event_name == 'pull_request' && 'npm' || '' }}
+          package-manager-cache: ${{ github.event_name == 'pull_request' }}
       - run: npm ci
       - run: npm run check
       - run: npm run check:readme
@@ -35,10 +44,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
+          # No dependency cache in the workflow that publishes.
+          cache: ${{ github.event_name == 'pull_request' && 'npm' || '' }}
+          package-manager-cache: ${{ github.event_name == 'pull_request' }}
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell chromium firefox webkit
       - run: npm run test:browser
