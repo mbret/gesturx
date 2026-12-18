@@ -4,7 +4,6 @@ import {
 	calculateAverageDistance,
 	calculateCentroid,
 	calculateDistance,
-	calculateRadianAngleBetweenPoints,
 } from "./geometry.ts";
 
 /** A point at `degrees` on a circle of `radius` around the origin. */
@@ -59,22 +58,6 @@ describe("calculateCentroid", () => {
 
 	it("is the origin without points", () => {
 		expect(calculateCentroid([])).toEqual({ x: 0, y: 0 });
-	});
-});
-
-describe("the angle between two points", () => {
-	// y points down on screen, so a positive angle turns clockwise
-	it.each([
-		[{ x: 1, y: 0 }, 0],
-		[{ x: 0, y: 1 }, 90],
-		[{ x: -1, y: 0 }, 180],
-		[{ x: 0, y: -1 }, -90],
-	])("to %o is %i degrees", (point, degrees) => {
-		const origin = { x: 0, y: 0 };
-
-		expect(calculateRadianAngleBetweenPoints(origin, point)).toBeCloseTo(
-			(degrees * Math.PI) / 180,
-		);
 	});
 });
 

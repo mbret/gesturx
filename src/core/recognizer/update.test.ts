@@ -1,6 +1,13 @@
 import { BehaviorSubject, merge, type Observable } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
+import {
+	createContainer,
+	eventsFor,
+	fingersOf,
+	onCircle,
+	typesFor,
+	waitFor,
+} from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
@@ -19,8 +26,14 @@ let container = createContainer();
 let other = createContainer();
 
 beforeEach(() => {
+	// the waits of the gestures move the fake clock
+	vi.useFakeTimers();
 	container = createContainer();
 	other = createContainer();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
 });
 
 /** A gesture on `on`, which calls `during` halfway through. */
@@ -62,12 +75,6 @@ const spread: Gesture = async (on, during) => {
 	sendPointer(on, "pointerup", { x: 100, y: 0 }, { pointerId: 1 });
 	await waitFor(20);
 };
-
-/** A point at `degrees` on a circle of radius 100 around (200, 200). */
-const onCircle = (degrees: number) => ({
-	x: 200 + 100 * Math.cos((degrees * Math.PI) / 180),
-	y: 200 + 100 * Math.sin((degrees * Math.PI) / 180),
-});
 
 /** Two fingers facing each other on a circle, turning 90 degrees. */
 const turn: Gesture = async (on, during) => {
@@ -130,20 +137,6 @@ type AnyRecognizer = new (config: {
 	state$: Observable<{ fingers: number }>;
 	update(config: { container?: HTMLElement | null; options?: object }): void;
 };
-
-/** Every count `state$` reports while it's subscribed. */
-const fingersOf = (state$: Observable<{ fingers: number }>) => {
-	const fingers: number[] = [];
-	const subscription = state$.subscribe((state) => fingers.push(state.fingers));
-
-	return { fingers, unsubscribe: () => subscription.unsubscribe() };
-};
-
-/** The type of each event of `recognizer` while `gesture` runs. */
-const typesFor = async (
-	recognizer: InstanceType<AnyRecognizer>,
-	gesture: () => Promise<void>,
-) => (await eventsFor(recognizer.events$, gesture)).map(({ type }) => type);
 
 /**
  * Each recognizer with the options it's created with, a gesture, options that
@@ -208,7 +201,7 @@ describe.each(gestures)(
 	(_, Recognizer, created, gesture, options, start, move, end) => {
 		it("keeps a running gesture when its options are updated", async () => {
 			const expected = await typesFor(
-				new Recognizer({ container, options: created }),
+				new Recognizer({ container, options: created }).events$,
 				() => gesture(container),
 			);
 
@@ -219,7 +212,7 @@ describe.each(gestures)(
 			let fingers: number | undefined;
 
 			expect(
-				await typesFor(recognizer, async () => {
+				await typesFor(recognizer.events$, async () => {
 					await gesture(container, () => recognizer.update({ options }));
 					// before typesFor unsubscribes from events$, which sets them to 0
 					fingers = state.fingers[state.fingers.length - 1];
@@ -233,13 +226,13 @@ describe.each(gestures)(
 
 		it("applies the updated options from the next gesture", async () => {
 			const expected = await typesFor(
-				new Recognizer({ container, options: created }),
+				new Recognizer({ container, options: created }).events$,
 				() => gesture(container),
 			);
 			const recognizer = new Recognizer({ container, options: created });
 
 			expect(
-				await typesFor(recognizer, async () => {
+				await typesFor(recognizer.events$, async () => {
 					await gesture(container, () => recognizer.update({ options }));
 					await gesture(container);
 				}),
@@ -251,7 +244,7 @@ describe.each(gestures)(
 			const state = fingersOf(recognizer.state$);
 			let fingers: number | undefined;
 
-			const types = await typesFor(recognizer, async () => {
+			const types = await typesFor(recognizer.events$, async () => {
 				await gesture(container, () => recognizer.update({ container: other }));
 				// before typesFor unsubscribes from events$, which sets them to 0
 				fingers = state.fingers[state.fingers.length - 1];
@@ -272,7 +265,7 @@ describe.each(gestures)(
 			});
 			let fingers: number | undefined;
 
-			const types = await typesFor(recognizer, async () => {
+			const types = await typesFor(recognizer.events$, async () => {
 				await gesture(container);
 				// before typesFor unsubscribes from events$, which sets them to 0
 				fingers = state.fingers[state.fingers.length - 1];
@@ -291,7 +284,9 @@ describe.each(gestures)(
 				if (fingers) recognizer.update({ container: other });
 			});
 
-			const types = await typesFor(recognizer, () => gesture(container));
+			const types = await typesFor(recognizer.events$, () =>
+				gesture(container),
+			);
 
 			started.unsubscribe();
 
@@ -306,7 +301,9 @@ describe.each(gestures)(
 					if (type === move) recognizer.update({ container: other });
 				});
 
-				const types = await typesFor(recognizer, () => gesture(container));
+				const types = await typesFor(recognizer.events$, () =>
+					gesture(container),
+				);
 
 				moved.unsubscribe();
 
@@ -319,7 +316,7 @@ describe.each(gestures)(
 			const state = fingersOf(recognizer.state$);
 			let fingers: number | undefined;
 
-			const types = await typesFor(recognizer, async () => {
+			const types = await typesFor(recognizer.events$, async () => {
 				await gesture(container, () => recognizer.update({ container: null }));
 				// before typesFor unsubscribes from events$, which sets them to 0
 				fingers = state.fingers[state.fingers.length - 1];
@@ -336,12 +333,12 @@ describe.each(gestures)(
 
 		it("follows the gestures once attached again", async () => {
 			const expected = await typesFor(
-				new Recognizer({ container, options: created }),
+				new Recognizer({ container, options: created }).events$,
 				() => gesture(container),
 			);
 			const recognizer = new Recognizer({ container, options: created });
 
-			const types = await typesFor(recognizer, async () => {
+			const types = await typesFor(recognizer.events$, async () => {
 				recognizer.update({ container: null });
 				await gesture(container);
 				recognizer.update({ container });
@@ -353,12 +350,12 @@ describe.each(gestures)(
 
 		it("follows the gestures on the updated container", async () => {
 			const expected = await typesFor(
-				new Recognizer({ container, options: created }),
+				new Recognizer({ container, options: created }).events$,
 				() => gesture(container),
 			);
 			const recognizer = new Recognizer({ container, options: created });
 
-			const types = await typesFor(recognizer, async () => {
+			const types = await typesFor(recognizer.events$, async () => {
 				await gesture(container, () => recognizer.update({ container: other }));
 				await gesture(container);
 				await gesture(other);
@@ -388,7 +385,7 @@ describe("PanRecognizer", () => {
 	it("ends a running pan when its container changes through undefined", async () => {
 		const recognizer = new PanRecognizer({ container });
 
-		const types = await typesFor(recognizer, () =>
+		const types = await typesFor(recognizer.events$, () =>
 			drag(container, () => {
 				recognizer.update({ container: undefined });
 				recognizer.update({ container: other });
@@ -407,13 +404,14 @@ describe("PanRecognizer", () => {
 		["the same container", (pan) => pan.update({ container })],
 		["no container", (pan) => pan.update({ container: undefined })],
 	])("keeps a running pan when updated with %s", async (_, update) => {
-		const expected = await typesFor(new PanRecognizer({ container }), () =>
-			drag(container),
+		const expected = await typesFor(
+			new PanRecognizer({ container }).events$,
+			() => drag(container),
 		);
 		const recognizer = new PanRecognizer({ container });
 
 		expect(
-			await typesFor(recognizer, () =>
+			await typesFor(recognizer.events$, () =>
 				drag(container, () => update(recognizer)),
 			),
 		).toEqual(expected);
@@ -446,7 +444,7 @@ describe("PanRecognizer", () => {
 			}
 		});
 
-		const types = await typesFor(recognizer, async () => {
+		const types = await typesFor(recognizer.events$, async () => {
 			await drag(container, () =>
 				recognizer.update({ container: other, options: { fingers: 1 } }),
 			);
@@ -460,8 +458,9 @@ describe("PanRecognizer", () => {
 	});
 
 	it("keeps a container set from the end event of a container change", async () => {
-		const expected = await typesFor(new PanRecognizer({ container }), () =>
-			drag(container),
+		const expected = await typesFor(
+			new PanRecognizer({ container }).events$,
+			() => drag(container),
 		);
 		const third = createContainer();
 		const recognizer = new PanRecognizer({ container });
@@ -471,7 +470,7 @@ describe("PanRecognizer", () => {
 			}
 		});
 
-		const types = await typesFor(recognizer, async () => {
+		const types = await typesFor(recognizer.events$, async () => {
 			await drag(container, () => recognizer.update({ container: other }));
 			await drag(third);
 		});
@@ -489,7 +488,7 @@ describe("PanRecognizer", () => {
 			}
 		});
 
-		const types = await typesFor(recognizer, async () => {
+		const types = await typesFor(recognizer.events$, async () => {
 			await drag(container, () => recognizer.update({ container: other }));
 			await drag(other);
 			await drag(container);
@@ -501,8 +500,9 @@ describe("PanRecognizer", () => {
 	});
 
 	it("attaches to a container set by an end handler of a detach", async () => {
-		const expected = await typesFor(new PanRecognizer({ container }), () =>
-			drag(container),
+		const expected = await typesFor(
+			new PanRecognizer({ container }).events$,
+			() => drag(container),
 		);
 		const recognizer = new PanRecognizer({ container });
 		const ended = recognizer.events$.subscribe((event) => {
@@ -511,7 +511,7 @@ describe("PanRecognizer", () => {
 			}
 		});
 
-		const types = await typesFor(recognizer, async () => {
+		const types = await typesFor(recognizer.events$, async () => {
 			await drag(container, () => recognizer.update({ container: null }));
 			await drag(other);
 		});
@@ -522,15 +522,16 @@ describe("PanRecognizer", () => {
 	});
 
 	it("doesn't restart its gesture when an end handler sets the previous container back", async () => {
-		const expected = await typesFor(new PanRecognizer({ container }), () =>
-			drag(container),
+		const expected = await typesFor(
+			new PanRecognizer({ container }).events$,
+			() => drag(container),
 		);
 		const recognizer = new PanRecognizer({ container });
 		const ended = recognizer.events$.subscribe(({ type }) => {
 			if (type === "panEnd") recognizer.update({ container });
 		});
 
-		const types = await typesFor(recognizer, () =>
+		const types = await typesFor(recognizer.events$, () =>
 			drag(container, () => recognizer.update({ container: other })),
 		);
 
@@ -538,12 +539,15 @@ describe("PanRecognizer", () => {
 
 		expect(types).toEqual(["panStart", "panMove", "panEnd"]);
 		// the container of the end handler stays
-		expect(await typesFor(recognizer, () => drag(container))).toEqual(expected);
+		expect(await typesFor(recognizer.events$, () => drag(container))).toEqual(
+			expected,
+		);
 	});
 
 	it("applies an update from a handler before a later one", async () => {
-		const expected = await typesFor(new PanRecognizer({ container }), () =>
-			drag(container),
+		const expected = await typesFor(
+			new PanRecognizer({ container }).events$,
+			() => drag(container),
 		);
 		const third = createContainer();
 		const recognizer = new PanRecognizer({ container });
@@ -551,7 +555,7 @@ describe("PanRecognizer", () => {
 			if (type === "panMove") recognizer.update({ container: other });
 		});
 
-		await typesFor(recognizer, async () => {
+		await typesFor(recognizer.events$, async () => {
 			sendPointer(container, "pointerdown", { x: 0, y: 0 });
 			await waitFor(5);
 			sendPointer(container, "pointermove", { x: 20, y: 0 });
@@ -565,8 +569,10 @@ describe("PanRecognizer", () => {
 
 		moved.unsubscribe();
 
-		expect(await typesFor(recognizer, () => drag(other))).toEqual([]);
-		expect(await typesFor(recognizer, () => drag(third))).toEqual(expected);
+		expect(await typesFor(recognizer.events$, () => drag(other))).toEqual([]);
+		expect(await typesFor(recognizer.events$, () => drag(third))).toEqual(
+			expected,
+		);
 	});
 });
 
@@ -659,7 +665,7 @@ describe("An update from a handler of another recognizer", () => {
 			if (type === "panEnd") hold.update({ container: other });
 		});
 
-		const panTypes = await typesFor(pan, async () => {
+		const panTypes = await typesFor(pan.events$, async () => {
 			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
 
 			for (const x of [20, 40]) {
@@ -681,7 +687,9 @@ describe("An update from a handler of another recognizer", () => {
 		expect(panTypes.filter((type) => type === "panEnd")).toEqual(["panEnd"]);
 		expect(holdTypes).toEqual(["holdStart", "holdEnd"]);
 		// the hold no longer runs, so it doesn't block the pan
-		expect(await typesFor(pan, () => drag(container))).toContain("panEnd");
+		expect(await typesFor(pan.events$, () => drag(container))).toContain(
+			"panEnd",
+		);
 	});
 });
 
@@ -693,7 +701,7 @@ describe.each([
 		const third = createContainer();
 		const trigger = createContainer();
 		const expected = await typesFor(
-			new PanRecognizer({ container: third }),
+			new PanRecognizer({ container: third }).events$,
 			() => drag(third),
 		);
 		const recognizer = new PanRecognizer({ container });
@@ -714,7 +722,7 @@ describe.each([
 			if (type === "panEnd") recognizer.update({ container });
 		});
 
-		await typesFor(recognizer, async () => {
+		await typesFor(recognizer.events$, async () => {
 			sendPointer(trigger, "pointerdown", { x: 0, y: 0 }, { pointerId: 7 });
 			await waitFor(5);
 			sendPointer(trigger, "pointermove", { x: 30, y: 0 }, { pointerId: 7 });
@@ -738,8 +746,12 @@ describe.each([
 		ended.unsubscribe();
 
 		// the last update() wins, after the one of the end handler
-		expect(await typesFor(recognizer, () => drag(container))).toEqual([]);
-		expect(await typesFor(recognizer, () => drag(third))).toEqual(expected);
+		expect(await typesFor(recognizer.events$, () => drag(container))).toEqual(
+			[],
+		);
+		expect(await typesFor(recognizer.events$, () => drag(third))).toEqual(
+			expected,
+		);
 	});
 });
 
@@ -748,7 +760,7 @@ describe("Updates held from a handler", () => {
 		const third = createContainer();
 		const trigger = createContainer();
 		const expected = await typesFor(
-			new PanRecognizer({ container: third }),
+			new PanRecognizer({ container: third }).events$,
 			() => drag(third),
 		);
 		const first = new PanRecognizer({ container });
@@ -788,7 +800,7 @@ describe("Updates held from a handler", () => {
 		secondEnded.unsubscribe();
 
 		// the second recognizer's end handler applied before its last update()
-		expect(await typesFor(second, () => drag(third))).toEqual(expected);
+		expect(await typesFor(second.events$, () => drag(third))).toEqual(expected);
 	});
 });
 
@@ -825,7 +837,7 @@ describe("A held update() that throws", () => {
 			}
 		});
 
-		const types = await typesFor(recognizer, () => drag(container));
+		const types = await typesFor(recognizer.events$, () => drag(container));
 
 		started.unsubscribe();
 
@@ -933,8 +945,9 @@ describe("Recognizable", () => {
 	});
 
 	it("leaves a recognizer moved on its own where it is", async () => {
-		const expected = await typesFor(new PanRecognizer({ container }), () =>
-			drag(container),
+		const expected = await typesFor(
+			new PanRecognizer({ container }).events$,
+			() => drag(container),
 		);
 		const pan = new PanRecognizer();
 		const recognizable = new Recognizable({ recognizers: [pan], container });
@@ -942,7 +955,7 @@ describe("Recognizable", () => {
 		pan.update({ container: other });
 		recognizable.update({ afterEventReceived: (event) => event });
 
-		expect(await typesFor(pan, () => drag(other))).toEqual(expected);
+		expect(await typesFor(pan.events$, () => drag(other))).toEqual(expected);
 	});
 
 	it("gives the fields an end handler sets to all its recognizers", async () => {
@@ -1065,8 +1078,9 @@ describe("Recognizable", () => {
 	});
 
 	it("keeps a running pan when updated with the same container", async () => {
-		const expected = await typesFor(new PanRecognizer({ container }), () =>
-			drag(container),
+		const expected = await typesFor(
+			new PanRecognizer({ container }).events$,
+			() => drag(container),
 		);
 		const pan = new PanRecognizer();
 		const recognizable = new Recognizable({ recognizers: [pan], container });
@@ -1084,7 +1098,7 @@ describe("SwipeRecognizer", () => {
 		const recognizer = new SwipeRecognizer({ container });
 
 		expect(
-			await typesFor(recognizer, async () => {
+			await typesFor(recognizer.events$, async () => {
 				await swipe(container, () =>
 					recognizer.update({ options: { minVelocity: 1000 } }),
 				);
@@ -1097,7 +1111,7 @@ describe("SwipeRecognizer", () => {
 		const recognizer = new SwipeRecognizer({ container });
 
 		expect(
-			await typesFor(recognizer, async () => {
+			await typesFor(recognizer.events$, async () => {
 				await swipe(container, () => recognizer.update({ container: other }));
 				await swipe(other);
 			}),
@@ -1108,7 +1122,7 @@ describe("SwipeRecognizer", () => {
 		const recognizer = new SwipeRecognizer({ container });
 
 		expect(
-			await typesFor(recognizer, async () => {
+			await typesFor(recognizer.events$, async () => {
 				await swipe(container, () => recognizer.update({ container: null }));
 				recognizer.update({ container });
 				await swipe(container);
@@ -1120,7 +1134,7 @@ describe("SwipeRecognizer", () => {
 		const recognizer = new SwipeRecognizer({ container });
 
 		expect(
-			await typesFor(recognizer, async () => {
+			await typesFor(recognizer.events$, async () => {
 				sendPointer(container, "pointerdown", { x: 0, y: 0 });
 				await waitFor(5);
 				sendPointer(container, "pointermove", { x: 100, y: 0 });
@@ -1181,7 +1195,7 @@ describe("TapRecognizer", () => {
 		const recognizer = new TapRecognizer({ container });
 
 		expect(
-			await typesFor(recognizer, async () => {
+			await typesFor(recognizer.events$, async () => {
 				await tap(container, () =>
 					recognizer.update({ options: { maxPressTime: 1 } }),
 				);
@@ -1194,7 +1208,7 @@ describe("TapRecognizer", () => {
 		const recognizer = new TapRecognizer({ container });
 
 		expect(
-			await typesFor(recognizer, async () => {
+			await typesFor(recognizer.events$, async () => {
 				await tap(container, () => recognizer.update({ container: other }));
 				await tap(other);
 			}),
@@ -1205,7 +1219,7 @@ describe("TapRecognizer", () => {
 		const recognizer = new TapRecognizer({ container });
 
 		expect(
-			await typesFor(recognizer, async () => {
+			await typesFor(recognizer.events$, async () => {
 				await tap(container, () => recognizer.update({ container: null }));
 				recognizer.update({ container });
 				await tap(container);
@@ -1224,7 +1238,7 @@ describe("TapRecognizer", () => {
 			const recognizer = new TapRecognizer({ container, failWith: [pan] });
 			const panning = pan.events$.subscribe();
 
-			const types = await typesFor(recognizer, async () => {
+			const types = await typesFor(recognizer.events$, async () => {
 				await drag(container, () => update(pan));
 				await tap(container);
 			});

@@ -497,6 +497,26 @@ describe("Given real timers", () => {
 		expect(events).toMatchObject([{ type: "tap", taps: 1 }]);
 	});
 
+	it("resolves once the tap that a move makes is recognized", async () => {
+		const events = record(new TapRecognizer({ container }).events$);
+
+		// it presses and releases at one point, so it taps
+		await gestures.move(container, {
+			path: () => [{ x: 10, y: 10 }],
+			duration: 50,
+		});
+
+		expect(events).toMatchObject([{ type: "tap", taps: 1 }]);
+	});
+
+	it("resolves once the tap that a short hold makes is recognized", async () => {
+		const events = record(new TapRecognizer({ container }).events$);
+
+		await gestures.hold(container, { duration: 50 });
+
+		expect(events).toMatchObject([{ type: "tap", taps: 1 }]);
+	});
+
 	it("swipes", async () => {
 		const events = record(new SwipeRecognizer({ container }).events$);
 

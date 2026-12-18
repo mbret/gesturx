@@ -398,7 +398,7 @@ The events of every recognizer have the fields below. A field whose name starts 
 
 A tap is one event, so its `startTime` is the time it is reported, and its `deltaTime`, `deltaX`, `deltaY` and velocities are 0.
 
-The package exports the types of the events (`TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent` and their base `RecognizerEvent`, whose type parameter is the type of `event`), of the options (`TapRecognizerOptions` and the others, and `Direction`), of the values of `pointerTypes` and `buttons` (`PointerType` and `PointerButton`), and `RecognizableState`.
+The package exports the types of the events (`TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent` and their base `RecognizerEvent`, whose type parameter is the type of `event`), of the options (`TapRecognizerOptions` and the others, and `Direction`), of the values of `pointerTypes` and `buttons` (`PointerType` and `PointerButton`), and of `state$` (`RecognizerState` for a recognizer and `RecognizableState` for a `Recognizable`).
 
 ## offset
 

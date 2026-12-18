@@ -30,21 +30,6 @@ export function calculateAverageDistance(pointerEvents: Point[]): number {
 	return totalDistance / numberOfPairs;
 }
 
-export function calculateRadianAngleBetweenPoints(
-	pointerA: Point,
-	pointerB: Point,
-): number {
-	// Calculate the differences in coordinates
-	const deltaX = pointerB.x - pointerA.x;
-	const deltaY = pointerB.y - pointerA.y;
-
-	// Calculate the angle in radians
-	const angleInRadians = Math.atan2(deltaY, deltaX);
-
-	// Return the angle in degrees
-	return angleInRadians;
-}
-
 export function calculateCentroid(points: Point[]) {
 	const sum = points.reduce(
 		(acc, point) => {

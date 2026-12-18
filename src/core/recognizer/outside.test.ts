@@ -1,6 +1,11 @@
 import { EMPTY } from "rxjs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	createContainer,
+	eventsFor,
+	typesFor,
+	waitFor,
+} from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { SwipeRecognizer } from "../swipe/SwipeRecognizer.ts";
@@ -14,8 +19,14 @@ let container = createContainer();
 let outside = createContainer();
 
 beforeEach(() => {
+	// the waits of the gestures move the fake clock
+	vi.useFakeTimers();
 	container = createContainer();
 	outside = createContainer();
+});
+
+afterEach(() => {
+	vi.useRealTimers();
 });
 
 const summaryOf = (
@@ -204,6 +215,73 @@ describe("Given a mouse drag that leaves the container", () => {
 			sendPointer(child, "pointermove", { x: 180, y: 0 }, mouse);
 			await waitFor(5);
 			sendPointer(child, "pointerup", { x: 180, y: 0 }, mouse);
+		});
+
+		expect(events).toEqual([]);
+	});
+
+	it("ignores a press while another button stays pressed, whose pointermove an element of the container stops", async () => {
+		const recognizer = new PanRecognizer({ container });
+		const child = document.createElement("div");
+
+		container.append(child);
+		child.addEventListener("pointermove", (event) => event.stopPropagation());
+
+		const events = await eventsFor(recognizer.events$, async () => {
+			// the middle button, which starts no pan, then the left one
+			sendPointer(
+				child,
+				"pointerdown",
+				{ x: 50, y: 0 },
+				{
+					...mouse,
+					button: 1,
+					buttons: 4,
+				},
+			);
+			await waitFor(5);
+			sendPointer(
+				child,
+				"pointermove",
+				{ x: 50, y: 0 },
+				{
+					...mouse,
+					button: 0,
+					buttons: 5,
+				},
+			);
+			await waitFor(5);
+			sendPointer(
+				child,
+				"pointermove",
+				{ x: 150, y: 0 },
+				{
+					...mouse,
+					buttons: 5,
+				},
+			);
+			await waitFor(5);
+			sendPointer(
+				child,
+				"pointermove",
+				{ x: 150, y: 0 },
+				{
+					...mouse,
+					button: 0,
+					buttons: 4,
+				},
+			);
+			await waitFor(5);
+			sendPointer(
+				child,
+				"pointerup",
+				{ x: 150, y: 0 },
+				{
+					...mouse,
+					button: 1,
+					buttons: 0,
+				},
+			);
 		});
 
 		expect(events).toEqual([]);
@@ -564,5 +642,33 @@ describe("Given a drag whose pointerup the page missed", () => {
 			["panEnd", "pointermove", 400],
 		]);
 		expect(events.map(({ deltaX }) => deltaX)).toEqual([0, 0]);
+	});
+});
+
+describe("Given recognizers on an element and on its parent", () => {
+	it("both recognize a drag on the element", async () => {
+		const child = document.createElement("div");
+
+		container.append(child);
+
+		const parentPan = new PanRecognizer({ container });
+		const childPan = new PanRecognizer({ container: child });
+		const parentTypes: string[] = [];
+		const parentSubscription = parentPan.events$.subscribe(({ type }) =>
+			parentTypes.push(type),
+		);
+
+		const childTypes = await typesFor(childPan.events$, async () => {
+			sendPointer(child, "pointerdown", { x: 0, y: 0 }, mouse);
+			await waitFor(5);
+			sendPointer(child, "pointermove", { x: 50, y: 0 }, mouse);
+			await waitFor(5);
+			sendPointer(child, "pointerup", { x: 50, y: 0 }, mouse);
+		});
+
+		parentSubscription.unsubscribe();
+
+		expect(childTypes).toEqual(["panStart", "panEnd"]);
+		expect(parentTypes).toEqual(["panStart", "panEnd"]);
 	});
 });

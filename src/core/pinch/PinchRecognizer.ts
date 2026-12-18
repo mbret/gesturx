@@ -27,7 +27,6 @@ import { scanToRecognizerEvent } from "../recognizer/scanToRecognizerEvent.ts";
 import { followWheel } from "./followWheel.ts";
 import type {
 	PinchEvent,
-	PinchRecognizerInterface,
 	PinchRecognizerOptions,
 } from "./PinchRecognizerInterface.ts";
 import { scanPanEventToPinchEvent } from "./scanPanEventToPinchEvent.ts";
@@ -38,10 +37,10 @@ export type {
 	PinchRecognizerOptions,
 } from "./PinchRecognizerInterface.ts";
 
-export class PinchRecognizer
-	extends Recognizer<PinchRecognizerOptions, PinchEvent>
-	implements PinchRecognizerInterface
-{
+export class PinchRecognizer extends Recognizer<
+	PinchRecognizerOptions,
+	PinchEvent
+> {
 	public events$: Observable<PinchEvent>;
 
 	constructor(config?: RecognizerConfig<PinchRecognizerOptions>) {

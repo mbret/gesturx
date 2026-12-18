@@ -24,16 +24,12 @@ import {
 } from "./operators.ts";
 import type {
 	TapEvent,
-	TapRecognizerInterface,
 	TapRecognizerOptions,
 } from "./TapRecognizerInterface.ts";
 
 export type { TapEvent, TapRecognizerOptions };
 
-export class TapRecognizer
-	extends Recognizer<TapRecognizerOptions, TapEvent>
-	implements TapRecognizerInterface
-{
+export class TapRecognizer extends Recognizer<TapRecognizerOptions, TapEvent> {
 	public events$: Observable<TapEvent>;
 
 	constructor(options?: RecognizerConfig<TapRecognizerOptions>) {
@@ -67,6 +63,7 @@ export class TapRecognizer
 
 				const tap$ = merge(
 					this.pointerDown$,
+					// follows the fingers from before the first press, so that hasMoreThanOneActivePointer$ counts each finger
 					activePointers$.pipe(ignoreElements()),
 				).pipe(
 					exhaustMap((initialPointerEvent) => {
@@ -101,7 +98,7 @@ export class TapRecognizer
 						 */
 						const hasFingersPressedForTooLong$ = pointerDowns$.pipe(
 							takeWhenPressedTooLong({
-								pointerRecord$: this.pointerRecord$,
+								pointerOff$: this.pointerOff$,
 								timeout: maxPressTime,
 							}),
 						);

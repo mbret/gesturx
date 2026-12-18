@@ -15,6 +15,7 @@ import {
 	switchMap,
 } from "rxjs";
 import {
+	followPresses,
 	type PointerButton,
 	type PointerRecord,
 	type PointerType,
@@ -25,11 +26,9 @@ import { shareLatest } from "../utils/operators.ts";
 import { omitUnset } from "../utils/utils.ts";
 import type { Direction } from "./direction.ts";
 import { followPan } from "./followPan.ts";
-import { filterPointerOff } from "./operators.ts";
 import type { RecognizerEvent } from "./RecognizerEvent.ts";
 import { scanToRecognizerEvent } from "./scanToRecognizerEvent.ts";
 import { scheduleUpdate, shareDelivered } from "./updates.ts";
-import { getPointerRecords } from "./utils.ts";
 
 export type {
 	Direction,
@@ -122,7 +121,7 @@ export interface RecognizerPanEvent extends RecognizerEvent {
 	type: "start" | "move" | "end";
 }
 
-export type State = {
+export type RecognizerState = {
 	/**
 	 * Fingers of the gesture the recognizer recognizes, as of its latest
 	 * event, from its start event until its end event. None the rest of the
@@ -144,7 +143,9 @@ export abstract class Recognizer<
 			panConfig?: PanConfig;
 		}
 	>({ container: null });
-	private stateSubject = new BehaviorSubject<State & { running: boolean }>({
+	private stateSubject = new BehaviorSubject<
+		RecognizerState & { running: boolean }
+	>({
 		fingers: 0,
 		running: false,
 	});
@@ -166,7 +167,7 @@ export abstract class Recognizer<
 	protected pointerMove$: Observable<PointerEvent>;
 	protected pointerOff$: Observable<PointerEvent>;
 
-	public state$: Observable<State>;
+	public state$: Observable<RecognizerState>;
 	/**
 	 * Whether a gesture is in progress: `true` from the start event to the end
 	 * event, or until the last subscriber of `events$` leaves, also for a pinch
@@ -218,11 +219,12 @@ export abstract class Recognizer<
 			);
 
 	constructor(config?: RecognizerConfig<Options>, panConfig?: PanConfig) {
+		// each press in the container, then the events of its pointer until its release, also outside the container
 		this.pointerRecord$ = this.container$.pipe(
 			switchMap((container) =>
 				container
-					? getPointerRecords({
-							container,
+					? followPresses({
+							target: container,
 							// read at each event, so that an update applies right away
 							afterEventReceived: (event) => {
 								const { afterEventReceived } = this.configSubject.getValue();
@@ -260,7 +262,10 @@ export abstract class Recognizer<
 			filter((event) => event.type === "pointercancel"),
 		);
 
-		this.pointerOff$ = this.pointerRecord$.pipe(filterPointerOff);
+		this.pointerOff$ = this.pointerRecord$.pipe(
+			filter(({ kind }) => kind === "release"),
+			map(({ event }) => event),
+		);
 
 		const failWith$ = this.configSubject.pipe(
 			map(({ failWith }) => failWith),

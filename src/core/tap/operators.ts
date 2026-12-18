@@ -6,25 +6,23 @@ import {
 	takeWhile,
 	timer,
 } from "rxjs";
-import { filterPointerOff } from "../recognizer/operators.ts";
 import { matchPointer, type PointerRecord } from "../utils/events.ts";
 import { calculateAxisDistance } from "../utils/geometry.ts";
 
 export const takeWhenPressedTooLong =
 	({
 		timeout,
-		pointerRecord$,
+		pointerOff$,
 	}: {
 		timeout: number;
-		pointerRecord$: Observable<PointerRecord>;
+		/** The releases of the pointers. */
+		pointerOff$: Observable<PointerEvent>;
 	}) =>
 	(stream: Observable<PointerEvent>) =>
 		stream.pipe(
 			mergeMap((pointerDown) =>
 				timer(timeout).pipe(
-					takeUntil(
-						pointerRecord$.pipe(filterPointerOff, matchPointer(pointerDown)),
-					),
+					takeUntil(pointerOff$.pipe(matchPointer(pointerDown))),
 				),
 			),
 		);

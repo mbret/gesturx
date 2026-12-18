@@ -24,15 +24,23 @@ export const pointerTypes: ("mouse" | "touch")[] = hasTouch
 	: ["mouse"];
 
 /**
- * A container that covers the viewport, so that the input reaches it. It has
- * the `touch-action: none` that the README asks for. The test removes it at
- * its end.
+ * A container that covers the viewport, so that the input reaches it, or of
+ * `size` at the top left of the viewport. It has the `touch-action: none` that
+ * the README asks for. The test removes it at its end.
  */
-export const createContainer = () => {
+export const createContainer = (size?: { width: number; height: number }) => {
 	const container = document.createElement("div");
 
 	container.style.position = "fixed";
 	container.style.inset = "0";
+
+	if (size) {
+		container.style.right = "auto";
+		container.style.bottom = "auto";
+		container.style.width = `${size.width}px`;
+		container.style.height = `${size.height}px`;
+	}
+
 	container.style.touchAction = "none";
 	document.body.append(container);
 	onTestFinished(() => container.remove());

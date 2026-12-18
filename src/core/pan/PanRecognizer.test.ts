@@ -6,6 +6,7 @@ import {
 	eventsFor,
 	flickAfterSlowDrag,
 	stopAfterFastDrag,
+	typesFor,
 	waitFor,
 } from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
@@ -88,6 +89,22 @@ describe("PanRecognizer", () => {
 
 		expect(events).toEqual([]);
 	});
+
+	it.each<[Point, string[]]>([
+		[{ x: 15, y: 0 }, ["panStart", "panEnd"]],
+		[{ x: 0, y: -15 }, ["panStart", "panEnd"]],
+		[{ x: 11, y: 11 }, []],
+	])(
+		"with the default threshold of 15 px on each axis, starts a drag to %o with %o",
+		async (to, expected) => {
+			const recognizer = new PanRecognizer({ container });
+
+			// (11, 11) is 15.6 px away in a straight line, but 11 px on each axis
+			expect(
+				await typesFor(recognizer.events$, () => drag([{ x: 0, y: 0 }, to])),
+			).toEqual(expected);
+		},
+	);
 
 	it("starts after a finger moves `threshold`", async () => {
 		const recognizer = new PanRecognizer({
@@ -230,6 +247,49 @@ describe("PanRecognizer", () => {
 			).toEqual([2, 2, 2, 2, 2, 2, 2, 2, 2]);
 		});
 
+		it("gives the speed on each axis at the panEnd", () => {
+			const recognizer = new PanRecognizer({
+				container,
+				options: { threshold: 0 },
+			});
+			const events: PanEvent[] = [];
+			const subscription = recognizer.events$.subscribe((event) =>
+				events.push(event),
+			);
+
+			// the speed comes from Date.now()
+			vi.useFakeTimers({ toFake: ["Date"] });
+
+			try {
+				// 1 px/ms to the right and 3 px/ms up, for 100 ms
+				sendPointer(container, "pointerdown", { x: 100, y: 300 });
+
+				for (let step = 1; step <= 5; step++) {
+					vi.advanceTimersByTime(20);
+					sendPointer(container, "pointermove", {
+						x: 100 + 20 * step,
+						y: 300 - 60 * step,
+					});
+				}
+
+				sendPointer(container, "pointerup", { x: 200, y: 0 });
+			} finally {
+				vi.useRealTimers();
+				subscription.unsubscribe();
+			}
+
+			expect(events[events.length - 1]).toMatchObject({
+				type: "panEnd",
+				deltaTime: 100,
+				deltaX: 100,
+				deltaY: -300,
+				velocityX: 1,
+				velocityY: -3,
+				overallVelocityX: 1,
+				overallVelocityY: -3,
+			});
+		});
+
 		it.each([
 			["a pointercancel", "pointercancel" as const, 1],
 			["a move with no button pressed", "pointermove" as const, 0],
@@ -345,12 +405,11 @@ describe("PanRecognizer", () => {
 	});
 
 	describe("with a direction", () => {
-		const typesFor = async (options: PanRecognizerOptions, points: Point[]) => {
-			const recognizer = new PanRecognizer({ container, options });
-			const events = await eventsFor(recognizer.events$, () => drag(points));
-
-			return events.map(({ type }) => type);
-		};
+		/** The type of each event of a pan with `options` that drags through `points`. */
+		const typesOfDrag = (options: PanRecognizerOptions, points: Point[]) =>
+			typesFor(new PanRecognizer({ container, options }).events$, () =>
+				drag(points),
+			);
 
 		it.each([
 			["horizontal" as const, { x: 16, y: 10 }, { x: 40, y: 10 }],
@@ -359,7 +418,7 @@ describe("PanRecognizer", () => {
 			"%s, starts on a press that passes threshold on its axis first",
 			async (direction, first, then) => {
 				expect(
-					await typesFor({ direction }, [{ x: 0, y: 0 }, first, then]),
+					await typesOfDrag({ direction }, [{ x: 0, y: 0 }, first, then]),
 				).toEqual(["panStart", "panMove", "panEnd"]);
 			},
 		);
@@ -372,7 +431,7 @@ describe("PanRecognizer", () => {
 			async (direction, first, then) => {
 				// it then moves far on its axis, too late
 				expect(
-					await typesFor({ direction }, [{ x: 0, y: 0 }, first, then]),
+					await typesOfDrag({ direction }, [{ x: 0, y: 0 }, first, then]),
 				).toEqual([]);
 			},
 		);
@@ -384,7 +443,7 @@ describe("PanRecognizer", () => {
 			"%s, counts the axis on which the finger moved farther, if it passes threshold on both in one move",
 			async (direction, types) => {
 				expect(
-					await typesFor({ direction }, [
+					await typesOfDrag({ direction }, [
 						{ x: 0, y: 0 },
 						{ x: 30, y: 20 },
 						{ x: 60, y: 20 },
@@ -606,6 +665,35 @@ describe("PanRecognizer", () => {
 			});
 
 			expect(events.map(({ type }) => type)).toEqual(["panStart", "panEnd"]);
+		});
+
+		it("counts it from the move that passes the threshold, not from the press", () => {
+			const recognizer = new PanRecognizer({
+				container,
+				options: { threshold: 15, delay: 50 },
+			});
+			const types: string[] = [];
+			const subscription = recognizer.events$.subscribe(({ type }) =>
+				types.push(type),
+			);
+
+			vi.useFakeTimers();
+
+			try {
+				sendPointer(container, "pointerdown", { x: 0, y: 0 });
+				vi.advanceTimersByTime(100);
+				sendPointer(container, "pointermove", { x: 15, y: 0 });
+				vi.advanceTimersByTime(49);
+
+				expect(types).toEqual([]);
+
+				vi.advanceTimersByTime(1);
+
+				expect(types).toEqual(["panStart"]);
+			} finally {
+				vi.useRealTimers();
+				subscription.unsubscribe();
+			}
 		});
 
 		it("starts before a move after it, if its timer didn't run", () => {

@@ -1,11 +1,5 @@
 import { filter, type Observable } from "rxjs";
 
-export function isDefined<T>(
-	arg: T | null | undefined,
-): arg is T extends null | undefined ? never : T {
-	return arg !== null && arg !== undefined;
-}
-
 /**
  * `values` without the ones that aren't set: `undefined`, as forwarding an
  * optional value passes, or `NaN`, as `parseInt` gives for an empty field.

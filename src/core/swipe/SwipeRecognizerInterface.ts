@@ -1,6 +1,4 @@
-import type { Observable } from "rxjs";
 import type { Direction } from "../recognizer/direction.ts";
-import type { Recognizer, RecognizerConfig } from "../recognizer/Recognizer.ts";
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 
 export interface SwipeEvent extends RecognizerEvent {
@@ -33,11 +31,4 @@ export interface SwipeRecognizerOptions {
 	 * @default "all"
 	 */
 	direction?: Direction;
-}
-
-export interface SwipeRecognizerInterface
-	extends Recognizer<SwipeRecognizerOptions, SwipeEvent> {
-	events$: Observable<SwipeEvent>;
-
-	update(options: RecognizerConfig<SwipeRecognizerOptions>): void;
 }

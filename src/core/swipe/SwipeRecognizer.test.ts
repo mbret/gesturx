@@ -8,7 +8,7 @@ import {
 	timer,
 } from "rxjs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createContainer, eventsFor } from "../../tests/utils.ts";
+import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
 import { type Point, sendPointer } from "../testing/index.ts";
 import {
 	type SwipeEvent,
@@ -17,9 +17,6 @@ import {
 } from "./SwipeRecognizer.ts";
 
 const mouse = { pointerType: "mouse" } as const;
-
-const waitFor = (time: number) =>
-	new Promise((resolve) => setTimeout(resolve, time));
 
 describe("SwipeRecognizer", () => {
 	let container = document.createElement("div");
@@ -368,6 +365,23 @@ describe("SwipeRecognizer with the speed at the release", () => {
 
 		expect(swipes).toMatchObject([{ angle: 0, velocityX: 0, velocityY: 0 }]);
 	});
+
+	it.each([
+		[0.9, 18, 1],
+		[0.85, 17, 0],
+	])(
+		"with the default minVelocity of 0.9 px/ms, a finger at %f px/ms (%i px every 20 ms) gives %i swipe",
+		async (_, step, count) => {
+			const moves = [1, 2, 3, 4, 5].map((i): [number, number] => [
+				20 * i,
+				step * i,
+			]);
+
+			const swipes = await swipesFor(moves, [100, step * 5]);
+
+			expect(swipes).toHaveLength(count);
+		},
+	);
 
 	it("doesn't swipe at a slow drag", async () => {
 		expect(await swipesFor(slowDrag, [416, 83])).toEqual([]);

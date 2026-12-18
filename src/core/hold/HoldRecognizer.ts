@@ -15,16 +15,15 @@ import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
 import { omitUnset } from "../utils/utils.ts";
 import type {
 	HoldEvent,
-	HoldRecognizerInterface,
 	HoldRecognizerOptions,
 } from "./HoldRecognizerInterface.ts";
 
 export type { HoldEvent, HoldRecognizerOptions };
 
-export class HoldRecognizer
-	extends Recognizer<HoldRecognizerOptions, HoldEvent>
-	implements HoldRecognizerInterface
-{
+export class HoldRecognizer extends Recognizer<
+	HoldRecognizerOptions,
+	HoldEvent
+> {
 	public events$: Observable<HoldEvent>;
 
 	constructor(options: RecognizerConfig<HoldRecognizerOptions> = {}) {
