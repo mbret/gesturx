@@ -1,29 +1,25 @@
 import type { Observable, ObservedValueOf } from "rxjs";
 import type { Recognizer, RecognizerConfig } from "../recognizer/Recognizer.ts";
 
+/** The state of a `Recognizable`, in `state$`. */
 export type RecognizableState = {
 	/**
-	 * Number of maximum simultaneous fingers currently registered
-	 * by all recognizers.
-	 *
-	 * You can use this to detect how many fingers are touching the screen.
-	 *
-	 * This is assuming one of your recognizer is registering gestures.
+	 * The most fingers that one of its recognizers recognizes at that moment:
+	 * the largest `fingers` of their `state$`. It is not the number of fingers
+	 * on the screen. A pan counts its fingers from its start event only, and a
+	 * tap counts none.
 	 */
 	fingers: number;
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: TODO
 export interface RecognizableInterface<T extends Recognizer<any, any>[]> {
-	/**
-	 * List of recognizers registered.
-	 *
-	 * You can access them directly from here if needed.
-	 */
+	/** The array of its recognizers. */
 	readonly recognizers: T;
 
 	/**
-	 * Dispatch events from all recognizer in one place.
+	 * `{ event, recognizer }` for the events of all its recognizers. A
+	 * subscription starts the recognition of all of them.
 	 */
 	readonly events$: Observable<{
 		event: ObservedValueOf<T[number]["events$"]>;
@@ -31,21 +27,17 @@ export interface RecognizableInterface<T extends Recognizer<any, any>[]> {
 	}>;
 
 	/**
-	 * Global state based on registered recognizers.
-	 *
-	 * It is similar to the recognizer state but is a conveniant access
-	 * which merge all their state together.
+	 * `{ fingers }`: the most fingers that one of its recognizers recognizes
+	 * at that moment.
 	 */
 	readonly state$: Observable<RecognizableState>;
 
 	/**
-	 * Update the recognizable with given options.
-	 *
-	 * The options are in fact passed down to all of the recognizers.
-	 * Use it to initialize the container when you want to start
-	 * listening to gesture events, and pass `container: null` to stop.
-	 * While a recognizer delivers an event, it waits as `Recognizer.update()`
-	 * says, for all the recognizers at once.
+	 * Sets the config of all its recognizers. Use it for `container`,
+	 * `pointerTypes` and `buttons`, and set the options of each recognizer on
+	 * the recognizer itself. `container: null` detaches them. While a
+	 * recognizer delivers an event, it waits as `Recognizer.update()` says,
+	 * for all the recognizers at once.
 	 */
 	update(options: RecognizerConfig<unknown>): void;
 }

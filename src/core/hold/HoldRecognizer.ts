@@ -20,6 +20,12 @@ import type {
 
 export type { HoldEvent, HoldRecognizerOptions };
 
+/**
+ * Recognizes fingers that stay pressed. It emits `holdStart` when they stay
+ * pressed for `delay`, and `holdEnd` at their release.
+ *
+ * @see https://github.com/mbret/gesturx#hold
+ */
 export class HoldRecognizer extends Recognizer<
 	HoldRecognizerOptions,
 	HoldEvent

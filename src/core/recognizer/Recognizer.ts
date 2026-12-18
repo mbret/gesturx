@@ -75,6 +75,10 @@ const panSettingsOf = (panConfig: PanConfig = {}) => ({
 	direction: panConfig.direction ?? "all",
 });
 
+/**
+ * A source that blocks a recognizer while it runs, in `failWith`. A
+ * recognizer is one.
+ */
 export interface FailWith {
 	/**
 	 * Whether the source runs. It emits the current value when subscribed,
@@ -84,6 +88,10 @@ export interface FailWith {
 	running$: Observable<boolean>;
 }
 
+/**
+ * The config of a recognizer, in its constructor and in `update()`. Each key
+ * that you leave out, or pass as `undefined`, keeps its value.
+ */
 export type RecognizerConfig<Options> = {
 	/**
 	 * The element to listen on. `null` detaches the recognizer, and
@@ -98,7 +106,18 @@ export type RecognizerConfig<Options> = {
 	 * browser's press gave.
 	 */
 	afterEventReceived?: (event: PointerEvent) => PointerEvent;
+	/**
+	 * The options of the recognizer. In `update()`, the options that you
+	 * leave out, or pass as `undefined` or `NaN`, keep their values. New
+	 * options apply from the next gesture. `wheel: false` on a
+	 * `PinchRecognizer` also ends a trackpad pinch in progress.
+	 */
 	options?: Options;
+	/**
+	 * The sources that block the recognizer while they run. It doesn't start
+	 * a gesture while one of them runs, and a gesture in progress ends when
+	 * one of them starts. `[]` removes them.
+	 */
 	failWith?: FailWith[];
 	/**
 	 * The pointer types whose press starts a gesture. A press of another type
@@ -117,20 +136,29 @@ export type RecognizerConfig<Options> = {
 	buttons?: readonly PointerButton[];
 };
 
+/** An event of `pan$`, the gesture that the base class follows. */
 export interface RecognizerPanEvent extends RecognizerEvent {
+	/** Whether the gesture starts, moves or ends. */
 	type: "start" | "move" | "end";
 }
 
+/** The state of a recognizer, in `state$`. */
 export type RecognizerState = {
 	/**
-	 * Fingers of the gesture the recognizer recognizes, as of its latest
-	 * event, from its start event until its end event. None the rest of the
-	 * time, none for a gesture recognized once the fingers are lifted, as a
-	 * tap or a swipe, and none for a pinch from a wheel.
+	 * The fingers of the gesture that the recognizer recognizes, from its
+	 * start event to its end event. It is 0 at other times. It stays 0 for a
+	 * tap, a swipe and a trackpad pinch.
 	 */
 	fingers: number;
 };
 
+/**
+ * The base class of the recognizers. Extend it to make a gesture of your
+ * own. Its protected streams give the presses in the container, and a
+ * gesture of fingers that press and move.
+ *
+ * @see https://github.com/mbret/gesturx#custom-gestures
+ */
 export abstract class Recognizer<
 	Options extends object = never,
 	Event extends RecognizerEvent<UIEvent> = RecognizerEvent,
@@ -150,9 +178,17 @@ export abstract class Recognizer<
 		running: false,
 	});
 	private containerChanging = new Subject<void>();
+	/**
+	 * The gesture that the base class follows, with a `type` of `start`,
+	 * `move` or `end`. The second argument of `super()` sets its `fingers`,
+	 * `threshold`, `delay` and `direction`. It ignores `failWith`.
+	 */
 	protected pan$: Observable<RecognizerPanEvent>;
+	/** The start events of `pan$`. */
 	protected panStart$: Observable<RecognizerEvent>;
+	/** The move events of `pan$`. */
 	protected panMove$: Observable<RecognizerEvent>;
+	/** The end events of `pan$`. */
 	protected panEnd$: Observable<RecognizerEvent>;
 
 	/**
@@ -160,21 +196,51 @@ export abstract class Recognizer<
 	 * the button of the press of this recognizer.
 	 */
 	protected pointerRecord$: Observable<PointerRecord>;
+	/**
+	 * Each press in the container that `pointerTypes` and `buttons` accept,
+	 * then the events of its pointer until the release of its button. It
+	 * follows the pointer also outside the container.
+	 */
 	protected pointerEvent$: Observable<PointerEvent>;
+	/**
+	 * The presses in `pointerEvent$`. A press is a `pointerdown`, or a mouse
+	 * or pen `pointermove` that presses a button while another button stays
+	 * pressed.
+	 */
 	protected pointerDown$: Observable<PointerEvent>;
+	/** The `pointerup` events in `pointerEvent$`. */
 	protected pointerUp$: Observable<PointerEvent>;
+	/** The `pointercancel` events in `pointerEvent$`. */
 	protected pointerCancel$: Observable<PointerEvent>;
+	/**
+	 * The `pointermove` events in `pointerEvent$`, except the presses and the
+	 * releases.
+	 */
 	protected pointerMove$: Observable<PointerEvent>;
+	/**
+	 * The releases in `pointerEvent$`. A release is one of these events:
+	 *
+	 * - A `pointerup`.
+	 * - A `pointercancel`.
+	 * - A `contextmenu` whose default the page doesn't prevent.
+	 * - A mouse or pen `pointermove` without the button of the press.
+	 */
 	protected pointerOff$: Observable<PointerEvent>;
 
+	/**
+	 * The fingers of the gesture that the recognizer recognizes, from its
+	 * start event to its end event. It emits the current value when
+	 * subscribed, then each change.
+	 */
 	public state$: Observable<RecognizerState>;
 	/**
-	 * Whether a gesture is in progress: `true` from the start event to the end
-	 * event, or until the last subscriber of `events$` leaves, also for a pinch
-	 * from a wheel, which has no fingers. It emits the current value when
-	 * subscribed, and subscribing to it doesn't subscribe to `events$`. It stays
-	 * `false` for a recognizer whose `events$` doesn't use `reportFingers`, as
-	 * a tap or a swipe. The `failWith` of other recognizers reads it.
+	 * Whether a gesture is in progress. It is `true` from the start event to
+	 * the end event, or until the last subscriber of `events$` leaves. A
+	 * trackpad pinch, which has no fingers, sets it too. It emits the current
+	 * value when subscribed, and subscribing to it doesn't subscribe to
+	 * `events$`. It stays `false` for a recognizer whose `events$` doesn't use
+	 * `reportFingers`, as a tap or a swipe. The `failWith` of other
+	 * recognizers reads it.
 	 */
 	public running$: Observable<boolean>;
 
@@ -188,19 +254,24 @@ export abstract class Recognizer<
 		distinctUntilChanged(),
 	);
 
+	/**
+	 * The events of the recognizer. A subscription starts the recognition
+	 * while a container is set, and the last unsubscription stops it.
+	 */
 	abstract events$: Observable<Event>;
 
 	/**
-	 * Track active running failWith recognizers
+	 * `true` while one of the `failWith` sources runs. The streams of the base
+	 * class ignore `failWith`, so drop your events while it is `true`.
 	 */
 	protected failWithActive$: Observable<boolean>;
 
 	/**
-	 * Reports in `running$` the gesture the recognizer's events recognize, and
-	 * in `state$` its fingers, until `isEnd` tells its end event, or until
-	 * nothing listens to them anymore. It shares the events, so that every
-	 * subscriber reads the same gesture. An `update()` from a handler waits until
-	 * every subscriber gets the event, as `update()` says.
+	 * Reports in `running$` the gesture that the events recognize, and in
+	 * `state$` its fingers. It stops at the event for which `isEnd` returns
+	 * `true`, or when nothing listens to the events. It shares the events, so
+	 * that every subscriber reads the same gesture. An `update()` from a
+	 * handler waits until every subscriber gets the event, as `update()` says.
 	 */
 	protected reportFingers =
 		(isEnd: (event: Event) => boolean) => (events$: Observable<Event>) =>

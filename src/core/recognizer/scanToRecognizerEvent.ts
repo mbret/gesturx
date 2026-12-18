@@ -121,7 +121,7 @@ const atReference = (
  * previous event. It is the angle at the reference, plus the rotation that
  * best fits the move of each finger since the reference. So it depends only
  * on where the fingers are and on the whole turns that they made, and not on
- * the order in which they moved. A finger that touches or lifts doesn't
+ * the order in which they moved. A finger that presses or releases doesn't
  * change it: the reference becomes the fingers of this event.
  */
 const scanRotation = (

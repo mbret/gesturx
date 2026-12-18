@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/gesturx)](https://www.npmjs.com/package/gesturx)
 [![license](https://img.shields.io/npm/l/gesturx)](https://github.com/mbret/gesturx/blob/main/LICENSE)
 
-Gesture recognition for the browser, built on [rxjs](https://rxjs.dev). gesturx turns the pointer events of touch, mouse and pen into taps, pans, pinches, rotations, swipes and holds, and the pinch of a trackpad into a pinch.
+Gesture recognition for the browser, built on [rxjs](https://rxjs.dev). gesturx turns the pointer events of touch, mouse and pen into taps, pans, pinches, rotations, swipes and holds. It also recognizes a trackpad pinch.
 
 Try the gestures in the [demo](https://gesturx.vercel.app/).
 
@@ -22,6 +22,8 @@ To replace Hammer.js, or the `HammerModule` that Angular 22 removed, read [From 
 - [Testing your gestures](#testing-your-gestures)
 - [From Hammer.js](#from-hammerjs)
 - [Angular](#angular)
+- [React](#react)
+- [Browser support](#browser-support)
 - [Notes](#notes)
 
 ## Installation
@@ -33,7 +35,7 @@ npm install gesturx rxjs
 - rxjs 7 is a peer dependency. If your app doesn't use rxjs yet, it adds rxjs to your bundle.
 - gesturx is published as ES modules only.
 - Its types need TypeScript 5.0 or later.
-- It needs a browser with Pointer Events. The build targets Chrome 87, Edge 88, Firefox 78 and Safari 14.
+- It needs a browser with Pointer Events. See [Browser support](#browser-support).
 
 ## Quick start
 
@@ -62,6 +64,8 @@ recognizable.events$.subscribe(({ event }) => {
 recognizable.update({ container: document.getElementById("app")! });
 ```
 
+Recognition starts when `events$` has a subscriber and a container is set. It stops when you unsubscribe, or when you set `container: null`.
+
 gesturx sets no style on a container. Give it `touch-action: none` from your CSS. Without it, the browser scrolls or zooms on touch screens, and cancels the pointer events. Add `user-select: none` if a drag must not select text.
 
 ```css
@@ -80,7 +84,22 @@ gesturx sets no style on a container. Give it `touch-action: none` from your CSS
 
 With `pan-y`, the browser scrolls the page when a finger moves vertically first. It then sends `pointercancel`, which ends the gesture of that finger. A pan with `direction: "horizontal"` ignores such a press, so it doesn't start before the browser takes the finger.
 
-Recognition starts when `events$` has a subscriber and a container is set. It stops when you unsubscribe, or when you set `container: null`.
+If a mouse drag must start a gesture on an image, a link or a `draggable` element, prevent `dragstart` in the container. Otherwise the browser starts its native drag, and the gesture ends.
+
+```ts
+import { PanRecognizer } from "gesturx";
+
+const gallery = document.getElementById("gallery")!;
+
+// no native drag of the images and links, so that a mouse drag pans
+gallery.addEventListener("dragstart", (event) => event.preventDefault());
+
+const pan = new PanRecognizer({ container: gallery });
+
+pan.events$.subscribe(({ deltaX }) => {
+	console.log(deltaX);
+});
+```
 
 ## Recognizable
 
@@ -107,8 +126,9 @@ subscription.unsubscribe();
 ```
 
 - `events$` emits `{ event, recognizer }` for the events of all its recognizers.
-- `state$` emits `{ fingers }`: the most fingers that one of its recognizers recognizes at that moment.
-- `update({ container })` sets the element on all its recognizers, and `update({ container: null })` detaches them. Set the options of each recognizer on the recognizer itself.
+- `state$` emits `{ fingers }`: the most fingers that one of its recognizers recognizes at that moment. It is not the number of fingers on the screen: a pan counts its fingers from its start event only, and a tap counts none.
+- `recognizers` is the array of its recognizers.
+- `update({ container })` sets the container of all its recognizers, and `update({ container: null })` detaches them. Set the options of each recognizer on the recognizer itself.
 - `pointerTypes` and `buttons`, in its constructor or in `update()`, apply to all its recognizers. See [Pointer types and buttons](#pointer-types-and-buttons).
 - Give each recognizer to one `Recognizable` only, because each `Recognizable` writes its config to its recognizers.
 - Overlapping elements with their own recognizers can recognize the same gesture.
@@ -155,6 +175,13 @@ Every recognizer has:
 - `running$`: `true` while it recognizes a gesture, from its start event to its end event. See [failWith](#failwith).
 - `update(config)`: see [Updating a recognizer](#updating-a-recognizer).
 
+A press ends at its release. A release is one of these events:
+
+- A `pointerup`.
+- A `pointercancel`.
+- A `contextmenu` whose default the page doesn't prevent.
+- A mouse or pen `pointermove` without the button of the press.
+
 By default, only the primary button starts a gesture: a finger, a pen tip or a left click. A right click, a middle click or a pen eraser starts nothing. To change that, see [Pointer types and buttons](#pointer-types-and-buttons). The press of an accepted button starts the gesture, and the release of that button ends it, also while another button stays pressed. See [Another button pressed](#another-button-pressed).
 
 A recognizer follows a pointer pressed in its container until its release, also outside the container. It listens to the `pointerdown`, `pointermove`, `pointerup` and `pointercancel` of that pointer on the document, in the capture phase, before any element does. An element that stops their propagation doesn't hide them. To hide a press from a recognizer, stop the propagation of its `pointerdown` in an element of the container. For a press while another button stays pressed, stop the propagation of its `pointermove`. For a mouse or a pen that goes onto an iframe, see [Iframes](#iframes).
@@ -163,7 +190,7 @@ The distances below are measured on each axis. A finger passes a 15 px threshold
 
 ### Tap
 
-`TapRecognizer` emits `tap` when fingers press and release quickly. `taps` counts the presses.
+`TapRecognizer` emits `tap` when a finger presses and releases quickly, one or more times. `taps` counts the presses.
 
 | Option         | Default                                             | Meaning                                                                                                       |
 | -------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -198,13 +225,13 @@ tap.events$.subscribe(({ taps }) => {
 | `fingers`   | `1`     | The fingers it needs. The pan ends when fewer fingers stay pressed.                                  |
 | `direction` | `"all"` | The direction in which a finger must move to start the pan: `"horizontal"`, `"vertical"` or `"all"`. |
 
-At `panEnd`, `velocityX` and `velocityY` give the speed of the fingers when they lift. The `inertia` of [offset](#offset) uses them to continue the move.
+At `panEnd`, `velocityX` and `velocityY` give the speed of the fingers at their release. The `inertia` of [offset](#offset) uses them to continue the move.
 
 With `direction: "horizontal"`, the pan starts only if a finger passes `threshold` on the x axis before the y axis. Otherwise the pan ignores the press until fewer than `fingers` fingers stay pressed. `"vertical"` does the same on the y axis. If a finger passes `threshold` on both axes in one move, the axis on which it moved farther counts. If it moved as far on both, the next move decides. So with a `threshold` of 0, a pan with a direction starts at the first move, not at the press.
 
 The direction only decides whether the pan starts. `deltaX` and `deltaY` still follow both axes, so read the one of your axis.
 
-To lock a pan to the axis of its first move, as in a table that scrolls on both axes, put a horizontal and a vertical `PanRecognizer` with the same `threshold` on the element. A press then starts one of them at most.
+To lock a pan to the axis of its first move, put a horizontal and a vertical `PanRecognizer` with the same `threshold` on the element. A press then starts one of them at most, as a table that scrolls on both axes needs.
 
 ```ts
 import { PanRecognizer } from "gesturx";
@@ -239,11 +266,11 @@ pan.events$.subscribe(({ deltaX }) => {
 
 ### Pinch
 
-`PinchRecognizer` follows two or more fingers that move closer or apart, and the pinch of a trackpad. It emits `pinchStart`, `pinchMove` and `pinchEnd`.
+`PinchRecognizer` follows two or more fingers that move closer or apart, and a trackpad pinch. It emits `pinchStart`, `pinchMove` and `pinchEnd`.
 
 | Option      | Default | Meaning                                                                                                          |
 | ----------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
-| `threshold` | `0` px  | The distance that a finger moves before the pinch starts. At 0, the pinch starts when the second finger touches. |
+| `threshold` | `0` px  | The distance that a finger moves before the pinch starts. At 0, the pinch starts when the second finger presses. |
 | `wheel`     | `true`  | Whether a `wheel` event with `ctrlKey` pinches. See [Trackpad pinch](#trackpad-pinch).                           |
 
 Its events add these fields:
@@ -255,7 +282,7 @@ Its events add these fields:
 | `stepScale`     | The change of `scale` since the previous event.                                                                                              |
 | `stepDistance`  | The change of `distance` since the previous event, in px.                                                                                    |
 
-A finger that touches or lifts during a pinch doesn't change `scale` or `deltaDistance`. At that event, `stepScale` is 1 and `stepDistance` is 0.
+A finger that presses or releases during a pinch doesn't change `scale` or `deltaDistance`. At that event, `stepScale` is 1 and `stepDistance` is 0.
 
 ```ts
 import { PinchRecognizer } from "gesturx";
@@ -270,15 +297,15 @@ pinch.events$.subscribe(({ scale }) => {
 
 #### Trackpad pinch
 
-A pinch on a laptop trackpad sends no pointer events. Chromium, Firefox and Safari on macOS send it as `wheel` events with `ctrlKey`, and so does a mouse wheel turned with the Ctrl key. `PinchRecognizer` reads these events on its container:
+A pinch on a laptop trackpad sends no pointer events. Chromium, Firefox and Safari 15 or later on macOS send it as `wheel` events with `ctrlKey`. A mouse wheel turned with the Ctrl key sends the same events. Safari on iOS and iPadOS doesn't. `PinchRecognizer` reads these events on its container:
 
-- The first event emits `pinchStart`, then `pinchMove`. Each next event emits `pinchMove`. The trackpad sends no event when the fingers lift, so `pinchEnd` comes 150 ms after the last event. An event after that starts a new pinch.
+- The first event emits `pinchStart`, then `pinchMove`. Each next event emits `pinchMove`. The trackpad sends no event at the release of the fingers, so `pinchEnd` comes 150 ms after the last event. An event after that starts a new pinch.
 - Each event multiplies `scale` by `Math.exp(-deltaY / 100)`, the `stepScale` of its `pinchMove`. A `deltaY` in lines counts 40 px a line, and one in pages 800 px a page. Chromium sends a trackpad pinch that scales by `s` as a `deltaY` of `-100 * ln(s)` px, so `scale` follows the fingers.
 - The events have the `WheelEvent` as `event`, no `pointers`, and the cursor as `center`. `distance`, `deltaDistance` and `stepDistance` are 0, and `state$` reports 0 fingers. `running$` is `true` from `pinchStart` to `pinchEnd`, as for fingers.
-- The recognizer prevents the default action of these events, so that the browser doesn't zoom the page. For that, its `wheel` listener isn't passive. `touch-action` has no effect on a trackpad pinch. A `wheel` event without `ctrlKey` scrolls the page as usual, but the browser can wait for the page's main thread at the first `wheel` event of each scroll over the container. If the app doesn't need the trackpad pinch, set `wheel: false`.
+- The recognizer prevents the default action of these events, so that the browser doesn't zoom the page. For that, its `wheel` listener isn't passive. `touch-action` has no effect on a trackpad pinch. A `wheel` event without `ctrlKey` scrolls the page as usual. But at the first `wheel` event of each scroll over the container, the browser can wait for the main thread of the page. If the app doesn't need the trackpad pinch, set `wheel: false`.
 - It prevents them also when no pinch follows, as while a `failWith` source blocks it. Chromium lets a page stop the zoom of a trackpad pinch only if the page prevents its first event.
-- A pinch from fingers and a pinch from a wheel don't run together. While one runs, the other doesn't start, and its gesture is dropped.
-- `wheel: false` removes the listener, and ends a pinch from a wheel in progress, as a new container does.
+- A pinch with fingers and a trackpad pinch don't run together. While one runs, the other doesn't start, and its gesture is dropped.
+- `wheel: false` removes the listener, and ends a trackpad pinch in progress, as a new container does.
 
 In TypeScript, the `event` of a `PinchEvent` is a `PointerEvent | WheelEvent`. Check `"pointerId" in event` before you read a field of the `PointerEvent`:
 
@@ -307,9 +334,9 @@ pinch.events$.subscribe(({ event, scale }) => {
 
 The rotation starts when a finger has moved `threshold`, even if the fingers don't turn. A pinch therefore starts a rotation too, with a `rotation` near 0.
 
-The [`rotation`](#events) of an event is the angle that the fingers turned since the start. Its events add `stepRotation`, the angle turned since the previous event: `rotation` is their sum. Both are in degrees, and a positive angle is clockwise on the screen. With three fingers or more, a finger counts more the farther it is from the center, now and at the last event that changed the fingers. So a finger that moves near the center barely turns the rotation.
+The [`rotation`](#events) of an event is the angle that the fingers turned since the start. Its events add `stepRotation`, the angle turned since the previous event: `rotation` is their sum. Both are in degrees, and a positive angle is clockwise on the screen. With three fingers or more, a finger counts more the farther it is from the center. Its distance counts now and at the last event that changed the fingers. So a finger that moves near the center barely turns the rotation.
 
-While the same fingers stay, `rotation` depends only on where they are and on the whole turns that they made, not on the order in which they move. So a whole turn gives 360, and fingers that turn back to where they started give 0 again. A finger that touches or lifts doesn't change `rotation`.
+While the same fingers stay, `rotation` depends only on where they are and on the whole turns that they made. The order in which they move doesn't change it. So a whole turn gives 360, and fingers that turn back to where they started give 0 again. A finger that presses or releases doesn't change `rotation`.
 
 ```ts
 import { RotateRecognizer } from "gesturx";
@@ -324,16 +351,16 @@ rotate.events$.subscribe(({ rotation }) => {
 
 ### Swipe
 
-`SwipeRecognizer` emits `swipe` when a finger lifts after a fast move.
+`SwipeRecognizer` emits `swipe` when a finger releases after a fast move.
 
 | Option        | Default     | Meaning                                                                            |
 | ------------- | ----------- | ---------------------------------------------------------------------------------- |
-| `minVelocity` | `0.9` px/ms | The speed on the x axis or the y axis that the finger must have when it lifts.     |
+| `minVelocity` | `0.9` px/ms | The speed on the x axis or the y axis that the finger must have at its release.    |
 | `direction`   | `"all"`     | The direction of the swipes to recognize: `"horizontal"`, `"vertical"` or `"all"`. |
 
-The speed is the one of the release, as `velocityX` and `velocityY` give it on every end event: over the last 100 ms before the finger lifts. A finger that stops for more than 40 ms before it lifts has a speed of 0, so a fast move that stops is no swipe. The event adds `angle`, the direction of that speed in degrees: 0 is right, 90 is down, -90 is up, and 180 or -180 is left. A slow drag to the right that ends in a quick flick to the left therefore gives a swipe to the left. With a `minVelocity` of 0, a finger without speed also swipes, and its `angle` is 0.
+The speed is the one of the release, as `velocityX` and `velocityY` give it on every end event. It counts the last 100 ms before the release. A finger that stops for more than 40 ms before its release has a speed of 0. So a fast move that stops is no swipe. The event adds `angle`, the direction of that speed in degrees. 0 is right, 90 is down, -90 is up, and 180 or -180 is left. A slow drag to the right that ends in a quick flick to the left therefore gives a swipe to the left. With a `minVelocity` of 0, a finger without speed also swipes, and its `angle` is 0.
 
-With `direction: "horizontal"`, the finger must also lift faster on the x axis than on the y axis, so `angle` is less than 45 degrees from the x axis. A fast vertical flick is then no swipe, even if its speed on the x axis passes `minVelocity`. `"vertical"` does the same on the y axis. A finger without speed swipes in no direction but `"all"`.
+With `direction: "horizontal"`, the finger must also move faster on the x axis than on the y axis at its release. So `angle` is less than 45 degrees from the x axis. A fast vertical flick is then no swipe, even if its speed on the x axis passes `minVelocity`. `"vertical"` does the same on the y axis. A finger without speed swipes in no direction but `"all"`.
 
 ```ts
 import { SwipeRecognizer } from "gesturx";
@@ -355,7 +382,7 @@ swipe.events$.subscribe(({ angle }) => {
 
 ### Hold
 
-`HoldRecognizer` emits `holdStart` when fingers stay pressed for `delay`, and `holdEnd` when they lift. By default, a press must last 500 ms, so a tap is no hold. With a `delay` of 0, the hold starts at the press.
+`HoldRecognizer` emits `holdStart` when fingers stay pressed for `delay`, and `holdEnd` at their release. By default, a press must last 500 ms, so a tap is no hold. With a `delay` of 0, the hold starts at the press.
 
 | Option      | Default  | Meaning                                                                                                                                                                                                    |
 | ----------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -382,23 +409,30 @@ On a touch screen, a long press can send a `contextmenu` before the hold starts.
 
 The events of every recognizer have the fields below. A field whose name starts with `delta` counts from the start event, and a field whose name starts with `step` counts from the previous event.
 
-| Field                                  | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `type`                                 | The name of the event, for example `panMove`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `event`                                | The `PointerEvent` that caused it. For a tap, the last press. For a [trackpad pinch](#trackpad-pinch), the `WheelEvent`.                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `pointers`                             | The latest `PointerEvent` of each finger that is still pressed. An end event leaves out the finger that lifted, so a one-finger `panEnd` has none. A tap has its last press. A trackpad pinch has none.                                                                                                                                                                                                                                                                                                                                      |
-| `center`                               | The center of the fingers, `{ x, y }`, in client coordinates. For a trackpad pinch, the cursor.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `deltaX`, `deltaY`                     | The distance that the center moved since the start event, in px. They are 0 at the start event, which comes after the threshold. A finger that touches or lifts doesn't change them.                                                                                                                                                                                                                                                                                                                                                         |
-| `velocityX`, `velocityY`               | The recent speed of the center, in px/ms: the change of `deltaX` and `deltaY` since the oldest event of the last 100 ms, divided by the time since that event. They can be negative. If no event comes for more than 40 ms, the fingers stopped: the speed counts only the events after that pause, and it is 0 at the first event after it. At an end event, they give the speed when the fingers lift, for momentum. They are 0 at an event that a `pointercancel` or a missed release causes, and at an end event that `failWith` causes. |
-| `overallVelocityX`, `overallVelocityY` | The average speed of the center since the start event, in px/ms: `deltaX` and `deltaY` divided by `deltaTime`. They can be negative.                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `deltaTime`                            | The time since the start event, in ms.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `startTime`                            | The time of the start event, from `Date.now()`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `rotation`                             | The angle that the fingers turned around their center since the start event, in degrees. A positive angle is clockwise. It is 0 at the start event, and a finger that touches or lifts doesn't change it. A finger counts more the farther it is from the center, now and at the last event that changed the fingers. While the same fingers stay, the angle depends only on where they are and on the whole turns that they made, not on the order in which they move. If they turn back, the angle goes back too.                          |
-| `distance`                             | The average distance between two fingers, over all pairs, in px. It is 0 with one finger, and for a trackpad pinch.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Field                                  | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `type`                                 | The name of the event, for example `panMove`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `event`                                | The `PointerEvent` that caused it. For a tap, the last press. For a [trackpad pinch](#trackpad-pinch), the `WheelEvent`.                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `pointers`                             | The latest `PointerEvent` of each finger that is still pressed. An end event leaves out the finger that released, so a one-finger `panEnd` has none. A tap has its last press. A trackpad pinch has none.                                                                                                                                                                                                                                                                                                                                            |
+| `center`                               | The center of the fingers, `{ x, y }`, in client coordinates. For a trackpad pinch, the cursor.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `deltaX`, `deltaY`                     | The distance that the center moved since the start event, in px. They are 0 at the start event, which comes after the threshold. A finger that presses or releases doesn't change them.                                                                                                                                                                                                                                                                                                                                                              |
+| `velocityX`, `velocityY`               | The recent speed of the center, in px/ms: the change of `deltaX` and `deltaY` since the oldest event of the last 100 ms, divided by the time since that event. They can be negative. If no event comes for more than 40 ms, the fingers stopped: the speed counts only the events after that pause, and it is 0 at the first event after it. At an end event, they give the speed at the release of the fingers, for momentum. They are 0 at an event that a `pointercancel` or a missed release causes, and at an end event that `failWith` causes. |
+| `overallVelocityX`, `overallVelocityY` | The average speed of the center since the start event, in px/ms: `deltaX` and `deltaY` divided by `deltaTime`. They can be negative.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `deltaTime`                            | The time since the start event, in ms.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `startTime`                            | The time of the start event, from `Date.now()`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `rotation`                             | The angle that the fingers turned around their center since the start event, in degrees. A positive angle is clockwise. It is 0 at the start event, and a finger that presses or releases doesn't change it. A finger counts more the farther it is from the center, now and at the last event that changed the fingers. While the same fingers stay, the angle depends only on where they are and on the whole turns that they made, not on the order in which they move. If they turn back, the angle goes back too.                               |
+| `distance`                             | The average distance between two fingers, over all pairs, in px. It is 0 with one finger, and for a trackpad pinch.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 A tap is one event, so its `startTime` is the time it is reported, and its `deltaTime`, `deltaX`, `deltaY` and velocities are 0.
 
-The package exports the types of the events (`TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent` and their base `RecognizerEvent`, whose type parameter is the type of `event`), of the options (`TapRecognizerOptions` and the others, and `Direction`), of the values of `pointerTypes` and `buttons` (`PointerType` and `PointerButton`), and of `state$` (`RecognizerState` for a recognizer and `RecognizableState` for a `Recognizable`).
+The package exports these types:
+
+- The events: `TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent`, and their base `RecognizerEvent`. The type parameter of `RecognizerEvent` is the type of `event`.
+- The options: `TapRecognizerOptions`, `PanRecognizerOptions`, `PinchRecognizerOptions`, `RotateRecognizerOptions`, `SwipeRecognizerOptions`, `HoldRecognizerOptions`, and `Direction` for the `direction` of a pan or a swipe.
+- The config of every recognizer: `RecognizerConfig`, and `FailWith` for a source of `failWith`.
+- The values of `pointerTypes` and `buttons`: `PointerType` and `PointerButton`.
+- The values of `state$`: `RecognizerState` for a recognizer, and `RecognizableState` for a `Recognizable`.
+- For a custom recognizer: `RecognizerPanEvent` and `PointerRecord`. See [Custom gestures](#custom-gestures).
 
 ## offset
 
@@ -409,7 +443,7 @@ The deltas of the events start again at 0 at each gesture. `offset()` is an rxjs
 | `offsetX`, `offsetY` | Where the gestures moved the content, in px: the `deltaX` and `deltaY` of the gesture, added to where the previous one ended.                                               |
 | `offsetScale`        | The `scale` of the pinch, multiplied by where the previous gesture ended. It starts at 1.                                                                                   |
 | `offsetRotation`     | The `rotation` of the gesture, added to where the previous gesture ended, in degrees. It starts at 0. Every gesture with two fingers or more turns it, as a pinch or a pan. |
-| `inertia`            | `true` for the events of the inertia, after the fingers lift. See [Inertia](#inertia).                                                                                      |
+| `inertia`            | `true` for the events of the inertia, after the release of the fingers. See [Inertia](#inertia).                                                                            |
 
 The bounds, the rubber band and the inertia change them, as the options below say.
 
@@ -417,7 +451,7 @@ The bounds, the rubber band and the inertia change them, as the options below sa
 | ------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `bounds`     | none    | The limits of the offset: `{ x, y, scale, rotation }`, each `[min, max]` and each optional. A function that returns them runs at each start event, so that the bounds can follow the layout. A `min` greater than `max` swaps with it, so that `[0, box - content]` holds content that is smaller or larger than its box. At the end event, the offset goes back inside the bounds, unless the next gesture stops the inertia first.                                             |
 | `rubberband` | `0`     | How far `offsetX` and `offsetY` go past their bounds during a gesture, from 0 to 1. At a bound, the offset moves this share of the move of the fingers. Farther out, it moves less and less, and never goes past the bound by more than the width of the bounds. Bounds with an infinite side keep the same share at any distance. At 0, or between a `min` and a `max` that are equal, the offset stops at the bound. `offsetScale` and `offsetRotation` always stop at theirs. |
-| `inertia`    | `false` | Keeps `offsetX` and `offsetY` moving after the fingers lift. Pass `true`, or `{ deceleration }` to set how fast the speed drops, in px/ms² and more than 0. The default `deceleration` is `0.002`.                                                                                                                                                                                                                                                                               |
+| `inertia`    | `false` | Keeps `offsetX` and `offsetY` moving after the release of the fingers. Pass `true`, or `{ deceleration }` to set how fast the speed drops, in px/ms² and more than 0. The default `deceleration` is `0.002`.                                                                                                                                                                                                                                                                     |
 
 A card that moves in its box, and keeps moving after a flick:
 
@@ -471,9 +505,9 @@ Each subscription keeps its own offset, from 0 and a scale of 1. To start again 
 
 ### Inertia
 
-With `inertia`, the offset keeps moving after the fingers lift, at the speed that they had. The speed drops at a constant `deceleration`, until the offset stops.
+With `inertia`, the offset keeps moving after the release of the fingers, at the speed that they had. The speed drops at a constant `deceleration`, until the offset stops.
 
-- At each animation frame, `offset()` emits a move event, such as `panMove`. When the offset stops, it emits the end event. These events have `inertia: true`. Their other fields are the ones of the end event when the fingers lifted.
+- At each animation frame, `offset()` emits a move event, such as `panMove`. When the offset stops, it emits the end event. These events have `inertia: true`. Their other fields are the ones of the end event at the release.
 - The offset doesn't go past a bound. If it gets to a bound before it stops, it slows down faster, and stops at the bound.
 - An offset past the bounds, because of the rubber band, goes back to them.
 - If the inertia doesn't move the offset, the end event comes at once, with `inertia: false`.
@@ -523,7 +557,7 @@ pan.events$.subscribe(({ deltaX, deltaY }) => {
 `failWith` blocks a recognizer while other recognizers run:
 
 - It doesn't start a gesture while one of them runs. That gesture is dropped, not delayed.
-- If one of them starts during its gesture, the gesture stops. A pan, a pinch, a rotation or a hold emits its end event, before the start event of the recognizer that stopped it. That end event has the `pointers`, `center`, `deltaX`, `deltaY`, `rotation` and `distance` of the fingers at that time, also for a hold that moved. Its `deltaTime` is the time since the start event. The fingers didn't lift, so `velocityX` and `velocityY` are 0. A tap or a swipe emits nothing.
+- If one of them starts during its gesture, the gesture stops. A pan, a pinch, a rotation or a hold emits its end event, before the start event of the recognizer that stopped it. That end event has the `pointers`, `center`, `deltaX`, `deltaY`, `rotation` and `distance` of the fingers at that time, also for a hold that moved. Its `deltaTime` is the time since the start event. The fingers didn't release, so `velocityX` and `velocityY` are 0. A tap or a swipe emits nothing.
 
 `failWith` accepts a recognizer, or any object with a `running$` observable. `running$` emits whether the source runs: its current value when subscribed, then each change. A `BehaviorSubject` does that:
 
@@ -673,43 +707,45 @@ it("follows a drag", async () => {
 });
 ```
 
-`setupGestures()` returns the gestures below. Each gesture presses its pointers on the element, except a trackpad pinch, which sends `wheel` events. It resolves after they lift, and after the timers of 0 ms that their last event started. So the events of the gesture are there when it resolves. A tap whose `interval` is above 0, as with a `maxTaps` of 2 or more, comes `interval` after the last release: let that time pass before you read it.
+`setupGestures()` returns the gestures below. Each gesture presses its pointers on the element, except a trackpad pinch, which sends `wheel` events. It resolves after their release, and after the timers of 0 ms that their last event started. So the events of the gesture are there when it resolves. A tap whose `interval` is above 0, as with a `maxTaps` of 2 or more, comes `interval` after the last release. Let that time pass before you read it.
 
 | Gesture                           | What the pointers do                                                                                                                                                                                                                                                                           |
 | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `tap(element, options?)`          | The pointer presses and releases `taps` times.                                                                                                                                                                                                                                                 |
-| `hold(element, options?)`         | The fingers press, and lift after `duration`, without a move.                                                                                                                                                                                                                                  |
-| `pan(element, options)`           | The fingers press at `from`, move to `to` at an even speed in `duration`, stop for 50 ms, and lift. They lift without speed, so they make no swipe.                                                                                                                                            |
-| `swipe(element, options)`         | The fingers press at `from`, move to `to` at `velocity`, and lift as they move.                                                                                                                                                                                                                |
-| `pinch(element, options)`         | The fingers press around `at`, move apart or closer until their distance is `scale` times the one at the start, stop for 50 ms, and lift.                                                                                                                                                      |
-| `rotate(element, options)`        | The fingers press around `at`, turn around it by `rotation` degrees, stop for 50 ms, and lift. A positive angle is clockwise.                                                                                                                                                                  |
+| `hold(element, options?)`         | The fingers press, and release after `duration`, without a move.                                                                                                                                                                                                                               |
+| `pan(element, options)`           | The fingers press at `from`, move to `to` at an even speed in `duration`, stop for 50 ms, and release. They release without speed, so they make no swipe.                                                                                                                                      |
+| `swipe(element, options)`         | The fingers press at `from`, move to `to` at `velocity`, and release as they move.                                                                                                                                                                                                             |
+| `pinch(element, options)`         | The fingers press around `at`, move apart or closer until their distance is `scale` times the one at the start, stop for 50 ms, and release.                                                                                                                                                   |
+| `rotate(element, options)`        | The fingers press around `at`, turn around it by `rotation` degrees, stop for 50 ms, and release. A positive angle is clockwise.                                                                                                                                                               |
 | `trackpadPinch(element, options)` | The fingers pinch on a trackpad, with the cursor at `at`. As in Chromium, the trackpad sends a `wheel` event with `ctrlKey` at each step, and the scales of the events multiply to `scale`. The gesture resolves 150 ms after the last event, when the [trackpad pinch](#trackpad-pinch) ends. |
-| `move(element, options)`          | The pointers press at `path(0)`, move through `path` in `duration`, and lift at `path(1)`. The other gestures are moves of this kind. Use it for a gesture of your own.                                                                                                                        |
+| `move(element, options)`          | The pointers press at `path(0)`, move through `path` in `duration`, and release at `path(1)`. The other gestures are moves of this kind. Use it for a gesture of your own.                                                                                                                     |
 
-| Option        | Gestures                                      | Default                                      | Meaning                                                                                                                                                     |
-| ------------- | --------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `at`          | tap, hold, pinch, rotate, trackpadPinch       | The center of the element                    | Where the pointer presses, the center of the fingers, or the cursor of a trackpad pinch.                                                                    |
-| `from`        | pan, swipe                                    | The center of the element                    | Where the center of the fingers starts.                                                                                                                     |
-| `path`        | move                                          | Required                                     | A function from the progress of the move, 0 at the press and 1 at the lift, to the points of the pointers. Give the same number of points at each progress. |
-| `stop`        | move                                          | `true`                                       | Whether the pointers stop for 50 ms before they lift, so that they lift without speed. Else they lift as they move.                                         |
-| `to`          | pan, swipe                                    | Required                                     | Where the center of the fingers ends.                                                                                                                       |
-| `scale`       | pinch, trackpadPinch                          | Required                                     | The distance between the fingers at the end, divided by the one at the start. For a trackpad pinch, the `scale` of its `pinchEnd`.                          |
-| `rotation`    | rotate                                        | Required                                     | The angle that the fingers turn, in degrees.                                                                                                                |
-| `duration`    | hold, pan, pinch, rotate, move, trackpadPinch | `600` ms for a hold, `300` ms for the others | The time that the fingers stay pressed, or that they move.                                                                                                  |
-| `velocity`    | swipe                                         | `2` px/ms                                    | The speed of the fingers along the move.                                                                                                                    |
-| `taps`        | tap                                           | `1`                                          | The number of presses.                                                                                                                                      |
-| `pressTime`   | tap                                           | `50` ms                                      | The time that each press lasts.                                                                                                                             |
-| `interval`    | tap                                           | `50` ms                                      | The time from a release to the next press.                                                                                                                  |
-| `fingers`     | hold, pan, swipe, pinch, rotate               | `2` for a pinch and a rotation, else `1`     | The number of fingers.                                                                                                                                      |
-| `radius`      | hold, pan, swipe, pinch, rotate               | `50` px                                      | The distance from each finger to their center, with 2 fingers or more.                                                                                      |
-| `pointerType` | tap, hold, pan, swipe, move                   | `"touch"`                                    | `"touch"`, `"mouse"` or `"pen"`. A mouse or a pen has one pointer, so it takes no `fingers`.                                                                |
+| Option        | Gestures                                      | Default                                      | Meaning                                                                                                                                                        |
+| ------------- | --------------------------------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `at`          | tap, hold, pinch, rotate, trackpadPinch       | The center of the element                    | Where the pointer presses, the center of the fingers, or the cursor of a trackpad pinch.                                                                       |
+| `from`        | pan, swipe                                    | The center of the element                    | Where the center of the fingers starts.                                                                                                                        |
+| `path`        | move                                          | Required                                     | A function from the progress of the move, 0 at the press and 1 at the release, to the points of the pointers. Give the same number of points at each progress. |
+| `stop`        | move                                          | `true`                                       | Whether the pointers stop for 50 ms before their release, so that they release without speed. Else they release as they move.                                  |
+| `to`          | pan, swipe                                    | Required                                     | Where the center of the fingers ends.                                                                                                                          |
+| `scale`       | pinch, trackpadPinch                          | Required                                     | The distance between the fingers at the end, divided by the one at the start. For a trackpad pinch, the `scale` of its `pinchEnd`.                             |
+| `rotation`    | rotate                                        | Required                                     | The angle that the fingers turn, in degrees.                                                                                                                   |
+| `duration`    | hold, pan, pinch, rotate, move, trackpadPinch | `600` ms for a hold, `300` ms for the others | The time that the fingers stay pressed, or that they move.                                                                                                     |
+| `velocity`    | swipe                                         | `2` px/ms                                    | The speed of the fingers along the move.                                                                                                                       |
+| `taps`        | tap                                           | `1`                                          | The number of presses.                                                                                                                                         |
+| `pressTime`   | tap                                           | `50` ms                                      | The time that each press lasts.                                                                                                                                |
+| `interval`    | tap                                           | `50` ms                                      | The time from a release to the next press.                                                                                                                     |
+| `fingers`     | hold, pan, swipe, pinch, rotate               | `2` for a pinch and a rotation, else `1`     | The number of fingers.                                                                                                                                         |
+| `radius`      | hold, pan, swipe, pinch, rotate               | `50` px                                      | The distance from each finger to their center, with 2 fingers or more.                                                                                         |
+| `pointerType` | tap, hold, pan, swipe, move                   | `"touch"`                                    | `"touch"`, `"mouse"` or `"pen"`. A mouse or a pen has one pointer, so it takes no `fingers`.                                                                   |
 
 - The center of an element comes from `getBoundingClientRect()`. happy-dom has no layout, so the center is `{ x: 0, y: 0 }` there. Give `at` or `from`, or mock `getBoundingClientRect()`.
-- The pointers move one step, and a trackpad pinch sends one `wheel` event, about every 16 ms, as on a screen that refreshes at 60 Hz. A rotation also turns 90 degrees or less in each step.
+- The pointers move one step about every 16 ms, as on a screen that refreshes at 60 Hz. A trackpad pinch sends one `wheel` event at the same rate. A rotation also turns 90 degrees or less in each step.
 - With 2 fingers or more, the first finger stands on the right of their center, and the others follow it clockwise, at equal angles. The `pointerId` of the first finger is 1, of the next one 2, and so on. The first finger is the primary one.
-- A gesture starts after its threshold, so the `deltaX` and `deltaY` of a pan, or the `rotation` of a rotation, are smaller than the move of the fingers. See `threshold`.
+- A gesture starts after its threshold. So the `deltaX` and `deltaY` of a pan, or the `rotation` of a rotation, are smaller than the move of the fingers. See `threshold`.
 - The gestures send pointer events only, and a trackpad pinch `wheel` events only: no mouse, touch or click events.
 - A gesture rejects with a `RangeError` if an option is out of its range, as a negative `duration` or a `velocity` of 0.
+
+`gesturx/testing` exports the types of the options of each gesture: `TapOptions`, `HoldOptions`, `PanOptions`, `SwipeOptions`, `PinchOptions`, `RotateOptions`, `TrackpadPinchOptions` and `MoveOptions`. The gestures with fingers share the options `Fingers`, or `Pointers` with `pointerType` too. `setupGestures()` takes `SetupGesturesOptions`, and returns `Gestures`.
 
 ### Timers
 
@@ -741,18 +777,26 @@ sendPointer(container, "pointercancel", { x: 40, y: 0 });
 
 Send the `pointerdown` on the element that the pointer presses. A recognizer reads the other events of that pointer on the document, so send them on any element of the page.
 
+The types of its arguments are `Point`, `PointerEventType` and `SendPointerInit`, and the type of `pointerType` is `PointerType`.
+
 ### sendWheel
 
 `sendWheel(target, point, init?)` dispatches one `wheel` event with the cursor at `point`, in client coordinates, and returns it. Use it for a trackpad pinch of your own, or for a scroll.
 
 ```ts
+import { PinchRecognizer } from "gesturx";
 import { sendWheel } from "gesturx/testing";
 
 const container = document.getElementById("app")!;
 
+new PinchRecognizer({ container }).events$.subscribe(({ type, scale }) => {
+	console.log(type, scale);
+});
+
 // the fingers spread on a trackpad
 const event = sendWheel(container, { x: 50, y: 50 }, { deltaY: -10 });
 
+// true: the PinchRecognizer prevents the zoom of the page
 console.log(event.defaultPrevented);
 
 // a scroll
@@ -765,7 +809,7 @@ sendWheel(container, { x: 50, y: 50 }, { deltaY: 100, ctrlKey: false });
 - `deltaX`, `deltaY` and `deltaZ` are 0, and `deltaMode` is 0: the deltas are in px. A negative `deltaY` spreads the fingers, and a positive one pinches them.
 - The event bubbles, can be canceled, and leaves a shadow root.
 
-happy-dom sets neither the modifier keys nor the coordinates of a `WheelEvent`. `sendWheel` sets them.
+happy-dom sets neither the modifier keys nor the coordinates of a `WheelEvent`. `sendWheel` sets them. The type of `init` is `SendWheelInit`.
 
 ## From Hammer.js
 
@@ -814,12 +858,12 @@ Options, with their defaults:
 | `Pan` `threshold`: `10` px                             | `threshold`: `15` px                                                                                                                                                                                                                    |
 | `Pan` `pointers`: `1`                                  | `fingers`: `1`                                                                                                                                                                                                                          |
 | `Pan` `direction`: all, horizontal in `new Hammer()`   | `direction`: `"all"`. Pass `"horizontal"` as in `new Hammer()`. If the finger moves vertically first, Hammer.js still starts a horizontal pan once it moves `threshold` on the x axis. gesturx ignores that press, as [Pan](#pan) says. |
-| `Swipe` `velocity`: `0.3` px/ms                        | `minVelocity`: `0.9` px/ms. Hammer.js reads the average speed since the press. gesturx reads the speed when the finger lifts.                                                                                                           |
+| `Swipe` `velocity`: `0.3` px/ms                        | `minVelocity`: `0.9` px/ms. Hammer.js reads the average speed since the press. gesturx reads the speed at the release of the finger.                                                                                                    |
 | `Swipe` `threshold`: `10` px                           | No match. A swipe needs speed, not distance.                                                                                                                                                                                            |
-| `Swipe` `direction`: all, horizontal in `new Hammer()` | `direction`: `"all"`. Pass `"horizontal"` as in `new Hammer()`. Hammer.js reads the direction of the move since the press. gesturx reads the direction of the speed when the finger lifts.                                              |
+| `Swipe` `direction`: all, horizontal in `new Hammer()` | `direction`: `"all"`. Pass `"horizontal"` as in `new Hammer()`. Hammer.js reads the direction of the move since the press. gesturx reads the direction of the speed at the release of the finger.                                       |
 | `Swipe` `pointers`: `1`                                | No match. A swipe accepts any number of fingers.                                                                                                                                                                                        |
 | `Pinch` `threshold`: `0`                               | `threshold`: `0` px. It is the distance that a finger moves, not a scale.                                                                                                                                                               |
-| `Pinch` `pointers`: `2`                                | No match. A pinch accepts two fingers or more, and the [pinch of a trackpad](#trackpad-pinch).                                                                                                                                          |
+| `Pinch` `pointers`: `2`                                | No match. A pinch accepts two fingers or more, and a [trackpad pinch](#trackpad-pinch).                                                                                                                                                 |
 | `Rotate` `threshold`: `0` degrees                      | `threshold`: `15` px. It is the distance that a finger moves, not an angle.                                                                                                                                                             |
 | `Rotate` `pointers`: `2`                               | `fingers`: `2`                                                                                                                                                                                                                          |
 | `event`, on every recognizer                           | Not needed. Each recognizer has its own `events$`.                                                                                                                                                                                      |
@@ -841,7 +885,7 @@ Event fields:
 | `rotation`                                                       | `rotation`, from the start event.                                                                                                                   |
 | `tapCount`                                                       | `taps`                                                                                                                                              |
 | `srcEvent`                                                       | `event`                                                                                                                                             |
-| `pointers`                                                       | `pointers`, without the fingers that lifted                                                                                                         |
+| `pointers`                                                       | `pointers`, without the fingers that released                                                                                                       |
 | `pointerType`, `target`, `preventDefault`                        | `event.pointerType`, `event.target`, `event.preventDefault()`. The `event` of a pinch can be a `WheelEvent`: see [Trackpad pinch](#trackpad-pinch). |
 | `isFinal`                                                        | An end event, as `panEnd`                                                                                                                           |
 | `angle`                                                          | `angle`, on a `swipe`: the direction of its speed. On other events, compute it from `deltaX` and `deltaY`.                                          |
@@ -902,21 +946,104 @@ export class CarouselComponent {
 - To set options from the template, add an input, and pass it to `update()` in an `effect()`.
 - When you subscribe to `events$` in your code, stop the subscription with `takeUntilDestroyed()`.
 
+## React
+
+A hook creates a recognizer for each instance of a component, and sets its container in an effect:
+
+```ts
+import { useEffect, useEffectEvent, useState } from "react";
+import {
+	type PanEvent,
+	PanRecognizer,
+	type PanRecognizerOptions,
+} from "gesturx";
+
+export function usePan(
+	element: HTMLElement | null,
+	onPan: (event: PanEvent) => void,
+	{ threshold, delay, fingers, direction }: PanRecognizerOptions = {},
+) {
+	const [pan] = useState(() => new PanRecognizer());
+	const onEvent = useEffectEvent(onPan);
+
+	useEffect(() => {
+		pan.update({ options: { threshold, delay, fingers, direction } });
+	}, [pan, threshold, delay, fingers, direction]);
+
+	useEffect(() => {
+		if (!element) {
+			return;
+		}
+
+		pan.update({ container: element });
+
+		const subscription = pan.events$.subscribe((event) => onEvent(event));
+
+		return () => {
+			subscription.unsubscribe();
+			pan.update({ container: null });
+		};
+	}, [pan, element]);
+}
+```
+
+- A component keeps its element in state, as `const [element, setElement] = useState<HTMLDivElement | null>(null)`. It renders `<div ref={setElement}>`, and calls `usePan(element, onPan)`. Give the element `touch-action: none`, as [Quick start](#quick-start) says.
+- `useState` keeps one recognizer for each instance of the component, across renders.
+- The second effect runs again when the element mounts, changes or unmounts. Recognition starts with the subscription, and stops when the cleanup unsubscribes.
+- In development, `StrictMode` runs each effect two times. The first cleanup stops the recognition, so the component gets each event one time.
+- `useEffectEvent` calls the latest `onPan`, so a new function at each render doesn't restart the recognition. It needs React 19.2 or later. In an older React, keep `onPan` in a ref.
+- An option that you remove keeps its last value, as [Updating a recognizer](#updating-a-recognizer) says. To go back to a default, pass its value.
+
+## Browser support
+
+gesturx needs Pointer Events. Its build targets Chrome 87, Edge 88, Firefox 78 and Safari 14.
+
+The browser tests of the repository run in Chromium, Firefox and WebKit through Playwright, with real input. The table shows the input that they send in each engine:
+
+| Input                                      | Chromium | Firefox  | WebKit   |
+| ------------------------------------------ | -------- | -------- | -------- |
+| Mouse: left, middle and right buttons      | Tested   | Tested   | Tested   |
+| A press while another button stays pressed | Tested   | Tested   | Tested   |
+| A mouse drag over an iframe                | Tested   | Tested   | Tested   |
+| A `wheel` event with `ctrlKey`             | Tested   | Tested   | Tested   |
+| Touch, with one or more fingers            | Tested   | Not sent | Not sent |
+| Trackpad pinch                             | Tested   | Not sent | Not sent |
+
+Playwright sends touch and trackpad input in Chromium only. No test runs on a phone or a tablet, as with iOS Safari or Android Chrome. If a gesture fails there, open an issue with the browser, its version and the device.
+
+A pen sends the same pointer events as a mouse, with `pointerType: "pen"`. See [Pointer types and buttons](#pointer-types-and-buttons) for its buttons.
+
+### Page contexts
+
+- **iframe:** a container in an iframe works, also with gesturx loaded in the parent page. A container that you move to another document after you set it works too, as to an iframe or a Document Picture-in-Picture window.
+- **Shadow DOM:** a container in an open or a closed shadow root works. For an iframe in a shadow root, see [Iframes](#iframes).
+- **Events that the page dispatches:** a `PointerEvent` with an empty `pointerType`, as `new PointerEvent("pointerdown")` gives, starts a gesture if `pointerTypes` is unset. Give it the button fields of a browser, as [Missed release](#missed-release) says.
+
+### Differences between engines
+
+- Only Chromium, Firefox and Safari 15 or later on macOS send a trackpad pinch as `wheel` events. See [Trackpad pinch](#trackpad-pinch).
+- The context menu opens at the press of the right button on macOS and Linux, and at its release on Windows. See [contextmenu](#contextmenu).
+- WebKit sends no `pointercancel` when it starts the native drag of an element. See [pointercancel](#pointercancel).
+- Chromium holds back the timers of the page after a touch press. See [Start of a gesture](#start-of-a-gesture).
+- Chromium and WebKit can send one `pointermove` for several moves when the main thread is busy. A gesture follows the position of each event, and doesn't read `getCoalescedEvents()`.
+
 ## Notes
 
 ### Start of a gesture
 
 With a `delay` of 0, a gesture starts in the pointer event that passes its threshold. So a hold starts in the event of its press.
 
-With a `delay`, a timer starts the gesture. A browser can hold back the timers of a page: Chromium does it after a touch press, until the first move or for about 100 ms. So a pointer event that comes `delay` or more after the threshold also starts the gesture, before that event. A release after `delay` then gives the start event, then the end event. In Chromium, a touch press that doesn't move can still start late, at about 100 ms, if `delay` is shorter than that.
+With a `delay`, a timer starts the gesture. A browser can hold back the timers of a page. Chromium does it after a touch press, until the first move or for about 100 ms. So a pointer event that comes `delay` or more after the threshold also starts the gesture, before that event. A release after `delay` then gives the start event, then the end event. In Chromium, a touch press that doesn't move can still start late, at about 100 ms, if `delay` is shorter than that.
 
 ### pointercancel
 
-The browser sends `pointercancel` when it takes over a pointer, for example to start the native drag of an image. The coordinates of that event can be hundreds of pixels away from the fingers. When a gesture ends with a `pointercancel`, its end event references it, but `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. `center` does use its coordinates.
+The browser sends `pointercancel` when it takes over a pointer, for example to start the native drag of an image. To keep a gesture on such an element, prevent `dragstart`, as [Quick start](#quick-start) says. WebKit sends no `pointercancel` when it starts a native drag. The gesture then ends at the next move, as at a [missed release](#missed-release).
+
+The coordinates of that event can be hundreds of pixels away from the fingers. When a gesture ends with a `pointercancel`, its end event references it. But `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. `center` does use its coordinates.
 
 ### contextmenu
 
-A `contextmenu` event ends the gesture of its pointer, as a `pointerup` does, but a tap fails. A right click opens the context menu, and so can a long press on a touch screen. On macOS and Linux, the context menu opens at the press of the right button, so it ends a gesture of the `"secondary"` button at once.
+A `contextmenu` event ends the gesture of its pointer, as a `pointerup` does, but a tap fails. A right click opens the context menu, and so can a long press on a touch screen. On macOS and Linux, the context menu opens at the press of the right button. So it ends a gesture of the `"secondary"` button at once.
 
 To keep the gesture, prevent the default of `contextmenu` before it reaches the document, for example in the container. No menu opens then, and the gesture goes on until its release. A listener on `window` runs too late. An element that stops the propagation of `contextmenu` keeps the gesture running too.
 
@@ -931,18 +1058,18 @@ While another button stays pressed, the browser sends a `pointermove`, not a `po
 
 ### Missed release
 
-If the page doesn't receive the `pointerup` of a mouse or a pen, the next move of that pointer without the button of its press ends its gesture, and a tap fails. The end event references that `pointermove`. As for a `pointercancel`, `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. A new `pointerdown` of that pointer ends the gesture as a `pointercancel` does, then starts a new one.
+The page can miss the `pointerup` of a mouse or a pen. Then the next move of that pointer without the button of its press ends its gesture, and a tap fails. The end event references that `pointermove`. As for a `pointercancel`, `deltaX` and `deltaY` stay as they were in the previous event, and `velocityX` and `velocityY` are 0. A new `pointerdown` of that pointer ends the gesture as a `pointercancel` does, then starts a new one.
 
 So each move of a pressed mouse or pen must have the button of its press in its `buttons`, as in a browser. The events of [`gesturx/testing`](#testing-your-gestures) have the primary button. For another button, give `button` and `buttons` to `sendPointer`.
 
 ### Iframes
 
-The browser sends the events of a mouse or a pen over an iframe to the document of the iframe, not to the document of the container. So when the pointer of a gesture goes onto an `iframe`, `frame`, `object` or `embed` element, the recognizer captures the pointer to its container with `setPointerCapture()`. The gesture then gets the moves over the iframe, and ends at a release over the iframe.
+The browser sends the events of a mouse or a pen over an iframe to the document of the iframe. The document of the container doesn't get them. The pointer of a gesture can go onto an `iframe`, `frame`, `object` or `embed` element. Then the recognizer captures the pointer to its container with `setPointerCapture()`. The gesture then gets the moves over the iframe, and ends at a release over the iframe.
 
 - The move that goes onto the iframe goes to the iframe. The gesture gets the next moves.
 - From the capture to the release, the events of the pointer target the container, and the elements under the pointer get none. The `click` after the release targets the container too.
 - A gesture that doesn't reach an iframe captures nothing. A touch pointer needs no capture: the browser sends its events to the element of its press.
-- If the iframe is in a shadow root, the recognizer doesn't see that the pointer goes onto it, and the gesture gets no events over it. Its release there is a [missed release](#missed-release).
+- If the iframe is in a shadow root, the recognizer doesn't see that the pointer goes onto it. The gesture then gets no events over it. Its release there is a [missed release](#missed-release).
 
 ## License
 

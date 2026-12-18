@@ -28,6 +28,12 @@ export type { RotateEvent, RotateRecognizerOptions };
 
 type RotatingEvent = RecognizerPanEvent & { stepRotation: number };
 
+/**
+ * Recognizes two or more fingers that turn around their center. It emits
+ * `rotateStart`, `rotateMove` and `rotateEnd`.
+ *
+ * @see https://github.com/mbret/gesturx#rotate
+ */
 export class RotateRecognizer extends Recognizer<
 	RotateRecognizerOptions,
 	RotateEvent

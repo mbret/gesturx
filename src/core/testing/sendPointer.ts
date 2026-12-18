@@ -3,7 +3,12 @@ import type { PointerType } from "../utils/events.ts";
 export type { PointerType };
 
 /** A point in client coordinates, in px. */
-export type Point = { x: number; y: number };
+export type Point = {
+	/** The distance from the left of the viewport, in px. */
+	x: number;
+	/** The distance from the top of the viewport, in px. */
+	y: number;
+};
 
 /** The events that `sendPointer` dispatches. */
 export type PointerEventType =
@@ -18,7 +23,14 @@ export type PointerEventType =
 export type SendPointerInit = Omit<
 	PointerEventInit,
 	"clientX" | "clientY" | "pointerType"
-> & { pointerType?: PointerType };
+> & {
+	/**
+	 * The type of the pointer.
+	 *
+	 * @default "touch"
+	 */
+	pointerType?: PointerType;
+};
 
 /**
  * The button that each event presses or releases, as a browser sets

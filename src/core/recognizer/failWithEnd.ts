@@ -3,7 +3,7 @@ import type { RecognizerEvent } from "./RecognizerEvent.ts";
 
 /**
  * The end event of a gesture that a `failWith` source stops: its latest
- * event, at the current time. Nothing moved or lifted since that event, so
+ * event, at the current time. Nothing moved or released since that event, so
  * the deltas, `rotation`, `distance`, `center` and `pointers` stay, and it gives no
  * speed.
  */

@@ -30,8 +30,8 @@ export const scanPanEventToPinchEvent = (
 			const type = pinchTypes[curr.type];
 
 			/**
-			 * It ends where it got to: lifting a finger leaves too few to measure
-			 * the distance.
+			 * It ends where it got to: the release of a finger leaves too few to
+			 * measure the distance.
 			 */
 			if (acc && curr.type === "end") {
 				return {
@@ -53,8 +53,8 @@ export const scanPanEventToPinchEvent = (
 			 * The reference is reset every time we change fingers, as the average
 			 * distance between 3 fingers can't be compared with the one between 2:
 			 * the `scale` and `deltaDistance` reached carry over. Otherwise it is the one
-			 * of the previous event, from the pinch start.
-			 * @important in case of 1 finger, distance will be 0
+			 * of the previous event, from the pinch start. With 1 finger, the
+			 * distance is 0.
 			 */
 			const reference: Reference =
 				!hasChangedFingers && acc
@@ -65,9 +65,6 @@ export const scanPanEventToPinchEvent = (
 							deltaDistance: acc?.deltaDistance ?? 0,
 						};
 
-			/**
-			 * @important When finger is 1, distance is 0
-			 */
 			const scale =
 				reference.distance === 0
 					? reference.scale
@@ -80,10 +77,7 @@ export const scanPanEventToPinchEvent = (
 				? 0
 				: curr.distance - previousDistance;
 
-			/**
-			 * @important When finger is 1, distance is 0
-			 * Same when fingers change
-			 */
+			// 1 with 1 finger, whose distance is 0, and when the fingers change
 			const stepScale =
 				hasChangedFingers || previousDistance === 0
 					? 1

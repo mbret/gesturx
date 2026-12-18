@@ -1,9 +1,12 @@
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 
+/** An event of `HoldRecognizer`. */
 export interface HoldEvent extends RecognizerEvent {
+	/** `holdStart` when the hold starts, and `holdEnd` when it ends. */
 	type: "holdStart" | "holdEnd";
 }
 
+/** The options of `HoldRecognizer`. */
 export interface HoldRecognizerOptions {
 	/**
 	 * The distance that a finger moves before the hold starts, in px.

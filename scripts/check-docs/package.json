@@ -1,0 +1,9 @@
+{
+	"name": "gesturx-check-docs",
+	"private": true,
+	"description": "The TypeScript 6 compiler API for check-docs.mjs. It has its own install, because the tsc of its dependency @typescript/old would replace the TypeScript 7 tsc of the repo.",
+	"type": "module",
+	"dependencies": {
+		"@typescript/typescript6": "6.0.2"
+	}
+}
