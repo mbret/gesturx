@@ -9,7 +9,6 @@ import {
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
-import { Recognizable } from "../recognizable/Recognizable.ts";
 import { RotateRecognizer } from "../rotate/RotateRecognizer.ts";
 import { SwipeRecognizer } from "../swipe/SwipeRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
@@ -320,20 +319,6 @@ describe("update()", () => {
 			const events = await eventsFor(recognizer.events$, async () => {
 				start();
 				recognizer.update({ failWith: undefined });
-				await drag([20, 40]);
-			});
-
-			expect(events).toEqual([]);
-		});
-
-		it("keeps each recognizer's when a Recognizable passes undefined", async () => {
-			const { other, start } = running();
-			const pan = new PanRecognizer({ failWith: [other] });
-			const recognizable = new Recognizable({ recognizers: [pan], container });
-
-			const events = await eventsFor(recognizable.events$, async () => {
-				start();
-				recognizable.update({ container, failWith: undefined });
 				await drag([20, 40]);
 			});
 

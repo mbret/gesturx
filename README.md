@@ -125,11 +125,20 @@ recognizable.state$.subscribe(({ fingers }) => {
 subscription.unsubscribe();
 ```
 
+Its constructor takes `recognizers` and these keys of the config of a recognizer, which it sets on all its recognizers:
+
+| Key                  | Meaning                                                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `container`          | The element to listen on. `null` detaches the recognizers.                                                           |
+| `pointerTypes`       | The pointer types whose press starts a gesture. See [Pointer types and buttons](#pointer-types-and-buttons).         |
+| `buttons`            | The mouse and pen buttons whose press starts a gesture. See [Pointer types and buttons](#pointer-types-and-buttons). |
+| `afterEventReceived` | A function that changes each pointer event before the recognizers read it, as in [Recognizers](#recognizers).        |
+
 - `events$` emits `{ event, recognizer }` for the events of all its recognizers.
 - `state$` emits `{ fingers }`: the most fingers that one of its recognizers recognizes at that moment. It is not the number of fingers on the screen: a pan counts its fingers from its start event only, and a tap counts none.
 - `recognizers` is the array of its recognizers.
-- `update({ container })` sets the container of all its recognizers, and `update({ container: null })` detaches them. Set the options of each recognizer on the recognizer itself.
-- `pointerTypes` and `buttons`, in its constructor or in `update()`, apply to all its recognizers. See [Pointer types and buttons](#pointer-types-and-buttons).
+- `update(config)` takes the same keys, and sets them on all its recognizers. A key passed as `undefined` keeps its value on each recognizer. `update({ container: null })` detaches them.
+- Set `options` and `failWith` on each recognizer. A `Recognizable` takes neither: each recognizer has options of its own, and a recognizer in its own `failWith` blocks itself.
 - Give each recognizer to one `Recognizable` only, because each `Recognizable` writes its config to its recognizers.
 - Overlapping elements with their own recognizers can recognize the same gesture.
 
@@ -430,9 +439,10 @@ The package exports these types:
 - The events: `TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent`, and their base `RecognizerEvent`. The type parameter of `RecognizerEvent` is the type of `event`.
 - The options: `TapRecognizerOptions`, `PanRecognizerOptions`, `PinchRecognizerOptions`, `RotateRecognizerOptions`, `SwipeRecognizerOptions`, `HoldRecognizerOptions`, and `Direction` for the `direction` of a pan or a swipe.
 - The config of every recognizer: `RecognizerConfig`, and `FailWith` for a source of `failWith`.
+- For a `Recognizable`: `RecognizableConfig` for its config, `RecognizableEvent` for the values of its `events$`, and `RecognizerLike` for what it accepts as a recognizer.
 - The values of `pointerTypes` and `buttons`: `PointerType` and `PointerButton`.
 - The values of `state$`: `RecognizerState` for a recognizer, and `RecognizableState` for a `Recognizable`.
-- For a custom recognizer: `RecognizerPanEvent` and `PointerRecord`. See [Custom gestures](#custom-gestures).
+- For a custom recognizer: `GestureSettings`, `RecognizerPanEvent` and `PointerRecord`. See [Custom gestures](#custom-gestures).
 
 ## offset
 
@@ -556,8 +566,8 @@ pan.events$.subscribe(({ deltaX, deltaY }) => {
 
 `failWith` blocks a recognizer while other recognizers run:
 
-- It doesn't start a gesture while one of them runs. That gesture is dropped, not delayed.
-- If one of them starts during its gesture, the gesture stops. A pan, a pinch, a rotation or a hold emits its end event, before the start event of the recognizer that stopped it. That end event has the `pointers`, `center`, `deltaX`, `deltaY`, `rotation` and `distance` of the fingers at that time, also for a hold that moved. Its `deltaTime` is the time since the start event. The fingers didn't release, so `velocityX` and `velocityY` are 0. A tap or a swipe emits nothing.
+- It doesn't start a gesture while one of them runs. That gesture is dropped, not delayed. Its fingers start no gesture until fewer fingers than it needs stay pressed, even if the source stops first.
+- If one of them starts during its gesture, the gesture stops. A pan, a pinch, a rotation, a hold or a [custom gesture](#custom-gestures) emits its end event. It comes before the start event of the recognizer that stopped it. If the source starts in a handler of an event of the gesture, the end event comes after that event, for every subscriber. That end event has the `pointers`, `center`, `deltaX`, `deltaY`, `rotation` and `distance` of the fingers at that time, also for a hold that moved. Its `deltaTime` is the time since the start event. The fingers didn't release, so `velocityX` and `velocityY` are 0. A tap or a swipe emits nothing.
 
 `failWith` accepts a recognizer, or any object with a `running$` observable. `running$` emits whether the source runs: its current value when subscribed, then each change. A `BehaviorSubject` does that:
 
@@ -618,55 +628,80 @@ pan.update({ options: { threshold: 30 } });
 
 ## Custom gestures
 
-To make a gesture of your own, extend `Recognizer`. The second argument of `super()` sets `fingers`, `threshold`, `delay` and `direction` for the gesture that the base class follows, as the options of a pan do. The base class gives you protected members:
+To make a gesture of your own, extend `Recognizer`. The base class follows a gesture of the fingers, as the one of a pan. Override `gestureSettings(options)` to set it from your options. It returns a `GestureSettings`: `fingers`, `threshold`, `delay` and `direction`, as for a pan. The base class calls it with the current options at each pointer event while no gesture runs. A gesture keeps the settings that it had when its fingers pressed, so `update({ options })` applies from the next gesture. The options that it gets have no option set to `undefined` or `NaN`. Without an override, the gesture has one finger and starts at the press.
 
-- `panStart$`, `panMove$` and `panEnd$`: that gesture, as `RecognizerEvent`s. `pan$` has all of them, with a `type` of `start`, `move` or `end`.
-- `pointerEvent$`: each press in the container that `pointerTypes` and `buttons` accept, then the events of its pointer until the release of its button, also outside the container.
-- `pointerOff$`: the releases in `pointerEvent$`. A release is a `pointerup`, a `pointercancel`, a `contextmenu` whose default the page doesn't prevent, or a mouse or pen `pointermove` without the button of the press.
+The base class gives you protected members:
+
+- `pan$`: that gesture, as `RecognizerEvent`s with a `type` of `start`, `move` or `end`. `panStart$`, `panMove$` and `panEnd$` have the events of one type each, without `type`. They apply `failWith` as [failWith](#failwith) says. A gesture doesn't start while a source runs, and a source that starts during a gesture ends it with an `end` event.
+- `pointerEvent$`: the events of each pointer that `pointerTypes` and `buttons` accept. It starts at a press in the container, and ends at the release of its button, also outside the container. It ignores `failWith`.
+- `pointerOff$`: the releases in `pointerEvent$`. A release is a `pointerup` or a `pointercancel`. It is also a `contextmenu` whose default the page doesn't prevent, or a mouse or pen `pointermove` without the button of the press.
 - `pointerDown$`: the presses in `pointerEvent$`. A press is a `pointerdown`, or a mouse or pen `pointermove` that presses a button while another button stays pressed.
 - `pointerMove$`, `pointerUp$` and `pointerCancel$`: the events of `pointerEvent$` with that type. `pointerMove$` leaves out the presses and the releases.
-- `pointerRecord$`: the events of `pointerEvent$`, each in a `PointerRecord` with its `kind`: `"press"` for a press, `"release"` for a release, and `"move"` for the other events. `missedRelease` is `true` for the first move after a `pointerup` that the page didn't receive, as [Missed release](#missed-release) says. The kind comes from the button of the press of this recognizer. So two recognizers can see one event as different kinds.
-- `failWithActive$`: `true` while one of the `failWith` sources runs. The streams above ignore `failWith`, so drop your events while it is `true`.
-- `reportFingers(isEnd)`: an operator for your `events$` that reports in `running$` that a gesture runs, and in `state$` the fingers of its events, until an event for which `isEnd` returns `true`. It shares the events. Without it, `state$` stays 0 and `running$` stays `false`.
+- `pointerRecord$`: the events of `pointerEvent$`, each in a `PointerRecord` with its `kind`. The kind is `"press"` for a press, `"release"` for a release, and `"move"` for the other events. `missedRelease` is `true` for the first move after a `pointerup` that the page didn't receive, as [Missed release](#missed-release) says. The kind comes from the button of the press of this recognizer. So two recognizers can see one event as different kinds.
+- `failWithActive$`: `true` while one of the `failWith` sources runs. For a gesture built on `pointerEvent$`, as a tap, drop your events while it is `true`. `pan$` applies `failWith` already.
+- `configSubject`: a `BehaviorSubject` of the config. Read an option that the gesture settings don't hold with `this.configSubject.getValue().options`, as `SwipeRecognizer` reads `minVelocity` at each start of its gesture. Change the config with `update()` only.
+- `container$`: the container each time it changes, and `null` while the recognizer is detached. `pan$` ends its gesture before it emits. Switch on it to reset the state of your gesture.
+- `reportFingers(isEnd)`: an operator for your `events$`. It reports in `running$` that a gesture runs, and in `state$` the fingers of its events. It stops at the event for which `isEnd` returns `true`. It shares the events. Without it, `state$` stays 0 and `running$` stays `false`, so the recognizer blocks no other recognizer.
 
 The events of `pan$`, and the events that `reportFingers` shares, hold back an `update()` from their handlers, as [Updating a recognizer](#updating-a-recognizer) says. An `update()` from a handler of other events, as from `pointerEvent$` alone, applies at once.
 
 ```ts
-import { filter, map, type Observable, withLatestFrom } from "rxjs";
+import { map, type Observable } from "rxjs";
 import {
+	type GestureSettings,
 	Recognizer,
 	type RecognizerConfig,
 	type RecognizerEvent,
 } from "gesturx";
 
 interface TwoFingerDragEvent extends RecognizerEvent {
-	type: "twoFingerDrag";
+	type: "twoFingerDragStart" | "twoFingerDragMove" | "twoFingerDragEnd";
 }
 
-class TwoFingerDragRecognizer extends Recognizer<object, TwoFingerDragEvent> {
+interface TwoFingerDragOptions {
+	/** The distance in px that a finger moves before the drag starts. */
+	threshold?: number;
+}
+
+const types = {
+	start: "twoFingerDragStart",
+	move: "twoFingerDragMove",
+	end: "twoFingerDragEnd",
+} as const;
+
+class TwoFingerDragRecognizer extends Recognizer<
+	TwoFingerDragOptions,
+	TwoFingerDragEvent
+> {
 	public events$: Observable<TwoFingerDragEvent>;
 
-	constructor(config?: RecognizerConfig<object>) {
-		super(config, { fingers: 2, threshold: 10 });
+	constructor(config?: RecognizerConfig<TwoFingerDragOptions>) {
+		super(config);
 
-		this.events$ = this.panMove$.pipe(
-			withLatestFrom(this.failWithActive$),
-			filter(([, failWithActive]) => !failWithActive),
-			map(([event]) => ({ ...event, type: "twoFingerDrag" as const })),
+		this.events$ = this.pan$.pipe(
+			map(({ type, ...event }) => ({ ...event, type: types[type] })),
+			this.reportFingers(({ type }) => type === "twoFingerDragEnd"),
 		);
+	}
+
+	protected override gestureSettings({
+		threshold = 10,
+	}: TwoFingerDragOptions = {}): GestureSettings {
+		return { fingers: 2, threshold };
 	}
 }
 
 const drag = new TwoFingerDragRecognizer({
 	container: document.getElementById("app")!,
+	options: { threshold: 20 },
 });
 
-drag.events$.subscribe(({ deltaX, deltaY }) => {
-	console.log(deltaX, deltaY);
+drag.events$.subscribe(({ type, deltaX, deltaY }) => {
+	console.log(type, deltaX, deltaY);
 });
 ```
 
-A `Recognizable` accepts a custom recognizer like the others. For a complete example, read [`SwipeRecognizer`](https://github.com/mbret/gesturx/blob/main/src/core/swipe/SwipeRecognizer.ts).
+A `Recognizable` accepts a custom recognizer like the others. For a complete example, read [`SwipeRecognizer`](https://github.com/mbret/gesturx/blob/5d4905b79797c53de637f164950bbb66fa17a8e0/src/core/swipe/SwipeRecognizer.ts).
 
 ## Testing your gestures
 

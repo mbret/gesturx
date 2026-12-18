@@ -1,28 +1,26 @@
 import {
-	concat,
-	defer,
 	distinctUntilChanged,
 	EMPTY,
 	exhaustAll,
 	exhaustMap,
 	filter,
-	first,
 	fromEvent,
 	map,
 	merge,
 	type Observable,
-	of,
 	share,
 	skip,
 	startWith,
 	switchMap,
-	takeUntil,
 	takeWhile,
 	tap,
-	withLatestFrom,
 } from "rxjs";
-import { failWithEnd } from "../recognizer/failWithEnd.ts";
-import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
+import { applyFailWith } from "../recognizer/applyFailWith.ts";
+import {
+	type GestureSettings,
+	Recognizer,
+	type RecognizerConfig,
+} from "../recognizer/Recognizer.ts";
 import { scanToRecognizerEvent } from "../recognizer/scanToRecognizerEvent.ts";
 import { followWheel } from "./followWheel.ts";
 import type {
@@ -50,59 +48,22 @@ export class PinchRecognizer extends Recognizer<
 	public events$: Observable<PinchEvent>;
 
 	constructor(config?: RecognizerConfig<PinchRecognizerOptions>) {
-		super(config, {
-			threshold: config?.options?.threshold,
-			fingers: 2,
-		});
+		super(config);
 
-		/**
-		 * The starts of the gestures of `gesture$` while no `failWith` source
-		 * runs. A gesture that starts while one runs is dropped.
-		 */
-		const startsOf = <T extends { type: string }>(gesture$: Observable<T>) =>
+		/** Each gesture of `gesture$`, from its start event to its end event. */
+		const gesturesOf = <T extends { type: string }>(gesture$: Observable<T>) =>
 			gesture$.pipe(
 				filter((event) => event.type === "start"),
-				withLatestFrom(this.failWithActive$),
-				filter(([, failWithActive]) => !failWithActive),
-				map(([event]) => event),
+				map((start) =>
+					gesture$.pipe(
+						startWith(start),
+						takeWhile((event) => event.type !== "end", true),
+					),
+				),
 			);
 
-		/**
-		 * The events of `pinch$` until a `failWith` source starts to run. It
-		 * then ends where it got to, on its latest event.
-		 */
-		const untilFailWith = (pinch$: Observable<PinchEvent>) =>
-			defer(() => {
-				let latest: PinchEvent | undefined;
-
-				return concat(
-					pinch$.pipe(
-						takeUntil(this.failWithActive$.pipe(filter(Boolean), first())),
-						tap((event) => {
-							latest = event;
-						}),
-					),
-					defer(() =>
-						latest && latest.type !== "pinchEnd"
-							? of({
-									...failWithEnd(latest),
-									type: "pinchEnd" as const,
-									stepDistance: 0,
-									stepScale: 1,
-								})
-							: EMPTY,
-					),
-				);
-			});
-
-		const fingerPinches$ = startsOf(this.pan$).pipe(
-			map((start) =>
-				this.pan$.pipe(
-					startWith(start),
-					takeWhile((event) => event.type !== "end", true),
-					scanPanEventToPinchEvent,
-				),
-			),
+		const fingerPinches$ = gesturesOf(this.pan$).pipe(
+			map((gesture$) => gesture$.pipe(scanPanEventToPinchEvent)),
 		);
 
 		/** The element whose wheel events pinch: the container, or none if the `wheel` option is off. */
@@ -133,30 +94,27 @@ export class PinchRecognizer extends Recognizer<
 			exhaustMap((firstEvent) =>
 				followWheel(firstEvent, wheel$, wheelTarget$.pipe(skip(1))).pipe(
 					scanToRecognizerEvent,
+					// pan$ applies failWith to the fingers, and keeps failWithActive$ subscribed
+					applyFailWith(this.failWithActive$),
 				),
 			),
 			share(),
 		);
 
-		const wheelPinches$ = startsOf(wheelGesture$).pipe(
-			map((start) =>
-				wheelGesture$.pipe(
-					startWith(start),
-					takeWhile((event) => event.type !== "end", true),
-					scanWheelEventToPinchEvent,
-				),
-			),
+		const wheelPinches$ = gesturesOf(wheelGesture$).pipe(
+			map((gesture$) => gesture$.pipe(scanWheelEventToPinchEvent)),
 		);
 
 		this.events$ = merge(fingerPinches$, wheelPinches$).pipe(
-			map(untilFailWith),
 			// one pinch at a time: the fingers and a wheel don't pinch together
 			exhaustAll(),
 			this.reportFingers((event) => event.type === "pinchEnd"),
 		);
 	}
 
-	public update(options: RecognizerConfig<PinchRecognizerOptions>) {
-		super.update(options, { threshold: options.options?.threshold });
+	protected override gestureSettings({
+		threshold,
+	}: PinchRecognizerOptions = {}): GestureSettings {
+		return { fingers: 2, threshold };
 	}
 }
