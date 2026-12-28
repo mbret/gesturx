@@ -7,9 +7,9 @@ import {
 	tap,
 	timer,
 } from "rxjs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
-import { type Point, sendPointer } from "../testing/index.ts";
+import { type Point, sendPointer, setupGestures } from "../testing/index.ts";
 import {
 	type SwipeEvent,
 	SwipeRecognizer,
@@ -315,13 +315,15 @@ describe("SwipeRecognizer with the speed at the release", () => {
 
 	it("gives the direction of the speed of two fingers", async () => {
 		const container = createContainer();
-		const recognizer = new SwipeRecognizer({ container });
+		const recognizer = new SwipeRecognizer({
+			container,
+			options: { fingers: 2 },
+		});
 
 		const swipes = await eventsFor(recognizer.events$, async () => {
 			vi.useFakeTimers({ toFake: ["Date"] });
 
 			try {
-				// the swipe starts with the first finger
 				sendPointer(
 					container,
 					"pointerdown",
@@ -351,7 +353,7 @@ describe("SwipeRecognizer with the speed at the release", () => {
 					);
 				}
 
-				// the release comes from the second finger, 100 px under the first
+				// the second finger, 50 px under their center, stays pressed at the swipe
 				sendPointer(
 					container,
 					"pointerup",
@@ -507,5 +509,146 @@ describe("SwipeRecognizer with a direction", () => {
 		expect(
 			swipesFor({ direction: "horizontal", minVelocity: 0 }, { x: 0, y: 0 }),
 		).toEqual([]);
+	});
+});
+
+describe("SwipeRecognizer with the fingers option", () => {
+	const gestures = setupGestures({
+		advanceTimers: vi.advanceTimersByTimeAsync,
+	});
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	/** A recognizer on a new container, and the swipes that it gives. */
+	const setup = (options?: SwipeRecognizerOptions) => {
+		const container = createContainer();
+		const swipes: SwipeEvent[] = [];
+
+		new SwipeRecognizer({ container, options }).events$.subscribe((event) =>
+			swipes.push(event),
+		);
+
+		return { container, swipes };
+	};
+
+	it.each([
+		[undefined, 1, 1],
+		[undefined, 2, 0],
+		[undefined, 3, 0],
+		[2, 1, 0],
+		[2, 2, 1],
+		[2, 3, 0],
+		[3, 3, 1],
+		// a value lower than 1 counts as 1
+		[0, 1, 1],
+	])(
+		"with fingers %s, a swipe of %i fingers gives %i swipe",
+		async (fingers, pressed, count) => {
+			const { container, swipes } = setup({ fingers });
+
+			await gestures.swipe(container, {
+				fingers: pressed,
+				from: { x: 0, y: 0 },
+				to: { x: 300, y: 0 },
+			});
+
+			expect(swipes).toHaveLength(count);
+		},
+	);
+
+	/** Presses two fingers at x 0, and moves them to x 160 at 2.5 px/ms. */
+	const flickTwoFingers = async (container: HTMLElement) => {
+		for (const pointerId of [1, 2]) {
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId });
+		}
+
+		for (const x of [40, 80, 120, 160]) {
+			await vi.advanceTimersByTimeAsync(16);
+
+			for (const pointerId of [1, 2]) {
+				sendPointer(container, "pointermove", { x, y: 0 }, { pointerId });
+			}
+		}
+	};
+
+	it("comes when the first finger releases, with the speed of the fingers", async () => {
+		const { container, swipes } = setup({ fingers: 2 });
+
+		await flickTwoFingers(container);
+		sendPointer(container, "pointerup", { x: 160, y: 0 });
+
+		expect(swipes).toMatchObject([
+			{ angle: 0, velocityX: 2.5, pointers: [{ pointerId: 2 }] },
+		]);
+
+		// the other finger is no swipe, however it releases
+		await vi.advanceTimersByTimeAsync(16);
+		sendPointer(container, "pointermove", { x: 240, y: 0 }, { pointerId: 2 });
+		sendPointer(container, "pointerup", { x: 240, y: 0 }, { pointerId: 2 });
+
+		expect(swipes).toHaveLength(1);
+	});
+
+	it("doesn't swipe if another finger pressed during the move, even released before the others", async () => {
+		const { container, swipes } = setup({ fingers: 2 });
+
+		await flickTwoFingers(container);
+		sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 3 });
+		sendPointer(container, "pointerup", { x: 0, y: 0 }, { pointerId: 3 });
+		sendPointer(container, "pointerup", { x: 160, y: 0 }, { pointerId: 1 });
+		sendPointer(container, "pointerup", { x: 160, y: 0 }, { pointerId: 2 });
+
+		expect(swipes).toEqual([]);
+	});
+
+	it("doesn't swipe if an update lowers fingers below the ones that are pressed", async () => {
+		const container = createContainer();
+		const recognizer = new SwipeRecognizer({
+			container,
+			options: { fingers: 3 },
+		});
+		const swipes: SwipeEvent[] = [];
+
+		recognizer.events$.subscribe((event) => swipes.push(event));
+		sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
+		sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 2 });
+		recognizer.update({ options: { fingers: 1 } });
+		// the gesture starts here, with two fingers
+		sendPointer(container, "pointermove", { x: 1, y: 0 }, { pointerId: 1 });
+		sendPointer(container, "pointerup", { x: 0, y: 0 }, { pointerId: 2 });
+
+		for (const x of [40, 80, 120]) {
+			await vi.advanceTimersByTimeAsync(16);
+			sendPointer(container, "pointermove", { x, y: 0 }, { pointerId: 1 });
+		}
+
+		sendPointer(container, "pointerup", { x: 120, y: 0 }, { pointerId: 1 });
+
+		expect(swipes).toEqual([]);
+	});
+
+	it("doesn't swipe when failWith stops the fingers, even with a minVelocity of 0", async () => {
+		const container = createContainer();
+		const running$ = new BehaviorSubject(false);
+		const swipes: SwipeEvent[] = [];
+
+		new SwipeRecognizer({
+			container,
+			failWith: [{ running$ }],
+			options: { fingers: 2, minVelocity: 0 },
+		}).events$.subscribe((event) => swipes.push(event));
+
+		await flickTwoFingers(container);
+		running$.next(true);
+		sendPointer(container, "pointerup", { x: 160, y: 0 }, { pointerId: 1 });
+		sendPointer(container, "pointerup", { x: 160, y: 0 }, { pointerId: 2 });
+
+		expect(swipes).toEqual([]);
 	});
 });
