@@ -9,7 +9,7 @@ import {
 	mergeMap,
 	type Observable,
 	of,
-	scan,
+	share,
 	takeWhile,
 	tap,
 } from "rxjs";
@@ -133,6 +133,51 @@ export type PointerRecord = {
 	event: PointerEvent;
 };
 
+/**
+ * The stream that `listen` makes for each target. Its subscribers share its
+ * listeners, and the last one to leave removes them. So the recognizers of a
+ * container don't each add the same listeners.
+ */
+const sharedPerTarget = <Target extends object>(
+	listen: (target: Target) => Observable<PointerEvent>,
+) => {
+	const streams = new WeakMap<Target, Observable<PointerEvent>>();
+
+	return (target: Target) => {
+		const stream = streams.get(target) ?? listen(target).pipe(share());
+
+		streams.set(target, stream);
+
+		return stream;
+	};
+};
+
+/** The browser's events that press a button, or a finger, on an element. */
+const pressesOn = sharedPerTarget((element: Element) =>
+	merge(
+		fromEvent<PointerEvent>(element, "pointerdown"),
+		fromEvent<PointerEvent>(element, "pointermove").pipe(
+			filter(isChordedPress),
+		),
+	),
+);
+
+/** The browser's events of the pointers on a document, to follow a press. */
+const pointerEventsOn = sharedPerTarget((document: Document) =>
+	merge(
+		// in the capture phase, so that an element that stops their propagation can't hide them
+		...[
+			"pointerdown",
+			"pointermove",
+			"pointerup",
+			"pointercancel",
+			"pointerout",
+		].map((type) => fromEvent<PointerEvent>(document, type, { capture: true })),
+		// in the bubble phase, so that an element that stops its propagation keeps the gesture
+		fromEvent<PointerEvent>(document, "contextmenu"),
+	),
+);
+
 /** The elements that show another document, which gets their pointer events. */
 const frameNames = new Set(["IFRAME", "FRAME", "OBJECT", "EMBED"]);
 
@@ -177,20 +222,7 @@ const followPointer = ({
 	button: number;
 	afterEventReceived: (event: PointerEvent) => PointerEvent;
 }) =>
-	merge(
-		// in the capture phase, so that an element that stops their propagation can't hide them
-		...[
-			"pointerdown",
-			"pointermove",
-			"pointerup",
-			"pointercancel",
-			"pointerout",
-		].map((type) =>
-			fromEvent<PointerEvent>(target.ownerDocument, type, { capture: true }),
-		),
-		// in the bubble phase, so that an element that stops its propagation keeps the gesture
-		fromEvent<PointerEvent>(target.ownerDocument, "contextmenu"),
-	).pipe(
+	pointerEventsOn(target.ownerDocument).pipe(
 		filter((event) => event.pointerId === pointerId),
 		tap((event) => {
 			if (entersFrame(event)) {
@@ -203,20 +235,20 @@ const followPointer = ({
 				// a prevented contextmenu opens no menu, so the pointer keeps its events
 				!(event.type === "contextmenu" && event.defaultPrevented),
 		),
-		// a new press of the pointer cancels the press whose release the page missed
-		map((event) =>
-			event.type === "pointerdown"
-				? new PointerEvent("pointercancel", event)
-				: event,
-		),
-		takeWhile((event) => !releasesPointer(event, button), true),
-		map(
-			(event): PointerRecord => ({
+		map((received): PointerRecord => {
+			// a new press of the pointer cancels the press whose release the page missed
+			const event =
+				received.type === "pointerdown"
+					? new PointerEvent("pointercancel", received)
+					: received;
+
+			return {
 				kind: releasesPointer(event, button) ? "release" : "move",
 				missedRelease: followsMissedRelease(event, button),
 				event: afterEventReceived(event),
-			}),
-		),
+			};
+		}),
+		takeWhile(({ kind }) => kind !== "release", true),
 	);
 
 /**
@@ -239,15 +271,12 @@ export const followPresses = ({
 		/** The pointers whose events a press follows. */
 		const followed = new Set<number>();
 
-		return merge(
-			fromEvent<PointerEvent>(target, "pointerdown"),
-			fromEvent<PointerEvent>(target, "pointermove").pipe(
-				// WebKit repeats the `button` of such a press on the next move, so it presses only a pointer that no press follows
-				filter(
-					(event) => isChordedPress(event) && !followed.has(event.pointerId),
-				),
+		return pressesOn(target).pipe(
+			// WebKit repeats the `button` of a chorded press on the next move, so it presses only a pointer that no press follows
+			filter(
+				({ type, pointerId }) =>
+					type === "pointerdown" || !followed.has(pointerId),
 			),
-		).pipe(
 			mergeMap((event) => {
 				// the browser's, as the release is told from the browser's events
 				const { pointerId, button } = event;
@@ -275,44 +304,30 @@ export const followPresses = ({
 		);
 	});
 
-type TrackedPointers = {
-	record?: PointerRecord;
-	pointers: Record<number, PointerEvent>;
-};
-
 /**
  * Each record of `pointerRecord$`, with the pressed pointers after it.
  * `pointerRecord$` has each press, then the events of its pointer until its
  * release. It skips the events of a pointer pressed before it subscribed.
  */
 export const trackPointers = (pointerRecord$: Observable<PointerRecord>) =>
-	pointerRecord$.pipe(
-		scan<PointerRecord, TrackedPointers>(
-			({ pointers }, record) => {
+	defer(() => {
+		/** The latest event of each pressed pointer, by `pointerId`. */
+		const pressed: Record<number, PointerEvent> = {};
+
+		return pointerRecord$.pipe(
+			filter(
+				({ kind, event }) => kind === "press" || event.pointerId in pressed,
+			),
+			map((record) => {
 				const { kind, event } = record;
 
-				if (kind !== "press" && !(event.pointerId in pointers)) {
-					return { pointers };
+				if (kind === "release") {
+					delete pressed[event.pointerId];
+				} else {
+					pressed[event.pointerId] = event;
 				}
 
-				const { [event.pointerId]: _previous, ...others } = pointers;
-
-				return {
-					record,
-					pointers:
-						kind === "release"
-							? others
-							: { ...others, [event.pointerId]: event },
-				};
-			},
-			{ pointers: {} },
-		),
-		filter(
-			(tracked): tracked is Required<TrackedPointers> =>
-				tracked.record !== undefined,
-		),
-		map(({ record, pointers }) => ({
-			...record,
-			pointers: Object.values(pointers),
-		})),
-	);
+				return { ...record, pointers: Object.values(pressed) };
+			}),
+		);
+	});

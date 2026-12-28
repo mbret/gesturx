@@ -195,6 +195,8 @@ By default, only the primary button starts a gesture: a finger, a pen tip or a l
 
 A recognizer follows a pointer pressed in its container until its release, also outside the container. It listens to the `pointerdown`, `pointermove`, `pointerup` and `pointercancel` of that pointer on the document, in the capture phase, before any element does. An element that stops their propagation doesn't hide them. To hide a press from a recognizer, stop the propagation of its `pointerdown` in an element of the container. For a press while another button stays pressed, stop the propagation of its `pointermove`. For a mouse or a pen that goes onto an iframe, see [Iframes](#iframes).
 
+The recognizers of a container share their listeners. On the container, these listeners run at the place of the first recognizer that subscribed. So a listener that your app adds to the container after that runs once every recognizer has read the event, and its `stopImmediatePropagation()` hides nothing from them.
+
 The distances below are measured on each axis. A finger passes a 15 px threshold when it moves 15 px on the x axis or on the y axis. A tap stays within a 10 px tolerance while the finger moves 10 px or less on each axis.
 
 ### Tap
@@ -650,7 +652,7 @@ pan.update({ options: { threshold: 30 } });
 - A new `container` moves the listeners to the new element, and `null` removes them. Both end the gesture in progress:
   - A pan, a pinch, a rotation or a hold emits its end event. Its `event` is the latest pointer event, and its `pointers` has the fingers that are still pressed. For a trackpad pinch, its `event` is the latest `wheel` event.
   - A tap or a swipe in progress emits nothing.
-- While a recognizer delivers an event, or reports its fingers in `state$` and `running$`, every `update()` waits, of any recognizer or `Recognizable`. It applies in a microtask, after every subscriber gets the event, and the later `update()` calls apply after it, in order. So a new `container` from a start handler ends the gesture after its start event. An `update()` from the handler of an event that an `update()` causes, as an end event, applies right after that `update()`. Outside the handlers, `update()` applies at once, unless an `update()` from a handler still waits: it then applies after it.
+- While a recognizer delivers an event, or reports its fingers in `state$` and `running$`, every `update()` waits, of any recognizer or `Recognizable`. It applies in a microtask, after every subscriber gets the event and the other recognizers that follow the pointer read the same pointer event. The later `update()` calls apply after it, in order. So a new `container` from a start handler ends the gesture after its start event. An `update()` from the handler of an event that an `update()` causes, as an end event, applies right after that `update()`. Outside the handlers, `update()` applies at once, unless an `update()` from a handler still waits: it then applies after it.
 
 ## Custom gestures
 
