@@ -3,10 +3,10 @@ import type { RecognizerConfig } from "../recognizer/Recognizer.ts";
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
 
 /**
- * The keys of the config of a recognizer that a `Recognizable` sets on all
- * its recognizers.
+ * The config that `update()` of a `Recognizable` takes: the keys of the
+ * config of a recognizer that it sets on all its recognizers.
  */
-export type SharedConfig = Pick<
+export type RecognizableUpdate = Pick<
 	RecognizerConfig<never>,
 	"container" | "pointerTypes" | "buttons" | "afterEventReceived"
 >;
@@ -21,7 +21,7 @@ export interface RecognizerLike {
 	/** The fingers of the recognizer, which `state$` of a `Recognizable` reads. */
 	readonly state$: Observable<{ fingers: number }>;
 	/** Takes the keys that a `Recognizable` sets on all its recognizers. */
-	update(config: SharedConfig): void;
+	update(config: RecognizableUpdate): void;
 }
 
 /** The state of a `Recognizable`, in `state$`. */
@@ -41,7 +41,7 @@ export type RecognizableState = {
  * on each recognizer.
  */
 export interface RecognizableConfig<T extends RecognizerLike[]>
-	extends SharedConfig {
+	extends RecognizableUpdate {
 	/** The recognizers. Give each recognizer to one `Recognizable` only. */
 	recognizers: T;
 }
@@ -53,29 +53,3 @@ export type RecognizableEvent<T extends RecognizerLike[]> = {
 	/** The recognizer that gave the event. */
 	recognizer: T[number];
 };
-
-export interface RecognizableInterface<T extends RecognizerLike[]> {
-	/** The array of its recognizers. */
-	readonly recognizers: T;
-
-	/**
-	 * `{ event, recognizer }` for the events of all its recognizers. A
-	 * subscription starts the recognition of all of them.
-	 */
-	readonly events$: Observable<RecognizableEvent<T>>;
-
-	/**
-	 * `{ fingers }`: the most fingers that one of its recognizers recognizes
-	 * at that moment.
-	 */
-	readonly state$: Observable<RecognizableState>;
-
-	/**
-	 * Sets `container`, `pointerTypes`, `buttons` and `afterEventReceived` on
-	 * all its recognizers. A key passed as `undefined` keeps its value on each
-	 * recognizer. `container: null` detaches them. While a recognizer delivers
-	 * an event, it waits as `Recognizer.update()` says, for all the
-	 * recognizers at once.
-	 */
-	update(config: Omit<RecognizableConfig<T>, "recognizers">): void;
-}

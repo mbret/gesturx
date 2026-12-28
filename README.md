@@ -439,7 +439,7 @@ The package exports these types:
 - The events: `TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent`, and their base `RecognizerEvent`. The type parameter of `RecognizerEvent` is the type of `event`.
 - The options: `TapRecognizerOptions`, `PanRecognizerOptions`, `PinchRecognizerOptions`, `RotateRecognizerOptions`, `SwipeRecognizerOptions`, `HoldRecognizerOptions`, and `Direction` for the `direction` of a pan or a swipe.
 - The config of every recognizer: `RecognizerConfig`, and `FailWith` for a source of `failWith`.
-- For a `Recognizable`: `RecognizableConfig` for its config, `RecognizableEvent` for the values of its `events$`, and `RecognizerLike` for what it accepts as a recognizer.
+- For a `Recognizable`: `RecognizableConfig` for its config, `RecognizableUpdate` for what its `update()` takes, `RecognizableEvent` for the values of its `events$`, and `RecognizerLike` for what it accepts as a recognizer.
 - The values of `pointerTypes` and `buttons`: `PointerType` and `PointerButton`.
 - The values of `state$`: `RecognizerState` for a recognizer, and `RecognizableState` for a `Recognizable`.
 - For a custom recognizer: `GestureSettings`, `RecognizerPanEvent` and `PointerRecord`. See [Custom gestures](#custom-gestures).
