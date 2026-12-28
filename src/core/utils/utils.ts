@@ -1,5 +1,3 @@
-import { filter, type Observable } from "rxjs";
-
 /**
  * `values` without the ones that aren't set: `undefined`, as forwarding an
  * optional value passes, or `NaN`, as `parseInt` gives for an empty field.
@@ -11,13 +9,6 @@ export const omitUnset = <T extends object>(values: T | undefined) =>
 			([, value]) => value !== undefined && !Number.isNaN(value),
 		),
 	) as Partial<T>;
-
-export const hasAtLeastOneItem = <T>(events: T[]): events is [T, ...T[]] =>
-	events.length > 0;
-
-export const filterNotEmpty = <T>(
-	stream: Observable<T[]>,
-): Observable<[T, ...T[]]> => stream.pipe(filter(hasAtLeastOneItem));
 
 /**
  * Avoid division by zero

@@ -14,13 +14,6 @@ import {
 	tap,
 } from "rxjs";
 
-export function matchPointer(pointer: PointerEvent) {
-	return (stream: Observable<PointerEvent>) =>
-		stream.pipe(
-			filter((newPointer) => newPointer.pointerId === pointer.pointerId),
-		);
-}
-
 /** A type of pointer, as `pointerType` gives it. */
 export type PointerType = "mouse" | "pen" | "touch";
 
@@ -275,6 +268,9 @@ export const followPresses = ({
 		);
 	});
 
+/** A record, with the pressed pointers after it. */
+export type PointersUpdate = PointerRecord & { pointers: PointerEvent[] };
+
 type TrackedPointers = {
 	record?: PointerRecord;
 	pointers: Record<number, PointerEvent>;
@@ -285,7 +281,9 @@ type TrackedPointers = {
  * `pointerRecord$` has each press, then the events of its pointer until its
  * release. It skips the events of a pointer pressed before it subscribed.
  */
-export const trackPointers = (pointerRecord$: Observable<PointerRecord>) =>
+export const trackPointers = (
+	pointerRecord$: Observable<PointerRecord>,
+): Observable<PointersUpdate> =>
 	pointerRecord$.pipe(
 		scan<PointerRecord, TrackedPointers>(
 			({ pointers }, record) => {
