@@ -5,6 +5,7 @@ import {
 	type Subscription,
 } from "rxjs";
 import type { RecognizerEvent } from "../recognizer/RecognizerEvent.ts";
+import type { Point } from "../utils/geometry.ts";
 import {
 	clamp,
 	type Interval,
@@ -52,6 +53,22 @@ export interface OffsetBounds {
 /** The options of `offset()`. */
 export interface OffsetOptions {
 	/**
+	 * Where the `transform-origin` of the content is on the screen without the
+	 * transform, in client coordinates, or a function that returns it. The
+	 * function runs at each start event, so that the origin can follow the
+	 * layout.
+	 *
+	 * With it, a pinch scales the content around the center of the fingers, or
+	 * around the cursor for a trackpad pinch: `offsetX` and `offsetY` move so
+	 * that the point of the content there stays there. Without it, the content
+	 * scales around its `transform-origin`, and that point slides away. The
+	 * content still turns around its `transform-origin` with `offsetRotation`.
+	 *
+	 * The bounds apply after it: `x` and `y` bounds that are too narrow for the
+	 * new scale move that point away from the fingers.
+	 */
+	origin?: { x: number; y: number } | (() => { x: number; y: number });
+	/**
 	 * The limits of the offset, or a function that returns them. The function
 	 * runs at each start event, so that the bounds can follow the layout. At
 	 * the end event, the offset goes back inside them, unless the next gesture
@@ -97,8 +114,8 @@ export interface OffsetOptions {
 export type OffsetEvent<E> = E & {
 	/**
 	 * Where the gestures moved the content on the x axis, in px: the `deltaX`
-	 * of the gesture, added to where the previous one ended. The bounds, the
-	 * rubber band and the inertia change it.
+	 * of the gesture, added to where the previous one ended. The origin, the
+	 * bounds, the rubber band and the inertia change it.
 	 */
 	offsetX: number;
 	/** The same as `offsetX`, on the y axis. */
@@ -154,13 +171,19 @@ export const offset =
 				DEFAULT_DECELERATION;
 
 			let bounds: OffsetBounds | undefined;
+			let origin: Point | undefined;
 			/**
 			 * The offset of the latest event, before the bounds. Past a bound, the
 			 * rubber band shows it shrunk.
 			 */
 			let current: Values = { x: 0, y: 0, scale: 1, rotation: 0 };
-			/** The offset at the start event of the gesture. */
+			/**
+			 * The offset that the deltas of the gesture add to: the one at its start
+			 * event, moved by `scaleAroundCenter`.
+			 */
 			let base = current;
+			/** The latest scale that `scaleAroundCenter` moved `base` for. */
+			let followedScale = current.scale;
 			/** The inertia after the release, and the end event it holds. */
 			let release: { end: E; frames: Subscription } | undefined;
 			let sourceComplete = false;
@@ -184,6 +207,27 @@ export const offset =
 				scale: clamp(values.scale, bounds?.scale),
 				rotation: clamp(values.rotation, bounds?.rotation),
 			});
+
+			/**
+			 * Moves `base` for a change of the shown scale to `scale`, so that the
+			 * point of the content under the center of the fingers stays there.
+			 */
+			const scaleAroundCenter = (event: E, scale: number) => {
+				// a scale of 0 shows nothing, and no ratio leads from it to the next one
+				if (!origin || scale === 0) {
+					return;
+				}
+
+				const { center, deltaX, deltaY } = event;
+				const ratio = scale / followedScale;
+
+				followedScale = scale;
+				base = {
+					...base,
+					x: base.x + (1 - ratio) * (center.x - origin.x - base.x - deltaX),
+					y: base.y + (1 - ratio) * (center.y - origin.y - base.y - deltaY),
+				};
+			};
 
 			/** Ends the inertia where it got to. */
 			const stopRelease = () => {
@@ -278,6 +322,10 @@ export const offset =
 								typeof options.bounds === "function"
 									? options.bounds()
 									: (options.bounds ?? {});
+							origin =
+								typeof options.origin === "function"
+									? options.origin()
+									: options.origin;
 						} catch (error) {
 							// to the subscriber, as rxjs operators do with a function that throws
 							subscriber.error(error);
@@ -297,11 +345,18 @@ export const offset =
 						base = current;
 					}
 
-					const { scale } = event as { scale?: unknown };
+					const { scale: gestureScale } = event as { scale?: unknown };
+					const scale =
+						typeof gestureScale === "number"
+							? base.scale * gestureScale
+							: base.scale;
+
+					scaleAroundCenter(event, clamp(scale, bounds.scale));
+
 					const values: Values = {
 						x: base.x + event.deltaX,
 						y: base.y + event.deltaY,
-						scale: typeof scale === "number" ? base.scale * scale : base.scale,
+						scale,
 						rotation: base.rotation + event.rotation,
 					};
 
