@@ -1,9 +1,15 @@
 import { BehaviorSubject, Observable } from "rxjs";
-import { beforeEach, describe, expect, it } from "vitest";
-import { createContainer, eventsFor, waitFor } from "../../tests/utils.ts";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	createContainer,
+	eventsFor,
+	typesFor,
+	waitFor,
+} from "../../tests/utils.ts";
 import { HoldRecognizer } from "../hold/HoldRecognizer.ts";
 import { PanRecognizer } from "../pan/PanRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
+import { Recognizable } from "../recognizable/Recognizable.ts";
 import { RotateRecognizer } from "../rotate/RotateRecognizer.ts";
 import { SwipeRecognizer } from "../swipe/SwipeRecognizer.ts";
 import { TapRecognizer } from "../tap/TapRecognizer.ts";
@@ -36,7 +42,7 @@ const countListeners = (target: EventTarget) => {
 };
 
 /**
- * The listeners that follow a pressed pointer, for `pointerdown`,
+ * The listeners that follow every pressed pointer, for `pointerdown`,
  * `pointermove`, `pointerup`, `pointercancel`, `pointerout` and `contextmenu`.
  */
 const FOLLOW_LISTENERS = 6;
@@ -45,6 +51,7 @@ type AnyRecognizer = new (config: {
 	container: HTMLElement;
 	failWith?: FailWith[];
 	options?: object;
+	afterEventReceived?: (event: PointerEvent) => PointerEvent;
 }) => {
 	events$: Observable<unknown>;
 	update(config: { container?: HTMLElement | null; options?: object }): void;
@@ -165,7 +172,7 @@ describe.each(recognizers)("%s", (_, Recognizer, options) => {
 			await waitFor(1);
 			await pressTwoFingers();
 
-			expect(document$.listeners.count).toBe(2 * FOLLOW_LISTENERS);
+			expect(document$.listeners.count).toBe(FOLLOW_LISTENERS);
 
 			subscription.unsubscribe();
 
@@ -192,51 +199,53 @@ describe.each(recognizers)("%s", (_, Recognizer, options) => {
 	});
 
 	it("follows a pointer only once after its options were updated", async () => {
-		const document$ = countListeners(document);
+		const afterEventReceived = vi.fn((event: PointerEvent) => event);
+		const recognizer = new Recognizer({
+			container,
+			options,
+			afterEventReceived,
+		});
+		const subscription = recognizer.events$.subscribe();
 
-		try {
-			const recognizer = new Recognizer({ container, options });
-			const subscription = recognizer.events$.subscribe();
+		await waitFor(1);
 
-			await waitFor(1);
+		recognizer.update({ options: {} });
+		recognizer.update({ options: {} });
+		recognizer.update({ options: {} });
 
-			recognizer.update({ options: {} });
-			recognizer.update({ options: {} });
-			recognizer.update({ options: {} });
+		sendPointer(container, "pointerdown", { x: 0, y: 0 });
+		afterEventReceived.mockClear();
+		sendPointer(container, "pointermove", { x: 5, y: 0 });
 
-			sendPointer(container, "pointerdown", { x: 0, y: 0 });
+		// as before any update, not once more per update
+		expect(afterEventReceived).toHaveBeenCalledTimes(1);
 
-			// as before any update, not once more per update
-			expect(document$.listeners.count).toBe(FOLLOW_LISTENERS);
-
-			sendPointer(container, "pointerup", { x: 0, y: 0 });
-			subscription.unsubscribe();
-		} finally {
-			document$.restore();
-		}
+		sendPointer(container, "pointerup", { x: 5, y: 0 });
+		subscription.unsubscribe();
 	});
 
 	it("follows a pointer once when it's pressed again before its release", async () => {
-		const document$ = countListeners(document);
+		const afterEventReceived = vi.fn((event: PointerEvent) => event);
+		const recognizer = new Recognizer({
+			container,
+			options,
+			afterEventReceived,
+		});
+		const subscription = recognizer.events$.subscribe();
 
-		try {
-			const recognizer = new Recognizer({ container, options });
-			const subscription = recognizer.events$.subscribe();
+		await waitFor(1);
 
-			await waitFor(1);
+		// the page missed the release in between
+		sendPointer(container, "pointerdown", { x: 0, y: 0 });
+		await waitFor(5);
+		sendPointer(container, "pointerdown", { x: 0, y: 0 });
+		afterEventReceived.mockClear();
+		sendPointer(container, "pointermove", { x: 5, y: 0 });
 
-			// the page missed the release in between
-			sendPointer(container, "pointerdown", { x: 0, y: 0 });
-			await waitFor(5);
-			sendPointer(container, "pointerdown", { x: 0, y: 0 });
+		expect(afterEventReceived).toHaveBeenCalledTimes(1);
 
-			expect(document$.listeners.count).toBe(FOLLOW_LISTENERS);
-
-			sendPointer(container, "pointerup", { x: 0, y: 0 });
-			subscription.unsubscribe();
-		} finally {
-			document$.restore();
-		}
+		sendPointer(container, "pointerup", { x: 5, y: 0 });
+		subscription.unsubscribe();
 	});
 
 	it("removes them once detached", async () => {
@@ -249,7 +258,7 @@ describe.each(recognizers)("%s", (_, Recognizer, options) => {
 			await waitFor(1);
 			await pressTwoFingers();
 
-			expect(document$.listeners.count).toBe(2 * FOLLOW_LISTENERS);
+			expect(document$.listeners.count).toBe(FOLLOW_LISTENERS);
 
 			recognizer.update({ container: null });
 
@@ -304,6 +313,97 @@ describe.each(recognizers)("%s", (_, Recognizer, options) => {
 		} finally {
 			document$.restore();
 		}
+	});
+});
+
+describe("with several recognizers on one container", () => {
+	let container = createContainer();
+
+	beforeEach(() => {
+		container = createContainer();
+	});
+
+	it("adds each listener once for all of them", async () => {
+		const document$ = countListeners(document);
+		const { listeners } = countListeners(container);
+
+		try {
+			const recognizable = new Recognizable({
+				container,
+				recognizers: [
+					new PanRecognizer(),
+					new TapRecognizer(),
+					new TapRecognizer({ options: { maxTaps: 2 } }),
+					new HoldRecognizer(),
+					new SwipeRecognizer(),
+					new PinchRecognizer(),
+					new RotateRecognizer(),
+				],
+			});
+			const subscription = recognizable.events$.subscribe();
+
+			// `pointerdown` and `pointermove`, and `wheel` for the pinch
+			expect(listeners.count).toBe(3);
+			expect(document$.listeners.count).toBe(0);
+
+			sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
+
+			expect(document$.listeners.count).toBe(FOLLOW_LISTENERS);
+
+			sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 2 });
+
+			expect(document$.listeners.count).toBe(FOLLOW_LISTENERS);
+
+			sendPointer(container, "pointerup", { x: 0, y: 0 }, { pointerId: 1 });
+
+			expect(document$.listeners.count).toBe(FOLLOW_LISTENERS);
+
+			sendPointer(container, "pointerup", { x: 100, y: 0 }, { pointerId: 2 });
+
+			expect(document$.listeners.count).toBe(0);
+
+			subscription.unsubscribe();
+
+			expect(listeners.count).toBe(0);
+		} finally {
+			document$.restore();
+		}
+	});
+
+	it("keeps the gesture of a recognizer when another one is unsubscribed during it", async () => {
+		const other = new PanRecognizer({ container }).events$.subscribe();
+		const pan = new PanRecognizer({ container });
+
+		const types = await typesFor(pan.events$, () => {
+			sendPointer(container, "pointerdown", { x: 0, y: 0 });
+			sendPointer(container, "pointermove", { x: 50, y: 0 });
+			other.unsubscribe();
+			sendPointer(container, "pointermove", { x: 100, y: 0 });
+			sendPointer(container, "pointerup", { x: 100, y: 0 });
+		});
+
+		expect(types).toEqual(["panStart", "panMove", "panEnd"]);
+	});
+
+	it("doesn't give a new recognizer the finger that another one follows", async () => {
+		const other = new PanRecognizer({ container }).events$.subscribe();
+
+		sendPointer(container, "pointerdown", { x: 0, y: 0 }, { pointerId: 1 });
+
+		const pinch = new PinchRecognizer({ container });
+
+		const types = await typesFor(pinch.events$, () => {
+			sendPointer(container, "pointermove", { x: 5, y: 0 }, { pointerId: 1 });
+			sendPointer(container, "pointerdown", { x: 100, y: 0 }, { pointerId: 2 });
+			sendPointer(container, "pointermove", { x: 150, y: 0 }, { pointerId: 2 });
+			sendPointer(container, "pointerup", { x: 150, y: 0 }, { pointerId: 2 });
+			sendPointer(container, "pointerup", { x: 5, y: 0 }, { pointerId: 1 });
+		});
+
+		other.unsubscribe();
+
+		// it only knows the second finger, and needs two
+		expect(types).toEqual([]);
 	});
 });
 
