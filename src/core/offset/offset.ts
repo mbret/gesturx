@@ -14,23 +14,24 @@ import {
 } from "./bounds.ts";
 import { glide, glideAt } from "./inertia.ts";
 
-/**
- * The events of a gesture that starts, moves and ends, as a pan, a pinch or
- * a rotation.
- */
-type GestureEvent = RecognizerEvent<PointerEvent | WheelEvent> & {
-	type: `${string}Start` | `${string}Move` | `${string}End`;
-};
+export type { Interval };
 
 /**
- * Refuses the events of a gesture without moves, as a hold: the inertia
- * emits moves.
+ * The events that `offset()` takes: those of a gesture that starts, moves and
+ * ends, as a pan, a pinch or a rotation. It refuses the events of a gesture
+ * without moves, as a hold, because the inertia emits moves.
+ *
+ * Use it to constrain the events of a function that calls `offset()`, as in
+ * `<E extends GestureEvent<E>>`.
  */
-type WithMoves<E extends GestureEvent> = [
-	Extract<E["type"], `${string}Move`>,
-] extends [never]
-	? { type: never }
-	: unknown;
+export type GestureEvent<E extends { type: string }> = RecognizerEvent<
+	PointerEvent | WheelEvent
+> & {
+	/** The name of the event. */
+	type: Extract<E["type"], `${string}Move`> extends never
+		? never
+		: `${string}Start` | `${string}Move` | `${string}End`;
+};
 
 /**
  * The limits of the offset, each `[min, max]`. A `min` greater than `max`
@@ -142,9 +143,9 @@ const phaseOf = (type: string) =>
  * never overlap. Each subscription keeps its own offset.
  */
 export const offset =
-	<E extends GestureEvent>(
+	<E extends GestureEvent<E>>(
 		options: OffsetOptions = {},
-	): OperatorFunction<E & WithMoves<E>, OffsetEvent<E>> =>
+	): OperatorFunction<E, OffsetEvent<E>> =>
 	(source) =>
 		new Observable((subscriber) => {
 			const { rubberband: factor = 0, inertia = false } = options;

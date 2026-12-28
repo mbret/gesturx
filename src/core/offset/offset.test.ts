@@ -1,4 +1,4 @@
-import { merge, type Observable, type OperatorFunction, Subject } from "rxjs";
+import { merge, type Observable, Subject } from "rxjs";
 import {
 	afterEach,
 	beforeEach,
@@ -17,7 +17,12 @@ import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
 import type { RotateEvent } from "../rotate/RotateRecognizer.ts";
 import type { TapEvent } from "../tap/TapRecognizer.ts";
 import { sendPointer } from "../testing/index.ts";
-import { type OffsetEvent, type OffsetOptions, offset } from "./offset.ts";
+import {
+	type GestureEvent,
+	type OffsetEvent,
+	type OffsetOptions,
+	offset,
+} from "./offset.ts";
 
 /** An event of a gesture, with the fields that `offset` reads. */
 const gestureEvent = <T extends string>(
@@ -68,16 +73,12 @@ const rotate = (type: RotateEvent["type"], rotation: number): RotateEvent => ({
 });
 
 /** Pipes `offset` to a subject, and collects what it emits. */
-const follow = <E extends PanEvent | PinchEvent | RotateEvent>(
-	options?: OffsetOptions,
-) => {
+const follow = <E extends GestureEvent<E>>(options?: OffsetOptions) => {
 	const gesture$ = new Subject<E>();
 	const events: OffsetEvent<E>[] = [];
 	let complete = false;
 	let error: unknown;
-	// a generic E can't show that it has moves, as each gesture here does
-	const operator = offset(options) as OperatorFunction<E, OffsetEvent<E>>;
-	const subscription = gesture$.pipe(operator).subscribe({
+	const subscription = gesture$.pipe(offset(options)).subscribe({
 		next: (event) => events.push(event),
 		error: (caught) => {
 			error = caught;
@@ -224,10 +225,7 @@ describe("offset", () => {
 
 		const pipe = () => {
 			const gesture$ = new Subject<Gesture>();
-			// a generic E can't show that it has moves, as each gesture here does
-			const offset$ = gesture$.pipe(
-				offset() as OperatorFunction<Gesture, OffsetEvent<Gesture>>,
-			);
+			const offset$ = gesture$.pipe(offset());
 
 			/** The events of a new subscription to `offset$`, until `unsubscribe()`. */
 			const subscribe = () => {
@@ -299,6 +297,8 @@ describe("offset", () => {
 		tap$.pipe(offset());
 		// @ts-expect-error a hold has no moves, which the inertia emits
 		hold$.pipe(offset());
+		// @ts-expect-error a function that calls offset() refuses them too
+		follow<HoldEvent>();
 
 		expectTypeOf(new Subject<PanEvent>().pipe(offset())).toEqualTypeOf<
 			Observable<OffsetEvent<PanEvent>>
