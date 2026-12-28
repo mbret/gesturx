@@ -49,9 +49,10 @@ export class RotateRecognizer extends Recognizer<
 		);
 	}
 
-	protected override gestureSettings(
-		options: RotateRecognizerOptions = {},
-	): GestureSettings {
-		return { fingers: 2, threshold: 15, ...options };
+	protected override gestureSettings({
+		fingers = 2,
+		threshold = 15,
+	}: RotateRecognizerOptions = {}): GestureSettings {
+		return { fingers: Math.max(2, fingers), threshold };
 	}
 }
