@@ -5,6 +5,8 @@
  *   an exported class, interface or object type, has a doc comment in the
  *   declarations of `dist`. Editors show it on hover.
  * - README.md names each export.
+ * - The entry point exports each type that the declarations of its exports
+ *   use, so that an app can name it.
  *
  * It reads the declarations with the TypeScript 6 compiler API, because
  * TypeScript 7 doesn't ship an API. That API has its own install in this
@@ -117,8 +119,43 @@ const membersOf = (symbol) => {
 	});
 };
 
+/** The symbol that `symbol` stands for, through its imports and re-exports. */
+const originOf = (symbol) =>
+	symbol.flags & ts.SymbolFlags.Alias
+		? checker.getAliasedSymbol(symbol)
+		: symbol;
+
+/** The top-level symbols of the package that the declarations of `symbol` use. */
+const usedBy = (symbol) => {
+	const used = new Set();
+	const visit = (node) => {
+		const found = ts.isIdentifier(node)
+			? checker.getSymbolAtLocation(node)
+			: undefined;
+		const origin = found && originOf(found);
+		const declaration = origin?.getDeclarations()?.[0];
+
+		// a member, a parameter or a type parameter has another parent
+		if (
+			declaration &&
+			isOwn(declaration) &&
+			(ts.isSourceFile(declaration.parent) ||
+				ts.isVariableDeclaration(declaration))
+		) {
+			used.add(origin);
+		}
+
+		ts.forEachChild(node, visit);
+	};
+
+	(symbol.getDeclarations() ?? []).forEach(visit);
+
+	return used;
+};
+
 const undocumented = [];
 const unnamed = [];
+const unexported = [];
 // a member that many types inherit, as `center`, counts once
 const checked = new Set();
 let count = 0;
@@ -142,14 +179,21 @@ for (const entry of entries) {
 	const module = checker.getSymbolAtLocation(program.getSourceFile(entry));
 	const label = relative(root, entry);
 
-	for (const exported of checker.getExportsOfModule(module)) {
-		const symbol =
-			exported.flags & ts.SymbolFlags.Alias
-				? checker.getAliasedSymbol(exported)
-				: exported;
+	const exports = checker.getExportsOfModule(module);
+	const origins = new Set(exports.map(originOf));
+
+	for (const exported of exports) {
+		const symbol = originOf(exported);
+
 		// in inline code, as `PanEvent` or `offset()`
 		if (!new RegExp(`\`${exported.name}\\b`).test(readme)) {
 			unnamed.push(`${label}: ${exported.name}`);
+		}
+
+		for (const used of usedBy(symbol)) {
+			if (!origins.has(used)) {
+				unexported.push(`${label}: ${used.name}, used by ${exported.name}`);
+			}
 		}
 
 		check(symbol, `${label}: ${exported.name}`);
@@ -180,8 +224,15 @@ if (unnamed.length > 0) {
 	process.exitCode = 1;
 }
 
+if (unexported.length > 0) {
+	console.error(
+		`The declarations use these types, which the entry point doesn't export:\n${unexported.join("\n")}`,
+	);
+	process.exitCode = 1;
+}
+
 if (process.exitCode !== 1) {
 	console.log(
-		`${count} public and protected items have a doc comment, and README.md names each export`,
+		`${count} public and protected items have a doc comment, README.md names each export, and the types that the exports use are exported`,
 	);
 }

@@ -10,16 +10,16 @@ import { scheduleUpdate } from "../recognizer/updates.ts";
 import type {
 	RecognizableConfig,
 	RecognizableEvent,
-	RecognizableInterface,
 	RecognizableState,
+	RecognizableUpdate,
 	RecognizerLike,
-	SharedConfig,
 } from "./RecognizableInterface.ts";
 
 export type {
 	RecognizableConfig,
 	RecognizableEvent,
 	RecognizableState,
+	RecognizableUpdate,
 	RecognizerLike,
 };
 
@@ -30,13 +30,20 @@ export type {
  *
  * @see https://github.com/mbret/gesturx#recognizable
  */
-export class Recognizable<T extends RecognizerLike[]>
-	implements RecognizableInterface<T>
-{
+export class Recognizable<T extends RecognizerLike[]> {
+	/**
+	 * `{ event, recognizer }` for the events of all its recognizers. A
+	 * subscription starts the recognition of all of them.
+	 */
 	events$: Observable<RecognizableEvent<T>>;
 
+	/** The array of its recognizers. */
 	recognizers: T;
 
+	/**
+	 * `{ fingers }`: the most fingers that one of its recognizers recognizes
+	 * at that moment.
+	 */
 	state$: Observable<RecognizableState>;
 
 	constructor({ recognizers, ...config }: RecognizableConfig<T>) {
@@ -67,7 +74,14 @@ export class Recognizable<T extends RecognizerLike[]>
 		this.update(config);
 	}
 
-	public update(config: Omit<RecognizableConfig<T>, "recognizers">) {
+	/**
+	 * Sets `container`, `pointerTypes`, `buttons` and `afterEventReceived` on
+	 * all its recognizers. A key passed as `undefined` keeps its value on each
+	 * recognizer. `container: null` detaches them. While a recognizer delivers
+	 * an event, it waits as `Recognizer.update()` says, for all the
+	 * recognizers at once.
+	 */
+	public update(config: RecognizableUpdate) {
 		scheduleUpdate(() => this.apply(config));
 	}
 
@@ -81,14 +95,14 @@ export class Recognizable<T extends RecognizerLike[]>
 		pointerTypes,
 		buttons,
 		afterEventReceived,
-	}: Omit<RecognizableConfig<T>, "recognizers">) {
-		// every key, so that a new key of SharedConfig doesn't compile until it is set here
+	}: RecognizableUpdate) {
+		// every key, so that a new key of RecognizableUpdate doesn't compile until it is set here
 		const shared = {
 			container,
 			pointerTypes,
 			buttons,
 			afterEventReceived,
-		} satisfies Record<keyof SharedConfig, unknown>;
+		} satisfies Record<keyof RecognizableUpdate, unknown>;
 
 		for (const recognizer of this.recognizers) {
 			recognizer.update(shared);

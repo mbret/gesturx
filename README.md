@@ -439,7 +439,7 @@ The package exports these types:
 - The events: `TapEvent`, `PanEvent`, `PinchEvent`, `RotateEvent`, `SwipeEvent`, `HoldEvent`, and their base `RecognizerEvent`. The type parameter of `RecognizerEvent` is the type of `event`.
 - The options: `TapRecognizerOptions`, `PanRecognizerOptions`, `PinchRecognizerOptions`, `RotateRecognizerOptions`, `SwipeRecognizerOptions`, `HoldRecognizerOptions`, and `Direction` for the `direction` of a pan or a swipe.
 - The config of every recognizer: `RecognizerConfig`, and `FailWith` for a source of `failWith`.
-- For a `Recognizable`: `RecognizableConfig` for its config, `RecognizableEvent` for the values of its `events$`, and `RecognizerLike` for what it accepts as a recognizer.
+- For a `Recognizable`: `RecognizableConfig` for its config, `RecognizableUpdate` for what its `update()` takes, `RecognizableEvent` for the values of its `events$`, and `RecognizerLike` for what it accepts as a recognizer.
 - The values of `pointerTypes` and `buttons`: `PointerType` and `PointerButton`.
 - The values of `state$`: `RecognizerState` for a recognizer, and `RecognizableState` for a `Recognizable`.
 - For a custom recognizer: `GestureSettings`, `RecognizerPanEvent` and `PointerRecord`. See [Custom gestures](#custom-gestures).
@@ -524,7 +524,33 @@ With `inertia`, the offset keeps moving after the release of the fingers, at the
 - The next event of a gesture stops the inertia. The end event comes first, where the offset got to, also past a bound. The next gesture then continues from there. A pan starts after `threshold`, so give it a `threshold` of 0 if a press on the moving content must stop it.
 - The frames come from `requestAnimationFrame`, and their time from `performance.now()`. To test the inertia, fake both, as `vi.useFakeTimers()` of Vitest does.
 
-The package exports the types `OffsetOptions`, `OffsetBounds` and `OffsetEvent`.
+### Types of offset
+
+The package exports the types `OffsetOptions`, `OffsetBounds` and `OffsetEvent`, and `Interval` for the `[min, max]` of one bound.
+
+It also exports `GestureEvent`, for a function of your own that calls `offset()`. `GestureEvent<E>` accepts the events of a gesture that starts, moves and ends, so it refuses a tap, a swipe and a hold. Constrain the type of the events with it:
+
+```ts
+import { map, type Observable } from "rxjs";
+import { type GestureEvent, offset, PanRecognizer } from "gesturx";
+
+/** The CSS transform that follows a gesture. */
+const toTransform = <E extends GestureEvent<E>>(events$: Observable<E>) =>
+	events$.pipe(
+		offset(),
+		map(
+			({ offsetX, offsetY, offsetScale }) =>
+				`translate(${offsetX}px, ${offsetY}px) scale(${offsetScale})`,
+		),
+	);
+
+const card = document.getElementById("card")!;
+const pan = new PanRecognizer({ container: card });
+
+toTransform(pan.events$).subscribe((transform) => {
+	card.style.transform = transform;
+});
+```
 
 ## Pointer types and buttons
 
