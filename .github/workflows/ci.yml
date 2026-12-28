@@ -18,10 +18,18 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      # GitHub doesn't start a workflow whose actions differ from actions.lock, and a pull request
+      # shows no check for it. This step reports it for the other workflows, such as publish.yml.
+      - name: Verify the lockfile of the actions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-actions-lock --pin v0.5.1
+          gh actions-lock --verify
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
           # No dependency cache in the workflow that publishes.
@@ -43,10 +51,10 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
           # No dependency cache in the workflow that publishes.

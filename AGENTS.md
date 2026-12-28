@@ -22,6 +22,14 @@ Run these before you push:
 - Write a test in a `*.browser.test.ts` file when it needs a real browser: its input, its timers or its default actions, such as a scroll. Vitest runs it in the three browsers.
 - In a browser test, send the input with the helpers of `src/tests/browser/input.ts`. The mouse works in every browser, and touch works in Chromium only. Run a touch test only where `hasTouch` is true, with `it.runIf(hasTouch)` or `pointerTypes`.
 
+## GitHub Actions
+
+`.github/workflows/actions.lock` records the commit of each action that the workflows use, and GitHub runs that commit. `gh actions-lock` writes the file: never edit it by hand. Install the command with `gh extension install github/gh-actions-lock`.
+
+- After you add a workflow or change a `uses:` line, run `gh actions-lock`. Commit the workflow and the lockfile together. GitHub doesn't start a workflow whose actions differ from its entry in the lockfile, and the pull request shows no check for it. The `ci` job fails for a workflow without an entry.
+- In each bulk upgrade of the dev dependencies, upgrade the actions too. Set each `uses:` line to the latest major version of the action, such as `@v7`, then run `gh actions-lock`. It replaces `@v7` with the latest full version, such as `@v7.0.1`. Set the version of `gh-actions-lock` in `ci.yml` to its latest release.
+- If `gh actions-lock` reports that the commit of a version changed, find out why first: a moved tag can be an attack. Only then run it with `--relock` or `--accept-moved`.
+
 ## Documentation
 
 `README.md` is the only documentation.
