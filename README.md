@@ -5,7 +5,7 @@
 
 Gesture recognition for the browser, built on [rxjs](https://rxjs.dev). gesturx turns the pointer events of touch, mouse and pen into taps, pans, pinches, rotations, swipes and holds. It also recognizes a trackpad pinch.
 
-Try the gestures in the [demo](https://gesturx.vercel.app/).
+Try the gestures and their options in the [demo](https://gesturx.vercel.app/).
 
 To replace Hammer.js, or the `HammerModule` that Angular 22 removed, read [From Hammer.js](#from-hammerjs) and [Angular](#angular).
 

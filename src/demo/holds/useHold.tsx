@@ -1,5 +1,4 @@
 import { useEffect } from "react";
-import type { Settings } from "../App.tsx";
 import { toaster } from "../chakra/ui/toaster.tsx";
 // import { ToastId, useToast } from "@chakra-ui/react"
 import type { AppRecognizable } from "../useRecognizable.ts";
@@ -8,7 +7,6 @@ export const useHold = ({
 	recognizable,
 }: {
 	recognizable: AppRecognizable;
-	settings: Settings;
 }) => {
 	// const toast = useToast()
 

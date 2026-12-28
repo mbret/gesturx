@@ -1,13 +1,14 @@
 import { Box, Text } from "@chakra-ui/react";
 import { useEffect, useRef } from "react";
 import { offset, PanRecognizer } from "../../core/index.ts";
+import type { Settings } from "../settings.ts";
 
 /**
- * A card that moves in its box: the offset keeps it where the previous drag
- * left it, the bounds keep it in the box with a rubber band, and the inertia
- * keeps it moving after a flick.
+ * A card that a pan drags through `offset()`, which keeps it where the previous
+ * drag left it.
  */
-export const OffsetCard = () => {
+export const OffsetCard = ({ settings }: { settings: Settings["offset"] }) => {
+	const { bounds, rubberband, inertia, deceleration } = settings;
 	const boxRef = useRef<HTMLDivElement>(null);
 	const cardRef = useRef<HTMLDivElement>(null);
 
@@ -32,12 +33,15 @@ export const OffsetCard = () => {
 		const subscription = pan.events$
 			.pipe(
 				offset({
-					bounds: () => ({
-						x: [0, box.clientWidth - card.offsetWidth],
-						y: [0, box.clientHeight - card.offsetHeight],
-					}),
-					rubberband: 0.15,
-					inertia: true,
+					bounds: () =>
+						bounds
+							? {
+									x: [0, box.clientWidth - card.offsetWidth],
+									y: [0, box.clientHeight - card.offsetHeight],
+								}
+							: {},
+					rubberband,
+					inertia: inertia && { deceleration },
 				}),
 			)
 			.subscribe(({ offsetX, offsetY }) => {
@@ -47,8 +51,10 @@ export const OffsetCard = () => {
 		return () => {
 			subscription.unsubscribe();
 			box.removeEventListener("pointerdown", stopPress);
+			// each subscription starts its offset at 0
+			card.style.transform = "";
 		};
-	}, []);
+	}, [bounds, rubberband, inertia, deceleration]);
 
 	return (
 		<Box
@@ -71,7 +77,7 @@ export const OffsetCard = () => {
 				color="whiteAlpha.700"
 				pointerEvents="none"
 			>
-				offset() with bounds, a rubber band and inertia
+				offset()
 			</Text>
 			<Box
 				ref={cardRef}

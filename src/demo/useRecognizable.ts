@@ -10,6 +10,7 @@ import {
 	SwipeRecognizer,
 	TapRecognizer,
 } from "../core/index.ts";
+import type { Settings } from "./settings.ts";
 
 export type AppRecognizable = ReturnType<
 	typeof useRecognizable
@@ -40,7 +41,7 @@ const tapRecognizer = new TapRecognizer({
 	failWith: [panRecognizer],
 });
 
-export const useRecognizable = () => {
+export const useRecognizable = (settings: Settings) => {
 	const [container, containerRef] = useState<HTMLElement | undefined | null>();
 	const [recognizable] = useState(
 		() =>
@@ -61,6 +62,16 @@ export const useRecognizable = () => {
 			recognizable.update({ container });
 		}
 	}, [container, recognizable]);
+
+	useEffect(() => {
+		recognizable.update(settings.shared);
+		tapRecognizer.update({ options: settings.tap });
+		panRecognizer.update({ options: settings.pan });
+		pinchRecognizer.update({ options: settings.pinch });
+		rotateRecognizer.update({ options: settings.rotate });
+		swipeRecognizer.update({ options: settings.swipe });
+		holdRecognizer.update({ options: settings.hold });
+	}, [recognizable, settings]);
 
 	return { recognizable, containerRef };
 };
