@@ -143,8 +143,4 @@ export class TapRecognizer extends Recognizer<TapRecognizerOptions, TapEvent> {
 			shareDelivered(),
 		);
 	}
-
-	public update(config: RecognizerConfig<TapRecognizerOptions>): void {
-		super.update(config);
-	}
 }

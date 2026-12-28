@@ -180,6 +180,40 @@ describe("SwipeRecognizer", () => {
 
 		expect(values).toMatchObject([]);
 	});
+
+	it("doesn't swipe when a source starts and stops before the release", async () => {
+		const running$ = new BehaviorSubject(false);
+		const recognizer = new SwipeRecognizer({
+			container,
+			failWith: [{ running$ }],
+			options: { minVelocity: 0.1 },
+		});
+
+		const swipe = async () => {
+			sendPointer(container, "pointerdown", { x: 0, y: 0 });
+			await waitFor(10);
+			sendPointer(container, "pointermove", { x: 10, y: 0 });
+			await waitFor(10);
+			sendPointer(container, "pointerup", { x: 20, y: 0 });
+			await waitFor(10);
+		};
+
+		const expected = await eventsFor(recognizer.events$, swipe);
+
+		const values = await eventsFor(recognizer.events$, async () => {
+			sendPointer(container, "pointerdown", { x: 0, y: 0 });
+			await waitFor(10);
+			sendPointer(container, "pointermove", { x: 10, y: 0 });
+			running$.next(true);
+			running$.next(false);
+			await waitFor(10);
+			sendPointer(container, "pointerup", { x: 20, y: 0 });
+			await waitFor(10);
+		});
+
+		expect(expected).toMatchObject([{ type: "swipe" }]);
+		expect(values).toEqual([]);
+	});
 });
 
 describe("SwipeRecognizer with the speed at the release", () => {

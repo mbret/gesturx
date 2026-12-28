@@ -54,6 +54,22 @@ describe("gesturx", () => {
 		>();
 	});
 
+	it("exports the types of the configs and of custom gestures", () => {
+		// only tsc checks it, as part of npm run build
+		expectTypeOf<gesturx.GestureSettings>().toHaveProperty("fingers");
+		expectTypeOf<
+			gesturx.RecognizableConfig<gesturx.PanRecognizer[]>
+		>().toHaveProperty("recognizers");
+		expectTypeOf<
+			gesturx.RecognizableConfig<gesturx.PanRecognizer[]>
+		>().not.toHaveProperty("options");
+		expectTypeOf<gesturx.PanRecognizer>().toExtend<gesturx.RecognizerLike>();
+		expectTypeOf<gesturx.Recognizer>().toExtend<gesturx.RecognizerLike>();
+		expectTypeOf<
+			gesturx.RecognizableEvent<gesturx.PanRecognizer[]>["event"]
+		>().toEqualTypeOf<gesturx.PanEvent>();
+	});
+
 	it("takes any recognizer as a failWith source", () => {
 		// only tsc checks it, as part of npm run build
 		expectTypeOf<gesturx.PanRecognizer>().toExtend<gesturx.FailWith>();

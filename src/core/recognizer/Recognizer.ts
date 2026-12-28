@@ -6,7 +6,9 @@ import {
 	exhaustMap,
 	filter,
 	finalize,
+	ignoreElements,
 	map,
+	merge,
 	type Observable,
 	of,
 	Subject,
@@ -24,6 +26,7 @@ import {
 } from "../utils/events.ts";
 import { shareLatest } from "../utils/operators.ts";
 import { omitUnset } from "../utils/utils.ts";
+import { applyFailWith } from "./applyFailWith.ts";
 import type { Direction } from "./direction.ts";
 import { followPan } from "./followPan.ts";
 import type { RecognizerEvent } from "./RecognizerEvent.ts";
@@ -38,7 +41,11 @@ export type {
 	RecognizerEvent,
 };
 
-type PanConfig = {
+/**
+ * The settings of the gesture that `pan$` follows. A recognizer gives them
+ * from its options in `gestureSettings()`.
+ */
+export interface GestureSettings {
 	/**
 	 * The distance that a finger moves before the gesture starts, in px.
 	 *
@@ -66,13 +73,13 @@ type PanConfig = {
 	 * @default "all"
 	 */
 	direction?: Direction;
-};
+}
 
-const panSettingsOf = (panConfig: PanConfig = {}) => ({
-	fingers: Math.max(1, panConfig.fingers ?? 1),
-	threshold: Math.max(0, panConfig.threshold ?? 0),
-	delay: Math.max(0, panConfig.delay ?? 0),
-	direction: panConfig.direction ?? "all",
+const settingsOf = (settings: GestureSettings) => ({
+	fingers: Math.max(1, settings.fingers ?? 1),
+	threshold: Math.max(0, settings.threshold ?? 0),
+	delay: Math.max(0, settings.delay ?? 0),
+	direction: settings.direction ?? "all",
 });
 
 /**
@@ -168,7 +175,6 @@ export abstract class Recognizer<
 		Omit<RecognizerConfig<Options>, "container"> & {
 			/** `null` while the recognizer is detached. */
 			container: HTMLElement | null;
-			panConfig?: PanConfig;
 		}
 	>({ container: null });
 	private stateSubject = new BehaviorSubject<
@@ -180,8 +186,13 @@ export abstract class Recognizer<
 	private containerChanging = new Subject<void>();
 	/**
 	 * The gesture that the base class follows, with a `type` of `start`,
-	 * `move` or `end`. The second argument of `super()` sets its `fingers`,
-	 * `threshold`, `delay` and `direction`. It ignores `failWith`.
+	 * `move` or `end`. `gestureSettings()` sets its `fingers`, `threshold`,
+	 * `delay` and `direction`. It applies `failWith`: a gesture doesn't start
+	 * while a source runs, and a source that starts during a gesture ends it
+	 * at once with an end event. If the source starts in a handler of an event
+	 * of the gesture, the end event comes after that event. The fingers of a
+	 * gesture that `failWith` dropped or ended start no other gesture until
+	 * fewer fingers than it needs stay pressed.
 	 */
 	protected pan$: Observable<RecognizerPanEvent>;
 	/** The start events of `pan$`. */
@@ -261,8 +272,9 @@ export abstract class Recognizer<
 	abstract events$: Observable<Event>;
 
 	/**
-	 * `true` while one of the `failWith` sources runs. The streams of the base
-	 * class ignore `failWith`, so drop your events while it is `true`.
+	 * `true` while one of the `failWith` sources runs. It emits the current
+	 * value when subscribed, then each change. `pan$` applies `failWith`
+	 * already: read it for a gesture built on `pointerEvent$`, as a tap.
 	 */
 	protected failWithActive$: Observable<boolean>;
 
@@ -289,7 +301,19 @@ export abstract class Recognizer<
 				}),
 			);
 
-	constructor(config?: RecognizerConfig<Options>, panConfig?: PanConfig) {
+	/**
+	 * The settings of the gesture that `pan$` follows, from the current
+	 * `options`. The base class calls it at each pointer event while no gesture
+	 * runs, and a gesture keeps the settings that it had when its fingers
+	 * pressed. So new options apply from the next gesture. `options` has no
+	 * option set to `undefined` or `NaN`. The defaults are the ones of
+	 * `GestureSettings`.
+	 */
+	protected gestureSettings(_options: Options | undefined): GestureSettings {
+		return {};
+	}
+
+	constructor(config?: RecognizerConfig<Options>) {
 		// each press in the container, then the events of its pointer until its release, also outside the container
 		this.pointerRecord$ = this.container$.pipe(
 			switchMap((container) =>
@@ -356,30 +380,39 @@ export abstract class Recognizer<
 			shareLatest(),
 		);
 
-		this.pan$ = this.container$.pipe(
-			switchMap(() => {
-				const trackPointers$ = trackPointers(this.pointerRecord$).pipe(
-					shareLatest(),
-				);
+		/** The settings of the next gesture, from the current options. */
+		const currentSettings = () =>
+			settingsOf(this.gestureSettings(this.configSubject.getValue().options));
 
-				return trackPointers$.pipe(
-					filter(
-						({ pointers }) =>
-							pointers.length >=
-							panSettingsOf(this.configSubject.getValue().panConfig).fingers,
-					),
-					// trackPointers$ replays the update that gave the gesture its fingers
-					exhaustMap(() =>
-						followPan(
-							trackPointers$,
-							this.containerChanging,
-							panSettingsOf(this.configSubject.getValue().panConfig),
-						).pipe(scanToRecognizerEvent),
-					),
-				);
-			}),
-			shareDelivered(),
-		);
+		this.pan$ = merge(
+			// reads the sources while pan$ has a subscriber, so that a gesture knows at its start whether one runs
+			this.failWithActive$.pipe(ignoreElements()),
+			this.container$.pipe(
+				switchMap(() => {
+					const trackPointers$ = trackPointers(this.pointerRecord$).pipe(
+						shareLatest(),
+					);
+
+					return trackPointers$.pipe(
+						// trackPointers$ replays the update that gave the gesture its fingers
+						exhaustMap(({ pointers }) => {
+							const settings = currentSettings();
+
+							return pointers.length < settings.fingers
+								? EMPTY
+								: followPan(
+										trackPointers$,
+										this.containerChanging,
+										settings,
+									).pipe(
+										scanToRecognizerEvent,
+										applyFailWith(this.failWithActive$),
+									);
+						}),
+					);
+				}),
+			),
+		).pipe(shareDelivered());
 
 		this.panStart$ = this.pan$.pipe(
 			filter((event) => event.type === "start"),
@@ -408,13 +441,10 @@ export abstract class Recognizer<
 			distinctUntilChanged(),
 		);
 
-		this.updateInternal(config ?? {}, panConfig);
+		this.updateInternal(config ?? {});
 	}
 
-	private updateInternal(
-		config: Partial<RecognizerConfig<Options>>,
-		panConfig?: PanConfig,
-	) {
+	private updateInternal(config: Partial<RecognizerConfig<Options>>) {
 		const { container } = config;
 
 		if (
@@ -425,13 +455,10 @@ export abstract class Recognizer<
 			this.containerChanging.next();
 		}
 
-		this.mergeConfig(config, panConfig);
+		this.mergeConfig(config);
 	}
 
-	private mergeConfig(
-		config: Partial<RecognizerConfig<Options>>,
-		panConfig?: PanConfig,
-	) {
+	private mergeConfig(config: Partial<RecognizerConfig<Options>>) {
 		const existingConfig = this.configSubject.getValue();
 
 		this.configSubject.next({
@@ -445,10 +472,6 @@ export abstract class Recognizer<
 						...omitUnset(config.options),
 					} as Options)
 				: existingConfig.options,
-			panConfig: {
-				...existingConfig.panConfig,
-				...omitUnset(panConfig),
-			},
 		});
 	}
 
@@ -458,10 +481,7 @@ export abstract class Recognizer<
 	 * The later `update()` calls apply after it, in order. An `update()` from
 	 * the handler of an event that an `update()` causes applies right after it.
 	 */
-	public update(
-		config: Partial<RecognizerConfig<Options>>,
-		panConfig?: PanConfig,
-	) {
-		scheduleUpdate(() => this.updateInternal(config, panConfig));
+	public update(config: Partial<RecognizerConfig<Options>>) {
+		scheduleUpdate(() => this.updateInternal(config));
 	}
 }

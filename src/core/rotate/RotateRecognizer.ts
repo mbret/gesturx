@@ -1,24 +1,10 @@
+import { type Observable, scan } from "rxjs";
 import {
-	filter,
-	first,
-	map,
-	merge,
-	type Observable,
-	scan,
-	share,
-	switchMap,
-	takeUntil,
-	tap,
-	withLatestFrom,
-} from "rxjs";
-import { failWithEnd } from "../recognizer/failWithEnd.ts";
-import {
+	type GestureSettings,
 	Recognizer,
 	type RecognizerConfig,
 	type RecognizerPanEvent,
 } from "../recognizer/Recognizer.ts";
-import { shareLatest } from "../utils/operators.ts";
-import { omitUnset } from "../utils/utils.ts";
 import type {
 	RotateEvent,
 	RotateRecognizerOptions,
@@ -26,7 +12,11 @@ import type {
 
 export type { RotateEvent, RotateRecognizerOptions };
 
-type RotatingEvent = RecognizerPanEvent & { stepRotation: number };
+const rotateTypes = {
+	start: "rotateStart",
+	move: "rotateMove",
+	end: "rotateEnd",
+} as const satisfies Record<string, RotateEvent["type"]>;
 
 /**
  * Recognizes two or more fingers that turn around their center. It emits
@@ -40,86 +30,28 @@ export class RotateRecognizer extends Recognizer<
 > {
 	public events$: Observable<RotateEvent>;
 
-	constructor(config: RecognizerConfig<RotateRecognizerOptions> = {}) {
-		super(config, {
-			fingers: 2,
-			threshold: 15,
-			...omitUnset(config.options),
-		});
+	constructor(config?: RecognizerConfig<RotateRecognizerOptions>) {
+		super(config);
 
-		this.events$ = this.container$.pipe(
-			switchMap(() => {
-				const rotateStart$ = this.panStart$.pipe(
-					withLatestFrom(this.failWithActive$),
-					filter(([, failWithActive]) => !failWithActive),
-					map(([event]) => ({
-						...event,
-						type: "rotateStart" as const,
-						stepRotation: 0,
-					})),
-					shareLatest(),
-				);
-
-				const rotate$ = rotateStart$.pipe(
-					switchMap((rotateStartEvent) => {
-						let latestEvent: RotatingEvent = {
-							...rotateStartEvent,
-							type: "start",
-						};
-
-						const failingActive$ = this.failWithActive$.pipe(
-							filter((isActive) => isActive),
-							first(),
-						);
-
-						const events$ = this.pan$.pipe(
-							scan<RecognizerPanEvent, RotatingEvent>(
-								(previous, current) => ({
-									...current,
-									stepRotation: current.rotation - previous.rotation,
-								}),
-								latestEvent,
-							),
-							tap((event) => {
-								latestEvent = event;
-							}),
-							takeUntil(failingActive$),
-						);
-
-						// stopped by failWith: it ends on the angle it reached
-						const trailingEndEventIfFailed$ = failingActive$.pipe(
-							map(() =>
-								failWithEnd({
-									...latestEvent,
-									type: "end" as const,
-									stepRotation: 0,
-								}),
-							),
-							takeUntil(this.panEnd$),
-						);
-
-						return merge(events$, trailingEndEventIfFailed$);
-					}),
-					share(),
-				);
-
-				const rotateMove$ = rotate$.pipe(
-					filter((event) => event.type === "move"),
-					map((event) => ({ ...event, type: "rotateMove" as const })),
-				);
-
-				const rotateEnd$ = rotate$.pipe(
-					filter((event) => event.type === "end"),
-					map((event) => ({ ...event, type: "rotateEnd" as const })),
-				);
-
-				return merge(rotateStart$, rotateMove$, rotateEnd$);
-			}),
+		this.events$ = this.pan$.pipe(
+			scan<RecognizerPanEvent, RotateEvent, undefined>(
+				(previous, { type, ...event }) => ({
+					...event,
+					type: rotateTypes[type],
+					stepRotation:
+						type === "start" || !previous
+							? 0
+							: event.rotation - previous.rotation,
+				}),
+				undefined,
+			),
 			this.reportFingers((event) => event.type === "rotateEnd"),
 		);
 	}
 
-	public update(options: RecognizerConfig<RotateRecognizerOptions>) {
-		super.update(options, options.options);
+	protected override gestureSettings(
+		options: RotateRecognizerOptions = {},
+	): GestureSettings {
+		return { fingers: 2, threshold: 15, ...options };
 	}
 }

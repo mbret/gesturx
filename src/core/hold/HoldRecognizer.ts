@@ -1,18 +1,9 @@
+import { filter, map, type Observable } from "rxjs";
 import {
-	filter,
-	first,
-	map,
-	merge,
-	type Observable,
-	of,
-	startWith,
-	switchMap,
-	takeUntil,
-	withLatestFrom,
-} from "rxjs";
-import { failWithEnd } from "../recognizer/failWithEnd.ts";
-import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
-import { omitUnset } from "../utils/utils.ts";
+	type GestureSettings,
+	Recognizer,
+	type RecognizerConfig,
+} from "../recognizer/Recognizer.ts";
 import type {
 	HoldEvent,
 	HoldRecognizerOptions,
@@ -32,59 +23,23 @@ export class HoldRecognizer extends Recognizer<
 > {
 	public events$: Observable<HoldEvent>;
 
-	constructor(options: RecognizerConfig<HoldRecognizerOptions> = {}) {
-		super(options, {
-			fingers: 1,
-			delay: 500,
-			threshold: 0,
-			...omitUnset(options.options),
-		});
+	constructor(config?: RecognizerConfig<HoldRecognizerOptions>) {
+		super(config);
 
-		const start$ = this.panStart$.pipe(
-			withLatestFrom(this.failWithActive$),
-			filter(([, failWithActive]) => !failWithActive),
-			map(([event]) => {
-				return {
-					type: "holdStart" as const,
-					...event,
-				};
-			}),
-		);
-
-		this.events$ = start$.pipe(
-			switchMap((holdStartEvent) => {
-				const failingActive$ = this.failWithActive$.pipe(
-					filter((isActive) => isActive),
-					first(),
-				);
-
-				const end$ = this.panEnd$.pipe(
-					first(),
-					map((event) => {
-						return {
-							type: "holdEnd" as const,
-							...event,
-						};
-					}),
-					takeUntil(failingActive$),
-				);
-
-				// stopped by failWith: moving doesn't end a hold, so it ends where the fingers moved to
-				const trailingEndEventIfFailed$ = failingActive$.pipe(
-					withLatestFrom(this.panMove$.pipe(startWith(holdStartEvent))),
-					map(([, latestEvent]) =>
-						failWithEnd({ ...latestEvent, type: "holdEnd" as const }),
-					),
-					takeUntil(this.panEnd$),
-				);
-
-				return merge(of(holdStartEvent), end$, trailingEndEventIfFailed$);
-			}),
+		this.events$ = this.pan$.pipe(
+			// moving doesn't end a hold, and a hold has no move events
+			filter((event) => event.type !== "move"),
+			map(({ type, ...event }) => ({
+				...event,
+				type: type === "start" ? ("holdStart" as const) : ("holdEnd" as const),
+			})),
 			this.reportFingers((event) => event.type === "holdEnd"),
 		);
 	}
 
-	public update(options: RecognizerConfig<HoldRecognizerOptions>) {
-		super.update(options, options.options);
+	protected override gestureSettings(
+		options: HoldRecognizerOptions = {},
+	): GestureSettings {
+		return { delay: 500, ...options };
 	}
 }
