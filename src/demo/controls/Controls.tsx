@@ -1,115 +1,136 @@
-import { AccordionItemContent, Box } from "@chakra-ui/react";
-import type { ReactNode } from "react";
-import type { Settings } from "../App.tsx";
+import { Stack, Text } from "@chakra-ui/react";
+import type { PropsWithChildren } from "react";
 import {
 	AccordionItem,
+	AccordionItemContent,
 	AccordionItemTrigger,
 	AccordionRoot,
 } from "../chakra/ui/accordion.tsx";
-import { PanControl } from "../gesturesBox/PanControls.tsx";
-import { PinchControls } from "../gesturesBox/PinchControls.tsx";
-import { RotateControls } from "../gesturesBox/RotateControls.tsx";
-import { HoldControls } from "../holds/HoldControls.tsx";
-import { TapControls } from "../taps/TapControls.tsx";
+import { PanStatus } from "../gesturesBox/PanStatus.tsx";
+import { PinchStatus } from "../gesturesBox/PinchStatus.tsx";
+import { RotateStatus } from "../gesturesBox/RotateStatus.tsx";
+import { HoldStatus } from "../holds/HoldStatus.tsx";
+import { type Settings, updateInterval } from "../settings.ts";
 import type { AppRecognizable } from "../useRecognizable.ts";
-import { ControlBox } from "./ControlBox.tsx";
+import { OptionFields } from "./OptionFields.tsx";
+import { settingsFields } from "./settingsFields.tsx";
 
-const AccordionControlButton = ({ children }: { children: ReactNode }) => {
-	return (
-		<AccordionItemTrigger p={1} value="asdasd">
-			<Box as="span" flex="1" textAlign="left">
-				{children}
-			</Box>
+const Section = ({ title, children }: PropsWithChildren<{ title: string }>) => (
+	<AccordionItem value={title}>
+		<AccordionItemTrigger px={3} py={1}>
+			{title}
 		</AccordionItemTrigger>
-	);
-};
+		<AccordionItemContent px={3} pt={1} pb={4}>
+			<Stack gap={3}>{children}</Stack>
+		</AccordionItemContent>
+	</AccordionItem>
+);
 
 export const Controls = ({
 	fingers,
 	recognizable,
 	settings,
 	onSettingsChange,
-	setSettings,
 }: {
 	recognizable: AppRecognizable;
 	fingers: number;
-	onSettingsChange: (settings: Settings) => void;
-	setSettings: React.Dispatch<React.SetStateAction<Settings>>;
 	settings: Settings;
+	onSettingsChange: (settings: Settings) => void;
 }) => {
 	return (
 		<AccordionRoot
 			collapsible
 			multiple
-			position="absolute"
+			position="fixed"
+			top={0}
 			right={0}
 			zIndex={1}
-			width={150}
-			bgColor="white"
-			color="black"
+			width="200px"
+			maxHeight="100dvh"
+			overflowY="auto"
+			bgColor="bg.panel"
+			color="fg"
 		>
-			<AccordionItem defaultChecked value="fingers">
-				<AccordionControlButton>fingers</AccordionControlButton>
-				<AccordionItemContent p={1}>
-					<ControlBox>fingers: {fingers}</ControlBox>
-				</AccordionItemContent>
-			</AccordionItem>
+			<Section title="Recognizable">
+				<Text fontSize="xs" color="fg.muted">
+					Shared by tap, pan, pinch, rotate, swipe and hold.
+				</Text>
+				<Text fontSize="xs">fingers: {fingers}</Text>
+				<OptionFields
+					fields={settingsFields.shared}
+					options={settings.shared}
+					onChange={(shared) => onSettingsChange({ ...settings, shared })}
+				/>
+			</Section>
 
-			<AccordionItem value="taps">
-				<AccordionControlButton>taps</AccordionControlButton>
-				<AccordionItemContent p={1}>
-					<TapControls
-						value={settings.maxTaps}
-						onChange={(value) => {
-							onSettingsChange({ ...settings, maxTaps: value });
-						}}
-					/>
-				</AccordionItemContent>
-			</AccordionItem>
+			<Section title="tap">
+				<OptionFields
+					fields={settingsFields.tap}
+					options={settings.tap}
+					onChange={(tap) =>
+						onSettingsChange({
+							...settings,
+							tap: updateInterval(settings.tap, tap),
+						})
+					}
+				/>
+			</Section>
 
-			<AccordionItem value="pan">
-				<AccordionControlButton>pan</AccordionControlButton>
-				<AccordionItemContent p={1}>
-					<PanControl
-						recognizable={recognizable}
-						settings={settings}
-						setSettings={setSettings}
-					/>
-				</AccordionItemContent>
-			</AccordionItem>
+			<Section title="pan">
+				<PanStatus recognizable={recognizable} />
+				<OptionFields
+					fields={settingsFields.pan}
+					options={settings.pan}
+					onChange={(pan) => onSettingsChange({ ...settings, pan })}
+				/>
+			</Section>
 
-			<AccordionItem value="hold">
-				<AccordionControlButton>hold</AccordionControlButton>
-				<AccordionItemContent p={1}>
-					<HoldControls
-						recognizable={recognizable}
-						settings={settings}
-						setSettings={setSettings}
-					/>
-				</AccordionItemContent>
-			</AccordionItem>
+			<Section title="pinch">
+				<PinchStatus recognizable={recognizable} />
+				<OptionFields
+					fields={settingsFields.pinch}
+					options={settings.pinch}
+					onChange={(pinch) => onSettingsChange({ ...settings, pinch })}
+				/>
+			</Section>
 
-			<AccordionItem value="rotate">
-				<AccordionControlButton>rotate</AccordionControlButton>
-				<AccordionItemContent p={1}>
-					<RotateControls
-						recognizable={recognizable}
-						settings={settings}
-						setSettings={setSettings}
-					/>
-				</AccordionItemContent>
-			</AccordionItem>
+			<Section title="rotate">
+				<RotateStatus recognizable={recognizable} />
+				<OptionFields
+					fields={settingsFields.rotate}
+					options={settings.rotate}
+					onChange={(rotate) => onSettingsChange({ ...settings, rotate })}
+				/>
+			</Section>
 
-			<AccordionItem value="pinch">
-				<AccordionControlButton>pinch</AccordionControlButton>
-				<AccordionItemContent p={1}>
-					<PinchControls
-						recognizable={recognizable}
-						settings={settings}
-						setSettings={setSettings}
-					/>
-				</AccordionItemContent>
-			</AccordionItem>
+			<Section title="swipe">
+				<OptionFields
+					fields={settingsFields.swipe}
+					options={settings.swipe}
+					onChange={(swipe) => onSettingsChange({ ...settings, swipe })}
+				/>
+			</Section>
+
+			<Section title="hold">
+				<HoldStatus recognizable={recognizable} />
+				<OptionFields
+					fields={settingsFields.hold}
+					options={settings.hold}
+					onChange={(hold) => onSettingsChange({ ...settings, hold })}
+				/>
+			</Section>
+
+			<Section title="offset()">
+				<Text fontSize="xs" color="fg.muted">
+					For the card in its box. By default, offset() has no bounds, a
+					rubberband of 0 and no inertia.
+				</Text>
+				<OptionFields
+					fields={settingsFields.offset}
+					options={settings.offset}
+					onChange={(offset) => onSettingsChange({ ...settings, offset })}
+				/>
+			</Section>
 		</AccordionRoot>
 	);
 };

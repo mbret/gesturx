@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import type { Settings } from "../App.tsx";
 import type { AppRecognizable } from "../useRecognizable.ts";
 
 export const usePinch = ({
 	recognizable,
 }: {
 	recognizable: AppRecognizable;
-	settings: Settings;
 }) => {
 	const [boxScale, setBoxScale] = useState(1);
 
