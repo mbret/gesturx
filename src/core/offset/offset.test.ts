@@ -6,6 +6,7 @@ import {
 	expect,
 	expectTypeOf,
 	it,
+	onTestFinished,
 	vi,
 } from "vitest";
 import { createContainer } from "../../tests/utils.ts";
@@ -16,7 +17,7 @@ import type { PinchEvent } from "../pinch/PinchRecognizer.ts";
 import { PinchRecognizer } from "../pinch/PinchRecognizer.ts";
 import type { RotateEvent } from "../rotate/RotateRecognizer.ts";
 import type { TapEvent } from "../tap/TapRecognizer.ts";
-import { sendPointer } from "../testing/index.ts";
+import { type Point, sendPointer, setupGestures } from "../testing/index.ts";
 import {
 	type GestureEvent,
 	type OffsetEvent,
@@ -32,8 +33,9 @@ const gestureEvent = <T extends string>(
 		deltaY = 0,
 		velocityX = 0,
 		velocityY = 0,
+		center = { x: 0, y: 0 },
 	}: Partial<
-		Pick<PanEvent, "deltaX" | "deltaY" | "velocityX" | "velocityY">
+		Pick<PanEvent, "deltaX" | "deltaY" | "velocityX" | "velocityY" | "center">
 	> = {},
 ) => ({
 	type,
@@ -41,7 +43,7 @@ const gestureEvent = <T extends string>(
 	deltaY,
 	velocityX,
 	velocityY,
-	center: { x: 0, y: 0 },
+	center,
 	event: new PointerEvent("pointermove"),
 	pointers: [],
 	deltaTime: 0,
@@ -58,8 +60,12 @@ const pan = (
 	more: Parameters<typeof gestureEvent>[1] = {},
 ): PanEvent => gestureEvent(type, { deltaX, ...more });
 
-const pinch = (type: PinchEvent["type"], scale: number): PinchEvent => ({
-	...gestureEvent(type),
+const pinch = (
+	type: PinchEvent["type"],
+	scale: number,
+	more: Parameters<typeof gestureEvent>[1] = {},
+): PinchEvent => ({
+	...gestureEvent(type, more),
 	scale,
 	deltaDistance: 0,
 	stepDistance: 0,
@@ -441,18 +447,263 @@ describe("offset", () => {
 		});
 	});
 
-	it("gives the error of a bounds function to the subscriber", () => {
-		const broken = new Error("no layout");
-		const { send, error } = follow<PanEvent>({
-			bounds: () => {
-				throw broken;
-			},
+	describe("with origin", () => {
+		const origin = { x: 200, y: 200 };
+
+		/** Where a point of the content shows, from where it is without the transform. */
+		const shownAt = (
+			point: Point,
+			event: OffsetEvent<PinchEvent> | undefined,
+		) => ({
+			x:
+				origin.x +
+				(event?.offsetX ?? 0) +
+				(event?.offsetScale ?? 1) * (point.x - origin.x),
+			y:
+				origin.y +
+				(event?.offsetY ?? 0) +
+				(event?.offsetScale ?? 1) * (point.y - origin.y),
 		});
 
-		send(pan("panStart"));
+		it("keeps the point of the content under the center of a pinch", () => {
+			const { send, events } = follow<PinchEvent>({ origin });
+			const center = { x: 300, y: 300 };
 
-		expect(error()).toBe(broken);
+			send(
+				pinch("pinchStart", 1, { center }),
+				pinch("pinchMove", 2, { center }),
+				pinch("pinchMove", 4, { center }),
+				pinch("pinchEnd", 4, { center: { x: 350, y: 300 } }),
+			);
+
+			expect(events).toMatchObject([
+				{ offsetX: 0, offsetY: 0, offsetScale: 1 },
+				{ offsetX: -100, offsetY: -100, offsetScale: 2 },
+				{ offsetX: -300, offsetY: -300, offsetScale: 4 },
+				// the finger that stays doesn't move the offset
+				{ offsetX: -300, offsetY: -300, offsetScale: 4 },
+			]);
+		});
+
+		it("keeps that point under the center when the center moves", () => {
+			const { send, events } = follow<PinchEvent>({ origin });
+			const point = { x: 300, y: 300 };
+
+			send(
+				pinch("pinchStart", 1, { center: point }),
+				pinch("pinchMove", 1.5, {
+					center: { x: 330, y: 290 },
+					deltaX: 30,
+					deltaY: -10,
+				}),
+				pinch("pinchMove", 2, {
+					center: { x: 350, y: 280 },
+					deltaX: 50,
+					deltaY: -20,
+				}),
+			);
+
+			expect(shownAt(point, events[1])).toEqual({ x: 330, y: 290 });
+			expect(shownAt(point, events[2])).toEqual({ x: 350, y: 280 });
+		});
+
+		it("starts the next pinch from the scale and the offset of the previous one", () => {
+			const { send, events } = follow<PinchEvent>({ origin });
+			const center = { x: 100, y: 200 };
+
+			send(
+				pinch("pinchStart", 1, { center: { x: 300, y: 300 } }),
+				pinch("pinchEnd", 2, { center: { x: 300, y: 300 } }),
+				// the point at (200, 250) without the transform is at (100, 200)
+				pinch("pinchStart", 1, { center }),
+				pinch("pinchMove", 1.5, { center }),
+			);
+
+			expect(shownAt({ x: 200, y: 250 }, events[2])).toEqual(center);
+			expect(shownAt({ x: 200, y: 250 }, events[3])).toEqual(center);
+			expect(last(events)?.offsetScale).toBe(3);
+		});
+
+		it("scales around the fingers that are left after one of three releases", () => {
+			const container = createContainer();
+			const events: OffsetEvent<PinchEvent>[] = [];
+			const subscription = new PinchRecognizer({ container }).events$
+				.pipe(offset({ origin }))
+				.subscribe((event) => events.push(event));
+			const send = (
+				type: "pointerdown" | "pointermove" | "pointerup",
+				pointerId: number,
+				x: number,
+				y: number,
+			) => sendPointer(container, type, { x, y }, { pointerId });
+
+			send("pointerdown", 1, 200, 300);
+			send("pointerdown", 2, 400, 300);
+			send("pointerdown", 3, 300, 600);
+			send("pointerup", 1, 200, 300);
+			// the distance of the two fingers left doubles, around (350, 450)
+			send("pointermove", 2, 450, 150);
+			send("pointermove", 3, 250, 750);
+			subscription.unsubscribe();
+
+			const center = { x: 350, y: 450 };
+			const shown = shownAt(center, last(events));
+
+			expect(last(events)).toMatchObject({ type: "pinchMove", offsetScale: 2 });
+			expect(shown.x).toBeCloseTo(center.x);
+			expect(shown.y).toBeCloseTo(center.y);
+		});
+
+		it("stops the offset when the scale stops at its bound", () => {
+			const { send, events } = follow<PinchEvent>({
+				origin,
+				bounds: { scale: [1, 2] },
+			});
+			const center = { x: 300, y: 300 };
+
+			send(
+				pinch("pinchStart", 1, { center }),
+				pinch("pinchMove", 2, { center }),
+				pinch("pinchMove", 3, { center }),
+				pinch("pinchMove", 1.5, { center }),
+			);
+
+			expect(events.slice(1)).toMatchObject([
+				{ offsetX: -100, offsetY: -100, offsetScale: 2 },
+				{ offsetX: -100, offsetY: -100, offsetScale: 2 },
+				{ offsetX: -50, offsetY: -50, offsetScale: 1.5 },
+			]);
+		});
+
+		it("scales around the fingers when new bounds change the scale at a start event", () => {
+			let max = 4;
+			const { send, events } = follow<PinchEvent>({
+				origin,
+				bounds: () => ({ scale: [1, max] }),
+			});
+			const center = { x: 300, y: 300 };
+
+			send(
+				pinch("pinchStart", 1, { center }),
+				pinch("pinchEnd", 4, { center }),
+			);
+			max = 2;
+			send(pinch("pinchStart", 1, { center }));
+
+			expect(events.slice(1)).toMatchObject([
+				{ offsetX: -300, offsetY: -300, offsetScale: 4 },
+				{ offsetX: -100, offsetY: -100, offsetScale: 2 },
+			]);
+		});
+
+		it("applies the bounds of the offset after the scale", () => {
+			const { send, events } = follow<PinchEvent>({
+				origin,
+				bounds: { x: [-60, 60] },
+			});
+			const center = { x: 300, y: 200 };
+
+			send(
+				pinch("pinchStart", 1, { center }),
+				pinch("pinchMove", 2, { center }),
+				pinch("pinchMove", 1.5, { center }),
+			);
+
+			expect(offsetsX(events)).toEqual([0, -60, -50]);
+		});
+
+		it("keeps the point under fingers that meet and part again", () => {
+			const { send, events } = follow<PinchEvent>({ origin });
+			const center = { x: 300, y: 300 };
+
+			send(
+				pinch("pinchStart", 1, { center }),
+				pinch("pinchMove", 0, { center }),
+				pinch("pinchMove", 2, { center }),
+			);
+
+			expect(shownAt(center, last(events))).toEqual(center);
+		});
+
+		it("reads the origin from a function at each start event", () => {
+			let x = 200;
+			const { send, events } = follow<PinchEvent>({
+				origin: () => ({ x, y: 0 }),
+			});
+			const center = { x: 300, y: 0 };
+
+			send(pinch("pinchStart", 1, { center }));
+			x = 0;
+			send(
+				pinch("pinchEnd", 2, { center }),
+				pinch("pinchStart", 1, { center }),
+				pinch("pinchEnd", 2, { center }),
+			);
+
+			// 100 px from the first origin, then 300 + 100 px from the second one
+			expect(offsetsX(events)).toEqual([0, -100, -100, -500]);
+		});
+
+		it("keeps a photo under the fingers, or the cursor of a trackpad", async () => {
+			vi.useFakeTimers();
+			onTestFinished(() => {
+				vi.useRealTimers();
+			});
+
+			const photo = createContainer();
+			const gestures = setupGestures({
+				advanceTimers: vi.advanceTimersByTimeAsync,
+			});
+			const pinchRecognizer = new PinchRecognizer({ container: photo });
+			const panRecognizer = new PanRecognizer({
+				container: photo,
+				failWith: [pinchRecognizer],
+			});
+			const events: OffsetEvent<PanEvent | PinchEvent>[] = [];
+			const subscription = merge(panRecognizer.events$, pinchRecognizer.events$)
+				.pipe(offset({ origin, bounds: { scale: [1, 4] } }))
+				.subscribe((event) => events.push(event));
+
+			await gestures.pinch(photo, { at: { x: 300, y: 300 }, scale: 2 });
+
+			const zoomed = last(events);
+
+			await gestures.trackpadPinch(photo, {
+				at: { x: 300, y: 300 },
+				scale: 0.5,
+			});
+			subscription.unsubscribe();
+
+			expect(zoomed).toMatchObject({
+				type: "pinchEnd",
+				offsetX: expect.closeTo(-100),
+				offsetY: expect.closeTo(-100),
+				offsetScale: 2,
+			});
+			expect(last(events)).toMatchObject({
+				type: "pinchEnd",
+				offsetX: expect.closeTo(0),
+				offsetY: expect.closeTo(0),
+				offsetScale: expect.closeTo(1),
+			});
+		});
 	});
+
+	it.each(["bounds", "origin"])(
+		"gives the error of a function in %s to the subscriber",
+		(option) => {
+			const broken = new Error("no layout");
+			const { send, error } = follow<PanEvent>({
+				[option]: () => {
+					throw broken;
+				},
+			});
+
+			send(pan("panStart"));
+
+			expect(error()).toBe(broken);
+		},
+	);
 
 	describe("with inertia", () => {
 		beforeEach(() => {

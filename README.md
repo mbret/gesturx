@@ -455,13 +455,14 @@ The deltas of the events start again at 0 at each gesture. `offset()` is an rxjs
 | `offsetRotation`     | The `rotation` of the gesture, added to where the previous gesture ended, in degrees. It starts at 0. Every gesture with two fingers or more turns it, as a pinch or a pan. |
 | `inertia`            | `true` for the events of the inertia, after the release of the fingers. See [Inertia](#inertia).                                                                            |
 
-The bounds, the rubber band and the inertia change them, as the options below say.
+The origin, the bounds, the rubber band and the inertia change them, as the options below say.
 
-| Option       | Default | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bounds`     | none    | The limits of the offset: `{ x, y, scale, rotation }`, each `[min, max]` and each optional. A function that returns them runs at each start event, so that the bounds can follow the layout. A `min` greater than `max` swaps with it, so that `[0, box - content]` holds content that is smaller or larger than its box. At the end event, the offset goes back inside the bounds, unless the next gesture stops the inertia first.                                             |
-| `rubberband` | `0`     | How far `offsetX` and `offsetY` go past their bounds during a gesture, from 0 to 1. At a bound, the offset moves this share of the move of the fingers. Farther out, it moves less and less, and never goes past the bound by more than the width of the bounds. Bounds with an infinite side keep the same share at any distance. At 0, or between a `min` and a `max` that are equal, the offset stops at the bound. `offsetScale` and `offsetRotation` always stop at theirs. |
-| `inertia`    | `false` | Keeps `offsetX` and `offsetY` moving after the release of the fingers. Pass `true`, or `{ deceleration }` to set how fast the speed drops, in px/ms² and more than 0. The default `deceleration` is `0.002`.                                                                                                                                                                                                                                                                     |
+| Option       | Default | Meaning                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `origin`     | none    | Where the `transform-origin` of the content is on the screen without the transform: `{ x, y }`, in client coordinates. A function that returns it runs at each start event, so that the origin can follow the layout. With it, a pinch scales the content around the fingers, or around the cursor for a trackpad pinch: `offsetX` and `offsetY` move so that the point of the content there stays there. Without it, the content scales around its `transform-origin`, and that point slides away. The content still turns around its `transform-origin` with `offsetRotation`. The bounds apply after it: `x` and `y` bounds that are too narrow for the new scale move that point away from the fingers. |
+| `bounds`     | none    | The limits of the offset: `{ x, y, scale, rotation }`, each `[min, max]` and each optional. A function that returns them runs at each start event, so that the bounds can follow the layout. A `min` greater than `max` swaps with it, so that `[0, box - content]` holds content that is smaller or larger than its box. At the end event, the offset goes back inside the bounds, unless the next gesture stops the inertia first.                                                                                                                                                                                                                                                                        |
+| `rubberband` | `0`     | How far `offsetX` and `offsetY` go past their bounds during a gesture, from 0 to 1. At a bound, the offset moves this share of the move of the fingers. Farther out, it moves less and less, and never goes past the bound by more than the width of the bounds. Bounds with an infinite side keep the same share at any distance. At 0, or between a `min` and a `max` that are equal, the offset stops at the bound. `offsetScale` and `offsetRotation` always stop at theirs.                                                                                                                                                                                                                            |
+| `inertia`    | `false` | Keeps `offsetX` and `offsetY` moving after the release of the fingers. Pass `true`, or `{ deceleration }` to set how fast the speed drops, in px/ms² and more than 0. The default `deceleration` is `0.002`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 
 A card that moves in its box, and keeps moving after a flick:
 
@@ -493,19 +494,31 @@ pan.events$
 	});
 ```
 
-To move one element with several recognizers, merge their events into one `offset()`. Their gestures must not overlap, so give them [failWith](#failwith): a gesture then ends before the next one starts. A pinch and a rotation run at the same time, so don't merge them. The `offset()` of a pinch gives both `offsetScale` and `offsetRotation`. A photo that pans and zooms, and keeps its zoom from one pinch to the next:
+To move one element with several recognizers, merge their events into one `offset()`. Their gestures must not overlap, so give them [failWith](#failwith): a gesture then ends before the next one starts. A pinch and a rotation run at the same time, so don't merge them. The `offset()` of a pinch gives both `offsetScale` and `offsetRotation`.
+
+A photo that pans, zooms around the fingers, and keeps its zoom from one pinch to the next. The photo fills its frame, so its `transform-origin` without the transform is the center of the frame. Read the box of the frame, because the box of the photo moves with the transform:
 
 ```ts
 import { merge } from "rxjs";
 import { offset, PanRecognizer, PinchRecognizer } from "gesturx";
 
+const frame = document.getElementById("frame")!;
 const photo = document.getElementById("photo")!;
 const pinch = new PinchRecognizer({ container: photo });
 // a pinch ends the pan
 const pan = new PanRecognizer({ container: photo, failWith: [pinch] });
 
 merge(pan.events$, pinch.events$)
-	.pipe(offset({ bounds: { scale: [1, 4] } }))
+	.pipe(
+		offset({
+			origin: () => {
+				const { left, top, width, height } = frame.getBoundingClientRect();
+
+				return { x: left + width / 2, y: top + height / 2 };
+			},
+			bounds: { scale: [1, 4] },
+		}),
+	)
 	.subscribe(({ offsetX, offsetY, offsetScale }) => {
 		photo.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${offsetScale})`;
 	});
