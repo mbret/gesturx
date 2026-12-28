@@ -171,7 +171,7 @@ const recognizers: [string, AnyRecognizer, object, string[], () => unknown][] =
 				await turn([0, 5, 30, 60]);
 			},
 		],
-		["PinchRecognizer", PinchRecognizer, {}, ["threshold"], spread],
+		["PinchRecognizer", PinchRecognizer, {}, ["fingers", "threshold"], spread],
 		[
 			"HoldRecognizer with delay 0",
 			HoldRecognizer,
@@ -185,7 +185,7 @@ const recognizers: [string, AnyRecognizer, object, string[], () => unknown][] =
 			"TapRecognizer",
 			TapRecognizer,
 			{},
-			["maxTaps", "maxPressTime", "tolerance"],
+			["fingers", "maxTaps", "maxPressTime", "tolerance"],
 			tapThenSlide,
 		],
 		[
@@ -199,7 +199,7 @@ const recognizers: [string, AnyRecognizer, object, string[], () => unknown][] =
 			"SwipeRecognizer",
 			SwipeRecognizer,
 			{},
-			["minVelocity", "direction"],
+			["fingers", "minVelocity", "direction"],
 			swipe,
 		],
 	];
