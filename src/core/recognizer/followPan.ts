@@ -1,10 +1,7 @@
 import { Observable, type Subscription, timer } from "rxjs";
-import type { PointerRecord } from "../utils/events.ts";
+import type { PointersUpdate } from "../utils/events.ts";
 import { calculateAxisDistance } from "../utils/geometry.ts";
 import { type Direction, directionOf } from "./direction.ts";
-
-/** A record, with the pressed pointers after it, from `trackPointers`. */
-type PointersUpdate = PointerRecord & { pointers: PointerEvent[] };
 
 /**
  * The start, moves and end of the gesture that begins with the latest update

@@ -1,5 +1,18 @@
-import { filter, map, type Observable, share, switchMap } from "rxjs";
-import { Recognizer, type RecognizerConfig } from "../recognizer/Recognizer.ts";
+import {
+	filter,
+	map,
+	merge,
+	type Observable,
+	of,
+	share,
+	switchMap,
+	takeUntil,
+} from "rxjs";
+import {
+	type GestureSettings,
+	Recognizer,
+	type RecognizerConfig,
+} from "../recognizer/Recognizer.ts";
 import { isRecognizedAsSwipe } from "./operators.ts";
 import type {
 	SwipeEvent,
@@ -9,7 +22,7 @@ import type {
 export type { SwipeEvent, SwipeRecognizerOptions };
 
 /**
- * Recognizes a finger that releases after a fast move. It emits `swipe`.
+ * Recognizes fingers that release after a fast move. It emits `swipe`.
  *
  * @see https://github.com/mbret/gesturx#swipe
  */
@@ -25,13 +38,18 @@ export class SwipeRecognizer extends Recognizer<
 		this.events$ = this.container$.pipe(
 			switchMap(() => {
 				return this.panStart$.pipe(
-					switchMap(() => {
-						const { minVelocity = 0.9, direction = "all" } =
-							this.configSubject.getValue().options ?? {};
+					switchMap((start) => {
+						const { options } = this.configSubject.getValue();
+						const { minVelocity = 0.9, direction = "all" } = options ?? {};
+						const { fingers = 1 } = this.gestureSettings(options);
+
+						const hasMoreFingers$ = merge(of(start), this.panMove$).pipe(
+							filter(({ pointers }) => pointers.length > fingers),
+						);
 
 						return this.panEnd$.pipe(
-							// the gesture needs one finger, so only `failWith` and a container update, null included, end it with a finger still pressed
-							filter((event) => !event.pointers.length),
+							// `failWith` and a container update, null included, end the gesture with its fingers still pressed
+							filter(({ pointers }) => pointers.length < fingers),
 							isRecognizedAsSwipe(minVelocity, direction),
 							map((event) => ({
 								...event,
@@ -40,11 +58,18 @@ export class SwipeRecognizer extends Recognizer<
 									(Math.atan2(event.velocityY, event.velocityX) * 180) /
 									Math.PI,
 							})),
+							takeUntil(hasMoreFingers$),
 						);
 					}),
 					share(),
 				);
 			}),
 		);
+	}
+
+	protected override gestureSettings({
+		fingers = 1,
+	}: SwipeRecognizerOptions = {}): GestureSettings {
+		return { fingers: Math.max(1, fingers) };
 	}
 }

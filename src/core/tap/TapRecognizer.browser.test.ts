@@ -1,6 +1,8 @@
+import { merge } from "rxjs";
 import { describe, expect, it } from "vitest";
 import {
 	createContainer,
+	hasTouch,
 	mouse,
 	pointerTypes,
 	touch,
@@ -70,3 +72,58 @@ describe.each(pointerTypes)("Given a %s", (pointerType) => {
 		expect(events.map(({ type, taps }) => [type, taps])).toEqual([["tap", 2]]);
 	});
 });
+
+/**
+ * Chromium holds back timers for about 100 ms after a touch press, so the
+ * release comes before the timer of `maxPressTime`.
+ */
+it.runIf(hasTouch)(
+	"a touch longer than maxPressTime is no tap, even with a late timer",
+	async () => {
+		const recognizer = new TapRecognizer({
+			container: createContainer(),
+			options: { maxPressTime: 40 },
+		});
+
+		const events = await eventsFor(recognizer.events$, () =>
+			touch([
+				{ at: 0, type: "touchStart", points: [{ id: 1, x: 100, y: 100 }] },
+				{ at: 80, type: "touchEnd", points: [] },
+			]),
+		);
+
+		expect(events).toEqual([]);
+	},
+);
+
+it.runIf(hasTouch)(
+	"two fingers tap with fingers 2 only, though they press and release one after the other",
+	async () => {
+		const container = createContainer();
+		const oneFinger = new TapRecognizer({
+			container,
+			options: { maxPressTime },
+		});
+		const twoFingers = new TapRecognizer({
+			container,
+			options: { fingers: 2, maxPressTime },
+		});
+		const left = { id: 1, x: 100, y: 100 };
+		const right = { id: 2, x: 200, y: 100 };
+
+		const events = await eventsFor(
+			merge(oneFinger.events$, twoFingers.events$),
+			() =>
+				touch([
+					{ at: 0, type: "touchStart", points: [left] },
+					{ at: 20, type: "touchStart", points: [left, right] },
+					{ at: 60, type: "touchEnd", points: [left] },
+					{ at: 80, type: "touchEnd", points: [] },
+				]),
+		);
+
+		expect(
+			events.map(({ pointers, center }) => [pointers.length, center]),
+		).toEqual([[2, { x: 150, y: 100 }]]);
+	},
+);

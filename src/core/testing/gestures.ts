@@ -92,21 +92,21 @@ export interface MoveOptions {
 }
 
 /** The options of `tap()`. */
-export interface TapOptions {
+export type TapOptions = Pointers & {
 	/**
-	 * Where the pointer presses.
+	 * The center of the fingers.
 	 *
 	 * @default the center of the element
 	 */
 	at?: Point;
 	/**
-	 * The number of presses.
+	 * The number of taps.
 	 *
 	 * @default 1
 	 */
 	taps?: number;
 	/**
-	 * The time that each press lasts, in ms.
+	 * The time that the fingers stay pressed in each tap, in ms.
 	 *
 	 * @default 50
 	 */
@@ -117,13 +117,7 @@ export interface TapOptions {
 	 * @default 50
 	 */
 	interval?: number;
-	/**
-	 * The type of the pointer.
-	 *
-	 * @default "touch"
-	 */
-	pointerType?: PointerType;
-}
+};
 
 /** The options of `hold()`. */
 export type HoldOptions = Pointers & {
@@ -255,7 +249,7 @@ export interface SetupGesturesOptions {
  * negative duration.
  */
 export interface Gestures {
-	/** The pointer presses and releases `taps` times. */
+	/** The fingers press and release together, `taps` times. */
 	tap(element: Element, options?: TapOptions): Promise<void>;
 	/** The fingers press, and release after `duration`, without a move. */
 	hold(element: Element, options?: HoldOptions): Promise<void>;
@@ -433,24 +427,24 @@ export const setupGestures = ({
 	};
 
 	return {
-		tap: async (
-			element,
-			{
+		tap: async (element, options = {}) => {
+			const {
 				at = centerOf(element),
 				taps = 1,
 				pressTime = 50,
 				interval = 50,
 				pointerType = "touch",
-			} = {},
-		) => {
+			} = options;
+			const points = fingersAround(at, fingersOf(options));
+
 			checkCount("taps", taps);
 			checkTime("pressTime", pressTime);
 			checkTime("interval", interval);
 
 			for (let tap = 1; tap <= taps; tap++) {
-				sendAll(element, "pointerdown", [at], pointerType);
+				sendAll(element, "pointerdown", points, pointerType);
 				await wait(pressTime);
-				sendAll(element, "pointerup", [at], pointerType);
+				sendAll(element, "pointerup", points, pointerType);
 				await wait(tap < taps ? interval : 0);
 			}
 		},

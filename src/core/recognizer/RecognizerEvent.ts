@@ -19,7 +19,8 @@ export interface RecognizerEvent<Source extends UIEvent = PointerEvent> {
 	/**
 	 * The latest `PointerEvent` of each finger that is still pressed. An end
 	 * event leaves out the finger that released, so a one-finger `panEnd` has
-	 * none. A tap has its last press. A trackpad pinch has none.
+	 * none. A swipe leaves it out too. A tap has the press of each finger of
+	 * its last tap. A trackpad pinch has none.
 	 */
 	pointers: PointerEvent[];
 	/** The time since the start event, in ms. */

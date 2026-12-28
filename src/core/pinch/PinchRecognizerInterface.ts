@@ -40,9 +40,17 @@ export interface PinchEvent extends RecognizerEvent<PointerEvent | WheelEvent> {
 /** The options of `PinchRecognizer`. */
 export interface PinchRecognizerOptions {
 	/**
+	 * The fingers that the pinch needs, 2 or more. A lower value counts as 2.
+	 * The pinch ends when fewer fingers stay pressed. A trackpad pinch ignores
+	 * it.
+	 *
+	 * @default 2
+	 */
+	fingers?: number;
+	/**
 	 * The distance that a finger moves before the pinch starts, in px. At 0,
-	 * the pinch starts when the second finger presses. A trackpad pinch starts
-	 * at its first event.
+	 * the pinch starts when the last of its `fingers` presses. A trackpad pinch
+	 * starts at its first event.
 	 *
 	 * @default 0
 	 */

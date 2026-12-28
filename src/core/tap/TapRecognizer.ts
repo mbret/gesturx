@@ -1,14 +1,8 @@
 import {
-	buffer,
-	debounceTime,
+	EMPTY,
 	exhaustMap,
 	filter,
-	first,
-	ignoreElements,
-	map,
-	merge,
 	type Observable,
-	of,
 	switchMap,
 	takeUntil,
 } from "rxjs";
@@ -17,11 +11,7 @@ import { scanToRecognizerEvent } from "../recognizer/scanToRecognizerEvent.ts";
 import { shareDelivered } from "../recognizer/updates.ts";
 import { trackPointers } from "../utils/events.ts";
 import { shareLatest } from "../utils/operators.ts";
-import { filterNotEmpty } from "../utils/utils.ts";
-import {
-	takeWhenOutsideThreshold,
-	takeWhenPressedTooLong,
-} from "./operators.ts";
+import { followTaps } from "./followTaps.ts";
 import type {
 	TapEvent,
 	TapRecognizerOptions,
@@ -30,8 +20,8 @@ import type {
 export type { TapEvent, TapRecognizerOptions };
 
 /**
- * Recognizes a finger that presses and releases quickly, one or more times.
- * It emits `tap`, and `taps` counts the presses.
+ * Recognizes fingers that press and release quickly, one or more times. It
+ * emits `tap`, and `taps` counts the taps.
  *
  * @see https://github.com/mbret/gesturx#tap
  */
@@ -43,102 +33,38 @@ export class TapRecognizer extends Recognizer<TapRecognizerOptions, TapEvent> {
 
 		this.events$ = this.container$.pipe(
 			switchMap(() => {
-				const activePointers$ = trackPointers(this.pointerRecord$).pipe(
+				const trackPointers$ = trackPointers(this.pointerRecord$).pipe(
 					shareLatest(),
 				);
 
-				const hasMoreThanOneActivePointer$ = activePointers$.pipe(
-					filter(({ pointers }) => pointers.length > 1),
-				);
+				return trackPointers$.pipe(
+					// trackPointers$ replays the press that begins the taps
+					exhaustMap(({ kind, pointers }) => {
+						// the fingers of taps that failed begin no other taps until they all release
+						if (kind !== "press" || pointers.length > 1) {
+							return EMPTY;
+						}
 
-				/**
-				 * Collects the presses until `interval` after a release that no
-				 * press followed: a press still down is part of the taps.
-				 */
-				const bufferPointerDowns =
-					(interval: number) => (stream: Observable<PointerEvent>) =>
-						stream.pipe(
-							buffer(
-								merge(this.pointerDown$, this.pointerUp$).pipe(
-									debounceTime(interval),
-									filter((event) => event.type === "pointerup"),
-								),
-							),
-							first(),
-						);
+						const {
+							fingers = 1,
+							maxTaps = 1,
+							interval = maxTaps > 1 ? 300 : 0,
+							maxPressTime = 150,
+							tolerance = 10,
+						} = this.configSubject.getValue().options ?? {};
 
-				const tap$ = merge(
-					this.pointerDown$,
-					// follows the fingers from before the first press, so that hasMoreThanOneActivePointer$ counts each finger
-					activePointers$.pipe(ignoreElements()),
-				).pipe(
-					exhaustMap((initialPointerEvent) => {
-						const { options } = this.configSubject.getValue();
-						const maxTaps = options?.maxTaps ?? 1;
-						const interval = options?.interval ?? (maxTaps > 1 ? 300 : 0);
-
-						const { maxPressTime = 150, tolerance = 10 } = options ?? {};
-
-						const pointerDowns$ = merge(
-							of(initialPointerEvent),
-							this.pointerDown$,
-						).pipe(shareLatest());
-
-						const pointerDownsBuffered$ = pointerDowns$.pipe(
-							bufferPointerDowns(interval),
-						);
-
-						/**
-						 * Exit condition for `tolerance`
-						 */
-						const clickedTooFarFromOriginalTap$ = pointerDowns$.pipe(
-							takeWhenOutsideThreshold({
-								initialPointerEvent,
-								pointerRecord$: this.pointerRecord$,
-								tolerance,
-							}),
-						);
-
-						/**
-						 * Exit condition for `maxPressTime`
-						 */
-						const hasFingersPressedForTooLong$ = pointerDowns$.pipe(
-							takeWhenPressedTooLong({
-								pointerOff$: this.pointerOff$,
-								timeout: maxPressTime,
-							}),
-						);
-
-						const takeUntil$ = merge(
-							this.failWithActive$.pipe(filter((active) => active)),
-							// a pointercancel, a contextmenu or a missed release cancels the tap
-							this.pointerOff$.pipe(filter(({ type }) => type !== "pointerup")),
-							hasMoreThanOneActivePointer$,
-							clickedTooFarFromOriginalTap$,
-							hasFingersPressedForTooLong$,
-						);
-
-						return pointerDownsBuffered$.pipe(
-							filterNotEmpty,
-							filter((events) => events.length <= maxTaps),
-							map((events) => {
-								// the finger, where it last pressed: `taps` counts the presses
-								const lastPress = events[events.length - 1] ?? events[0];
-
-								return {
-									type: "tap" as const,
-									taps: events.length,
-									latestActivePointers: [lastPress],
-									event: lastPress,
-								};
-							}),
+						return followTaps(trackPointers$, {
+							fingers: Math.max(1, fingers),
+							maxTaps,
+							interval,
+							maxPressTime,
+							tolerance,
+						}).pipe(
 							scanToRecognizerEvent,
-							takeUntil(takeUntil$),
+							takeUntil(this.failWithActive$.pipe(filter((active) => active))),
 						);
 					}),
 				);
-
-				return tap$;
 			}),
 			shareDelivered(),
 		);

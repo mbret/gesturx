@@ -13,8 +13,8 @@ export type MouseStep = Timed<
 
 /**
  * A step for the CDP `Input.dispatchTouchEvent` command. `points` are the
- * fingers on the screen after the event. A `touchEnd` or a `touchCancel` lists
- * none.
+ * fingers on the screen after the event. For a `touchEnd`, they are the fingers
+ * that release, or none for all of them. A `touchCancel` lists none.
  *
  * @see https://chromedevtools.github.io/devtools-protocol/tot/Input/#method-dispatchTouchEvent
  */

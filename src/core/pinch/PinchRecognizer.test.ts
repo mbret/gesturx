@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createContainer,
 	dragAtTimes,
@@ -7,8 +7,12 @@ import {
 	stopAfterFastDrag,
 	waitFor,
 } from "../../tests/utils.ts";
-import { sendPointer } from "../testing/index.ts";
-import { PinchRecognizer } from "./PinchRecognizer.ts";
+import { sendPointer, setupGestures } from "../testing/index.ts";
+import {
+	type PinchEvent,
+	PinchRecognizer,
+	type PinchRecognizerOptions,
+} from "./PinchRecognizer.ts";
 
 describe("PinchRecognizer", () => {
 	let container = createContainer();
@@ -273,5 +277,78 @@ describe("PinchRecognizer", () => {
 
 		// only the second pinch moved far enough
 		expect(events.map(({ type }) => type)).toEqual(["pinchStart", "pinchEnd"]);
+	});
+});
+
+describe("PinchRecognizer with the fingers option", () => {
+	const gestures = setupGestures({
+		advanceTimers: vi.advanceTimersByTimeAsync,
+	});
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
+	});
+
+	/** A recognizer on a new container, and the events that it gives. */
+	const setup = (options: PinchRecognizerOptions) => {
+		const container = createContainer();
+		const events: PinchEvent[] = [];
+
+		new PinchRecognizer({ container, options }).events$.subscribe((event) =>
+			events.push(event),
+		);
+
+		return { container, events };
+	};
+
+	it("starts at the third finger with fingers 3, and ends when one releases", async () => {
+		const { container, events } = setup({ fingers: 3 });
+
+		await gestures.pinch(container, { fingers: 3, scale: 2 });
+
+		const end = events[events.length - 1];
+
+		expect(events[0]).toMatchObject({
+			type: "pinchStart",
+			scale: 1,
+			pointers: [{ pointerId: 1 }, { pointerId: 2 }, { pointerId: 3 }],
+		});
+		expect(end).toMatchObject({
+			type: "pinchEnd",
+			pointers: [{ pointerId: 2 }, { pointerId: 3 }],
+		});
+		expect(end?.scale).toBeCloseTo(2);
+	});
+
+	it("ignores two fingers with fingers 3", async () => {
+		const { container, events } = setup({ fingers: 3 });
+
+		await gestures.pinch(container, { scale: 2 });
+
+		expect(events).toEqual([]);
+	});
+
+	it("needs two fingers with a lower value", async () => {
+		const { container, events } = setup({ fingers: 1 });
+
+		await gestures.pan(container, { to: { x: 100, y: 0 } });
+
+		expect(events).toEqual([]);
+
+		await gestures.pinch(container, { scale: 2 });
+
+		expect(events[0]).toMatchObject({ type: "pinchStart" });
+	});
+
+	it("still pinches on a trackpad", async () => {
+		const { container, events } = setup({ fingers: 3 });
+
+		await gestures.trackpadPinch(container, { scale: 2 });
+
+		expect(events[0]).toMatchObject({ type: "pinchStart", pointers: [] });
 	});
 });

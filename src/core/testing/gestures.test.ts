@@ -82,6 +82,29 @@ describe("Given fake timers", () => {
 			]);
 		});
 
+		it("presses `fingers` around the center", async () => {
+			const events = record(
+				new TapRecognizer({ container, options: { fingers: 2 } }).events$,
+			);
+
+			await gestures.tap(container, {
+				at: { x: 100, y: 100 },
+				fingers: 2,
+				radius: 20,
+			});
+
+			expect(events).toMatchObject([
+				{
+					type: "tap",
+					center: { x: 100, y: 100 },
+					pointers: [
+						{ pointerId: 1, x: 120, y: 100 },
+						{ pointerId: 2, x: 80, y: 100 },
+					],
+				},
+			]);
+		});
+
 		it("presses for `pressTime`", async () => {
 			const events = record(new TapRecognizer({ container }).events$);
 

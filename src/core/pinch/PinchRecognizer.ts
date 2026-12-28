@@ -113,8 +113,9 @@ export class PinchRecognizer extends Recognizer<
 	}
 
 	protected override gestureSettings({
+		fingers = 2,
 		threshold,
 	}: PinchRecognizerOptions = {}): GestureSettings {
-		return { fingers: 2, threshold };
+		return { fingers: Math.max(2, fingers), threshold };
 	}
 }

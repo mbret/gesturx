@@ -28,7 +28,8 @@ export interface RotateRecognizerOptions {
 	 */
 	threshold?: number;
 	/**
-	 * The fingers that the rotation needs. A value lower than 2 doesn't work.
+	 * The fingers that the rotation needs, 2 or more. A lower value counts as
+	 * 2. The rotation ends when fewer fingers stay pressed.
 	 *
 	 * @default 2
 	 */

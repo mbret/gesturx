@@ -49,23 +49,29 @@ describe("RotateRecognizer", () => {
 		sendPointer(container, "pointerup", onCircle(end + 180), { pointerId: 2 });
 	};
 
-	it("needs two fingers", async () => {
-		const recognizer = new RotateRecognizer({ container });
+	it.each([undefined, 1])(
+		"needs two fingers with fingers %s",
+		async (fingers) => {
+			const recognizer = new RotateRecognizer({
+				container,
+				options: { fingers },
+			});
 
-		const events = await eventsFor(recognizer.events$, async () => {
-			sendPointer(container, "pointerdown", onCircle(0));
+			const events = await eventsFor(recognizer.events$, async () => {
+				sendPointer(container, "pointerdown", onCircle(0));
 
-			for (const angle of [30, 60, 90]) {
+				for (const angle of [30, 60, 90]) {
+					await waitFor(5);
+					sendPointer(container, "pointermove", onCircle(angle));
+				}
+
 				await waitFor(5);
-				sendPointer(container, "pointermove", onCircle(angle));
-			}
+				sendPointer(container, "pointerup", onCircle(90));
+			});
 
-			await waitFor(5);
-			sendPointer(container, "pointerup", onCircle(90));
-		});
-
-		expect(events).toEqual([]);
-	});
+			expect(events).toEqual([]);
+		},
+	);
 
 	it("recognizes two fingers turning as a rotateStart, rotateMoves and a rotateEnd", async () => {
 		const recognizer = new RotateRecognizer({ container });
